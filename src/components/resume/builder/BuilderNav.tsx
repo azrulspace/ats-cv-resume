@@ -1,0 +1,144 @@
+'use client';
+
+import Link from 'next/link';
+import { useState, useEffect, useRef } from 'react';
+import { useResumeStore } from '@/lib/store/resumeStore';
+import { updateResumeTitle as saveResumeTitle } from '@/lib/supabase/resumeApi';
+import { downloadPdf } from '@/lib/export/pdfExport';
+import { downloadDocx } from '@/lib/export/docxExport';
+import { RESUME_FONT_OPTIONS } from '@/lib/fonts';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { ArrowLeftIcon, CheckIcon, Loader2Icon, AlertCircleIcon, DownloadIcon } from 'lucide-react';
+import { calculateCompletion } from '@/lib/resumeHelpers';
+import { cn } from '@/lib/utils';
+import type { Resume, Profile } from '@/types/resume';
+import type { ResumeFont } from '@/lib/fonts';
+
+interface BuilderNavProps {
+  resume: Resume;
+  profile: Profile | null;
+}
+
+export default function BuilderNav({ resume, profile }: BuilderNavProps) {
+  const { saveStatus, updateResumeTitle, updatePageSize, updateResumeFont } = useResumeStore();
+  const [title, setTitle] = useState(resume.title);
+  const [showSaved, setShowSaved] = useState(false);
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setTitle(resume.title);
+  }, [resume.title]);
+
+  useEffect(() => {
+    if (saveStatus === 'saved') {
+      setShowSaved(true);
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = setTimeout(() => setShowSaved(false), 2000);
+    }
+    return () => {
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    };
+  }, [saveStatus]);
+
+  const handleTitleBlur = async () => {
+    const trimmed = title.trim() || 'Untitled Resume';
+    setTitle(trimmed);
+    if (trimmed !== resume.title) {
+      updateResumeTitle(trimmed);
+      await saveResumeTitle(resume.id, trimmed);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    await downloadPdf(resume);
+  };
+
+  const handleExportDocx = async () => {
+    await downloadDocx(resume);
+  };
+
+  const atsScore = calculateCompletion(resume);
+  const atsColor =
+    atsScore >= 80 ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
+    atsScore >= 50 ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' :
+    'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400';
+
+  return (
+    <div className="flex items-center gap-2 px-4 h-12 border-b border-border bg-background shrink-0">
+      <Button variant="ghost" size="icon-sm" nativeButton={false} render={<Link href="/dashboard" />}>
+        <ArrowLeftIcon className="size-4" />
+      </Button>
+
+      <input
+        type="text"
+        value={title}
+        onChange={e => setTitle(e.target.value)}
+        onBlur={handleTitleBlur}
+        onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+        className="flex-1 min-w-0 max-w-xs bg-transparent text-sm font-medium text-foreground outline-none border-b border-transparent hover:border-border focus:border-ring transition-colors px-1 py-0.5"
+        aria-label="Resume title"
+      />
+
+      <div className="flex-1 flex items-center justify-center gap-1 text-xs text-muted-foreground">
+        {saveStatus === 'saving' && (
+          <>
+            <Loader2Icon className="size-3 animate-spin" />
+            <span>Saving...</span>
+          </>
+        )}
+        {saveStatus === 'saved' && showSaved && (
+          <>
+            <CheckIcon className="size-3 text-green-500" />
+            <span className="text-green-600">Saved</span>
+          </>
+        )}
+        {saveStatus === 'error' && (
+          <>
+            <AlertCircleIcon className="size-3 text-destructive" />
+            <span className="text-destructive">Error saving</span>
+          </>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2">
+        <Select value={resume.font} onValueChange={v => updateResumeFont(v as ResumeFont)}>
+          <SelectTrigger size="sm" className="w-32">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {RESUME_FONT_OPTIONS.map(opt => (
+              <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={resume.page_size} onValueChange={v => updatePageSize(v as 'A4' | 'US_LETTER')}>
+          <SelectTrigger size="sm" className="w-24">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="A4">A4</SelectItem>
+            <SelectItem value="US_LETTER">US Letter</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <span className={cn('hidden sm:inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums', atsColor)}>
+          ATS {atsScore}%
+        </span>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+            <DownloadIcon className="size-3.5 mr-1" />
+            Export
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={handleExportPdf}>Download PDF</DropdownMenuItem>
+            <DropdownMenuItem onClick={handleExportDocx}>Download DOCX</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </div>
+  );
+}

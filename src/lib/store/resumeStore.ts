@@ -1,0 +1,184 @@
+import { create } from 'zustand';
+import type { Resume, ResumeSection, ResumeEntry, SectionType, EntryContent, PageSize } from '@/types/resume';
+import type { ResumeFont } from '@/lib/fonts';
+
+type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+
+interface ResumeStore {
+  resume: Resume | null;
+  saveStatus: SaveStatus;
+  activeSectionId: string | null;
+
+  setResume: (resume: Resume) => void;
+  updateResumeTitle: (title: string) => void;
+  updatePageSize: (size: PageSize) => void;
+  updateResumeFont: (font: ResumeFont) => void;
+  setSaveStatus: (status: SaveStatus) => void;
+  setActiveSectionId: (id: string | null) => void;
+
+  updateSection: (sectionId: string, updates: Partial<ResumeSection>) => void;
+  reorderSections: (sections: ResumeSection[]) => void;
+  addSection: (section: ResumeSection) => void;
+  removeSection: (sectionId: string) => void;
+
+  addEntry: (sectionId: string, entry: ResumeEntry) => void;
+  updateEntry: (sectionId: string, entryId: string, content: EntryContent) => void;
+  removeEntry: (sectionId: string, entryId: string) => void;
+  reorderEntries: (sectionId: string, entries: ResumeEntry[]) => void;
+  updatePersonalInfo: (sectionId: string, content: EntryContent) => void;
+  updateSummary: (sectionId: string, content: EntryContent) => void;
+}
+
+export const useResumeStore = create<ResumeStore>((set) => ({
+  resume: null,
+  saveStatus: 'idle',
+  activeSectionId: null,
+
+  setResume: (resume) => set({ resume }),
+
+  updateResumeTitle: (title) =>
+    set((state) => ({
+      resume: state.resume ? { ...state.resume, title } : null,
+    })),
+
+  updatePageSize: (page_size) =>
+    set((state) => ({
+      resume: state.resume ? { ...state.resume, page_size } : null,
+    })),
+
+  updateResumeFont: (font) =>
+    set((state) => ({
+      resume: state.resume ? { ...state.resume, font } : null,
+    })),
+
+  setSaveStatus: (saveStatus) => set({ saveStatus }),
+
+  setActiveSectionId: (activeSectionId) => set({ activeSectionId }),
+
+  updateSection: (sectionId, updates) =>
+    set((state) => ({
+      resume: state.resume
+        ? {
+            ...state.resume,
+            sections: state.resume.sections.map((s) =>
+              s.id === sectionId ? { ...s, ...updates } : s
+            ),
+          }
+        : null,
+    })),
+
+  reorderSections: (sections) =>
+    set((state) => ({
+      resume: state.resume ? { ...state.resume, sections } : null,
+    })),
+
+  addSection: (section) =>
+    set((state) => ({
+      resume: state.resume
+        ? { ...state.resume, sections: [...state.resume.sections, section] }
+        : null,
+    })),
+
+  removeSection: (sectionId) =>
+    set((state) => ({
+      resume: state.resume
+        ? {
+            ...state.resume,
+            sections: state.resume.sections.filter((s) => s.id !== sectionId),
+          }
+        : null,
+    })),
+
+  addEntry: (sectionId, entry) =>
+    set((state) => ({
+      resume: state.resume
+        ? {
+            ...state.resume,
+            sections: state.resume.sections.map((s) =>
+              s.id === sectionId ? { ...s, entries: [...s.entries, entry] } : s
+            ),
+          }
+        : null,
+    })),
+
+  updateEntry: (sectionId, entryId, content) =>
+    set((state) => ({
+      resume: state.resume
+        ? {
+            ...state.resume,
+            sections: state.resume.sections.map((s) =>
+              s.id === sectionId
+                ? {
+                    ...s,
+                    entries: s.entries.map((e) =>
+                      e.id === entryId ? { ...e, content } : e
+                    ),
+                  }
+                : s
+            ),
+          }
+        : null,
+    })),
+
+  removeEntry: (sectionId, entryId) =>
+    set((state) => ({
+      resume: state.resume
+        ? {
+            ...state.resume,
+            sections: state.resume.sections.map((s) =>
+              s.id === sectionId
+                ? { ...s, entries: s.entries.filter((e) => e.id !== entryId) }
+                : s
+            ),
+          }
+        : null,
+    })),
+
+  reorderEntries: (sectionId, entries) =>
+    set((state) => ({
+      resume: state.resume
+        ? {
+            ...state.resume,
+            sections: state.resume.sections.map((s) =>
+              s.id === sectionId ? { ...s, entries } : s
+            ),
+          }
+        : null,
+    })),
+
+  updatePersonalInfo: (sectionId, content) =>
+    set((state) => ({
+      resume: state.resume
+        ? {
+            ...state.resume,
+            sections: state.resume.sections.map((s) => {
+              if (s.id === sectionId) {
+                const existing = s.entries[0];
+                if (existing) {
+                  return { ...s, entries: [{ ...existing, content }] };
+                }
+              }
+              return s;
+            }),
+          }
+        : null,
+    })),
+
+  updateSummary: (sectionId, content) =>
+    set((state) => ({
+      resume: state.resume
+        ? {
+            ...state.resume,
+            sections: state.resume.sections.map((s) => {
+              if (s.id === sectionId) {
+                const existing = s.entries[0];
+                if (existing) {
+                  return { ...s, entries: [{ ...existing, content }] };
+                }
+              }
+              return s;
+            }),
+          }
+        : null,
+    })),
+}));
