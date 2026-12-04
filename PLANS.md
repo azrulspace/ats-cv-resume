@@ -142,7 +142,7 @@ lib/
 
 | ID | Severity | Finding | Where |
 |---|---|---|---|
-| F1 | **High: data loss** | Entry reorder changes the store only. Autosave writes `content` but never `position`, so **entry order resets on reload**. | `useAutosave.ts`, `resumeApi.saveEntry`, every `*Form.handleDragEnd` |
+| F1 | **High: data loss**, **fixed 2026-12-04 (hotfix)** | Entry reorder changed the store only. Autosave wrote `content` but never `position`, so entry order reset on reload. Also, a new entry used `entries.length` as its position, which reuses a number after a delete. Fix: autosave writes `position`; new entries use max+1; loads tie-break on `created_at`. | `useAutosave.ts`, `resumeApi.saveEntry`, `*Form.handleAdd` |
 | F2 | High: security | Create, duplicate, rename and delete use the **service-role key**. Ownership depends on manual `.eq('user_id')`. | `dashboard/actions.ts`, `lib/supabase/admin.ts` (no `server-only` guard) |
 | F3 | High: integrity | Create and duplicate are 10–100 separate inserts without a transaction. | same |
 | F4 | Medium | Autosave sends 2 + S + E UPDATE requests (every section and entry) on **every** change. Overlapping saves can land out of order; nothing is flushed on tab close; no retry. | `useAutosave.ts` |

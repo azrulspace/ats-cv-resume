@@ -29,7 +29,7 @@ export function useAutosave(resume: Resume | null, delay = 800) {
         );
 
         for (const entry of section.entries) {
-          promises.push(saveEntry(section.id, entry.id, entry.content));
+          promises.push(saveEntry(section.id, entry.id, entry.content, entry.position));
         }
       }
 

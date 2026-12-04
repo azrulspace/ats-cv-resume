@@ -2,6 +2,7 @@
 
 import { useResumeStore } from '@/lib/store/resumeStore';
 import { addEntry as addEntryApi } from '@/lib/supabase/resumeApi';
+import { nextEntryPosition } from '@/lib/resumeHelpers';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -24,7 +25,7 @@ export default function EducationForm({ section }: { section: ResumeSection }) {
   const sensors = useSensors(useSensor(PointerSensor));
 
   const handleAdd = async () => {
-    const newEntry = await addEntryApi(section.id, 'education', EMPTY, section.entries.length);
+    const newEntry = await addEntryApi(section.id, 'education', EMPTY, nextEntryPosition(section.entries));
     if (newEntry) addEntry(section.id, newEntry);
   };
 

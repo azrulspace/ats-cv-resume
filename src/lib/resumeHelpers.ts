@@ -54,6 +54,11 @@ export function calculateCompletion(resume: Resume): number {
   return Math.round((filled / total) * 100);
 }
 
+/** Position for a new entry: after the highest existing one, so deletes can't cause duplicates. */
+export function nextEntryPosition(entries: { position: number }[]): number {
+  return entries.reduce((max, e) => Math.max(max, e.position), -1) + 1;
+}
+
 export function formatDateRange(
   startMonth: string,
   startYear: string,

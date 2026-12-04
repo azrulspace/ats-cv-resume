@@ -33,7 +33,8 @@ export default async function ResumeEditPage({ params }: { params: Promise<{ id:
         .from('resume_entries')
         .select('*')
         .eq('section_id', section.id)
-        .order('position');
+        .order('position')
+        .order('created_at');
       return {
         ...section,
         section_type: section.section_type as SectionType,

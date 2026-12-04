@@ -85,7 +85,7 @@ Run as two seeded users, A and B, with their own JWTs (anon key, no service role
 | DND1 **P0** | Drag a section | New order in the sidebar and preview | E | ✅ |
 | DND2 **P0** | Section order after reload | Preserved | E | ✅ |
 | DND3 **P0** | Drag an entry within a section | New order in the editor and preview | E | ✅ |
-| DND4 **P0** | Entry order after reload | Preserved | E | ❌ **F1** |
+| DND4 **P0** | Entry order after reload | Preserved | E | Fixed (F1 hotfix): passes the harness test; production check pending |
 | DND5 | Keyboard: focus handle, Space, ↓, Space | Item moves one place | E | ❌ F11 |
 | DND6 | Touch: long-press handle and drag on a phone | Reorders; normal swipe scrolls | M | ❌ F11 |
 | DND7 | Click a section row (no drag) | Selects it; no accidental move | C | ✅ |
@@ -104,6 +104,8 @@ Run as two seeded users, A and B, with their own JWTs (anon key, no service role
 | S6 | Server returns 500 twice, then 200 | Retries; ends "Saved" | U | ❌ F4 |
 | S7 | Same resume open in two tabs; edit both | Second save shows "Edited in another tab · Reload"; no silent overwrite | E | 🆕 D7 |
 | S8 | Delete an entry while its content save is in flight | No error; entry stays deleted | U | — |
+| S11 | Delete an entry, then add one | New entry gets a position no other entry has | U | Fixed (F1 hotfix) |
+| S12 | Edit entry content | No entry's position changes | U | ✅ |
 | S9 | Open resume X, go back, open resume Y | No save is sent for X; Y never shows X's data | E | ❌ F12 |
 | S10 | Save queue unit tests: coalescing, ordering, backoff | Pass | U | 🆕 |
 

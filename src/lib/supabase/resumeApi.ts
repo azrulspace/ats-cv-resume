@@ -65,7 +65,8 @@ export async function fetchResume(resumeId: string): Promise<Resume | null> {
         .from('resume_entries')
         .select('*')
         .eq('section_id', section.id)
-        .order('position');
+        .order('position')
+        .order('created_at');
 
       return {
         ...section,
@@ -216,11 +217,11 @@ export async function saveResumeSection(sectionId: string, updates: { position?:
   return !error;
 }
 
-export async function saveEntry(sectionId: string, entryId: string, content: EntryContent) {
+export async function saveEntry(sectionId: string, entryId: string, content: EntryContent, position: number) {
   const supabase = createClient();
   const { error } = await supabase
     .from('resume_entries')
-    .update({ content: content as unknown as Json, updated_at: new Date().toISOString() })
+    .update({ content: content as unknown as Json, position, updated_at: new Date().toISOString() })
     .eq('id', entryId);
   return !error;
 }
