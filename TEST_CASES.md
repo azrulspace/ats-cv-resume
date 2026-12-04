@@ -9,7 +9,7 @@
 
 | Command | What runs | Result |
 |---|---|---|
-| `npm test` | Vitest: `tests/unit/entry-order.test.ts`. F1 regression (drag order saved, edits keep positions, `nextEntryPosition`). Proven to fail when the F1 fix is removed. | ✅ 4/4 |
+| `npm test` | Vitest: `entry-order.test.ts` (F1 regression; proven to fail without the fix) and `no-admin-key.test.ts` (RLS7) | ✅ 8/8 |
 | `npm run test:e2e` | Playwright, desktop + mobile Chrome, local build against staging: `tests/e2e/smoke.spec.ts` (landing → login, login logo → home, login error message shown/hidden, `/dashboard` `/settings` `/resume/…/edit` redirect when signed out) | ✅ 14/14 |
 | `npm run lint` · `npm run typecheck` · `npm run build` | ESLint (0 problems), TypeScript, production build | ✅ |
 | CI | Same checks on every push and pull request; browser tests once `E2E_SUPABASE_URL` / `E2E_SUPABASE_PUBLISHABLE_KEY` repository variables exist | ⏳ first run after push |
@@ -47,7 +47,7 @@ Run as two seeded users with their own JWTs (no service role). Automated in `sup
 | RLS4 | B moves their own entry into A's section (update `section_id`) | Rejected | S | — |
 | RLS5 | Anon (no JWT) selects any table | 0 rows / permission denied | S | ❌ D6 (anon has SELECT grants; RLS still returns 0 rows) |
 | RLS6 | B calls `duplicate_resume(A's id)` | Error, nothing created | S | 🆕 |
-| RLS7 | App runtime never reads `SUPABASE_SERVICE_ROLE_KEY` | grep / build check passes | U | ❌ F2 |
+| RLS7 | App runtime never reads `SUPABASE_SERVICE_ROLE_KEY` | grep / build check passes | U | ✅ `tests/unit/no-admin-key.test.ts` (Phase 2) |
 
 ## F1 staging verification
 

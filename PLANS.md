@@ -263,7 +263,7 @@ A ≈ 1 day · B ≈ 2 days · C ≈ 1.5 days · D ≈ 2 days · E ≈ 2 days ·
 |---|---|---|---|
 | 0 | Close F1 | Tests ST1–ST4 on staging; merge `staging` → `main` with approval | ✅ verified on staging · ⏳ production merge awaiting approval |
 | 1 | Foundation | Vitest, Playwright (against staging, refuses production), CI, `CHANGELOG.md`, ESLint 9, lint to zero (F16) | 🔄 in progress (`feature/1.2-foundation`) |
-| 2 | Safe data layer | Section registry + Zod schemas, transactional resume creation, no service-role key in user requests (V1.1 B/C) | ⏳ |
+| 2 | Safe data layer | Section registry + Zod schemas, transactional resume creation, no service-role key in user requests (V1.1 B/C) | 🔄 started (`feature/1.2-safe-data-layer`): admin key removed from all user requests (F2 ✅) |
 | 3 | Three-level drag and drop | Shared `SortableList` (pointer, touch, keyboard), stable bullet IDs (storage stays `string[]`), personal info locked first, autosave v2 (V1.1 D, part of E), F18 | ⏳ |
 | 4 | Writing guidance | Accessible popovers; formulas and beginner examples; read-only, never inserted | ⏳ |
 | 5 | Import infrastructure | `import_jobs` table, private bucket, signed uploads, validation, status UI, cleanup + sweeper, placeholder extractor | ⏳ |

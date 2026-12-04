@@ -1,7 +1,6 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { DEFAULT_SECTIONS as defaultSections } from '@/types/resume';
 import type { SectionType, EntryContent } from '@/types/resume';
 import type { Json } from '@/types/database';
@@ -41,12 +40,13 @@ function getEmptyContent(type: SectionType): EntryContent {
 }
 
 export async function createResumeAction(): Promise<{ id: string } | { error: string }> {
-  // Verify auth with the SSR client (reads cookies), then use admin client for DB writes
+  // All writes use the signed-in user's own session, so Row Level Security enforces ownership.
+  // (The admin key, which bypasses RLS, is no longer used here: finding F2.)
   const auth = await createClient();
   const { data: { user } } = await auth.auth.getUser();
   if (!user) return { error: 'Not authenticated' };
 
-  const db = createAdminClient();
+  const db = auth;
 
   await db.from('profiles').upsert(
     {
@@ -97,7 +97,7 @@ export async function duplicateResumeAction(resumeId: string): Promise<{ id: str
   const { data: { user } } = await auth.auth.getUser();
   if (!user) return { error: 'Not authenticated' };
 
-  const db = createAdminClient();
+  const db = auth;
 
   const { data: srcResume } = await db.from('resumes').select('*').eq('id', resumeId).eq('user_id', user.id).single();
   if (!srcResume) return { error: 'Resume not found' };
@@ -162,9 +162,11 @@ export async function deleteResumeAction(resumeId: string): Promise<{ ok: boolea
   const { data: { user } } = await auth.auth.getUser();
   if (!user) return { error: 'Not authenticated' };
 
-  const db = createAdminClient();
-  const { error } = await db.from('resumes').delete().eq('id', resumeId).eq('user_id', user.id);
+  const db = auth;
+  const { data, error } = await db.from('resumes').delete().eq('id', resumeId).eq('user_id', user.id).select('id');
   if (error) return { error: error.message };
+  // Under RLS, 0 rows means "not found or not yours": report it instead of pretending it worked.
+  if (!data?.length) return { error: 'Resume not found' };
   return { ok: true };
 }
 
@@ -173,13 +175,15 @@ export async function renameResumeAction(resumeId: string, title: string): Promi
   const { data: { user } } = await auth.auth.getUser();
   if (!user) return { error: 'Not authenticated' };
 
-  const db = createAdminClient();
-  const { error } = await db
+  const db = auth;
+  const { data, error } = await db
     .from('resumes')
     .update({ title, updated_at: new Date().toISOString() })
     .eq('id', resumeId)
-    .eq('user_id', user.id);
+    .eq('user_id', user.id)
+    .select('id');
 
   if (error) return { error: error.message };
+  if (!data?.length) return { error: 'Resume not found' };
   return { ok: true };
 }

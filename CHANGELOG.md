@@ -20,6 +20,10 @@ Resume import (PDF/DOCX, OCR for scanned PDFs, AI-assisted extraction with tempo
 - ESLint pinned to 9 (the Next.js plugins don't support 10 yet), removing install warnings.
 - Geist font is bundled with the app (`geist` package) instead of downloaded from Google Fonts at build time, so builds no longer fail on a flaky network. Same font and look.
 
+### Security — Phase 2 (`feature/1.2-safe-data-layer`)
+- Creating, duplicating, renaming and deleting resumes now use the signed-in user's own session, so database security rules (RLS) enforce ownership. The admin (service-role) key, which bypassed those rules, is no longer used anywhere in the app, and a test fails if it comes back (F2, RLS7). Local development no longer needs any secret key.
+- Rename and delete report "Resume not found" when nothing was changed, instead of silently succeeding.
+
 ### Fixed — Phase 1
 - All ESLint errors and warnings (6 errors, 7 warnings → 0). The certifications date pickers no longer re-create themselves on every keystroke.
 

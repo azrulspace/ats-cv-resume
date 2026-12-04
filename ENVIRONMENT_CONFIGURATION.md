@@ -13,7 +13,7 @@ Checked against the code on 2026-12-04: `grep process.env src`.
 |---|---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Browser client, server client, `proxy.ts`, auth callback, admin client | Yes (inlined into browser JS at **build** time) | `https://<ref>.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser client, server client, `proxy.ts`, auth callback | Yes (inlined at build time) | **Publishable** key (`sb_publishable_…`) |
-| `SUPABASE_SERVICE_ROLE_KEY` | `src/lib/supabase/admin.ts`, used by `dashboard/actions.ts` (create, duplicate, rename, delete resume) and `/resume/new` | **No, server secret** | **Secret** key (`sb_secret_…`); bypasses RLS |
+| `SUPABASE_SERVICE_ROLE_KEY` | **No longer read by the app** from Phase 2 (`feature/1.2-safe-data-layer`). Production still uses it until that change reaches `main`; remove it from Vercel only after that. | **No, server secret** | **Secret** key (`sb_secret_…`); bypasses RLS |
 
 The names stay as they are. The name "ANON_KEY" now holds a publishable key, and "SERVICE_ROLE_KEY" holds a secret key. Both work with the installed `@supabase/supabase-js` 2.120 and `@supabase/ssr` 0.12, so no code change is needed. Staging uses the **same key types** as production for parity.
 
