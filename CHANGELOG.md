@@ -20,6 +20,19 @@ Resume import (PDF/DOCX, OCR for scanned PDFs, AI-assisted extraction with tempo
 - ESLint pinned to 9 (the Next.js plugins don't support 10 yet), removing install warnings.
 - Geist font is bundled with the app (`geist` package) instead of downloaded from Google Fonts at build time, so builds no longer fail on a flaky network. Same font and look.
 
+### Added — Phase 3 part 1 (`feature/1.2-drag-and-drop`)
+- **Bullet points can be reordered** in Work Experience, Volunteer, Project contributions and Education achievements. Bullets are still stored as a plain list, so existing resumes, the preview, PDF and DOCX work unchanged.
+- **Drag and drop works with mouse, touch and keyboard** on all three levels (sections, entries, bullets) and for skill categories. Mouse drags start after 5 px, touch after a 0.2 s hold (normal swipes still scroll), keyboard with Space, arrow keys, Space (Escape cancels). Screen readers announce the position.
+- Items can only move within their own list; a bullet can never land in another entry.
+
+### Changed — Phase 3 part 1
+- **Personal Information is locked first** in the section list (no handle, no hide button).
+- Entry order is saved the moment you drop, not after the autosave delay.
+- Section names in the sidebar are buttons, so they can be selected with the keyboard. Drag handles, delete and expand buttons have accessible names.
+
+### Fixed — Phase 3 part 1
+- Deleting or reordering a bullet could show the wrong text in an input, because lines were tracked by position. Each line now keeps a stable identity while editing.
+
 ### Security — Phase 2 (`feature/1.2-safe-data-layer`)
 - Creating, duplicating, renaming and deleting resumes now use the signed-in user's own session, so database security rules (RLS) enforce ownership. The admin (service-role) key, which bypassed those rules, is no longer used anywhere in the app, and a test fails if it comes back (F2, RLS7). Local development no longer needs any secret key.
 - Rename and delete report "Resume not found" when nothing was changed, instead of silently succeeding.

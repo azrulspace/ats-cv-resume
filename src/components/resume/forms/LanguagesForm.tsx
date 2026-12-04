@@ -7,9 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import EntryCard from '../builder/EntryCard';
-import { DndContext, closestCenter, DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
+import EntryList from '../builder/EntryList';
 import { PlusIcon } from 'lucide-react';
 import type { ResumeSection, ResumeEntry, LanguageContent } from '@/types/resume';
 
@@ -24,33 +22,18 @@ const PROFICIENCY_LEVELS = [
 const EMPTY: LanguageContent = { language: '', proficiency: '' };
 
 export default function LanguagesForm({ section }: { section: ResumeSection }) {
-  const { addEntry, reorderEntries } = useResumeStore();
-  const sensors = useSensors(useSensor(PointerSensor));
+  const { addEntry } = useResumeStore();
 
   const handleAdd = async () => {
     const newEntry = await addEntryApi(section.id, 'languages', EMPTY, nextEntryPosition(section.entries));
     if (newEntry) addEntry(section.id, newEntry);
   };
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const oldIdx = section.entries.findIndex(e => e.id === active.id);
-    const newIdx = section.entries.findIndex(e => e.id === over.id);
-    reorderEntries(section.id, arrayMove(section.entries, oldIdx, newIdx).map((e, i) => ({ ...e, position: i })));
-  };
-
   return (
     <div className="space-y-3">
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <SortableContext items={section.entries.map(e => e.id)} strategy={verticalListSortingStrategy}>
-          {section.entries.map(entry => (
-            <EntryCard key={entry.id} entry={entry} sectionId={section.id} label={(entry.content as LanguageContent).language || 'New Language'}>
-              <LanguageEntryForm entry={entry} sectionId={section.id} />
-            </EntryCard>
-          ))}
-        </SortableContext>
-      </DndContext>
+      <EntryList section={section} entryLabel={entry => (entry.content as LanguageContent).language || 'New Language'}>
+        {entry => <LanguageEntryForm entry={entry} sectionId={section.id} />}
+      </EntryList>
       <Button variant="outline" size="sm" onClick={handleAdd} className="w-full">
         <PlusIcon className="size-4 mr-1" /> Add Language
       </Button>

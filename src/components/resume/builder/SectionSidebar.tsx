@@ -2,69 +2,46 @@
 
 import { useResumeStore } from '@/lib/store/resumeStore';
 import { saveResumeSection } from '@/lib/supabase/resumeApi';
+import { moveItem, pinFirst } from '@/lib/listOps';
 import AddSectionSheet from './AddSectionSheet';
-import {
-  DndContext,
-  closestCenter,
-  DragEndEvent,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import {
-  SortableContext,
-  verticalListSortingStrategy,
-  useSortable,
-  arrayMove,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { GripVerticalIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
+import { DragHandle, SortableList, useSortableItem } from '../dnd/SortableList';
+import { EyeIcon, EyeOffIcon, LockIcon } from 'lucide-react';
 import type { Resume, ResumeSection } from '@/types/resume';
 import { cn } from '@/lib/utils';
 
-interface SectionSidebarProps {
-  resume: Resume;
-}
+const isPinned = (s: ResumeSection) => s.section_type === 'personal_info';
 
-export default function SectionSidebar({ resume }: SectionSidebarProps) {
-  const { activeSectionId, setActiveSectionId, reorderSections, updateSection } = useResumeStore();
-  const sensors = useSensors(useSensor(PointerSensor));
+export default function SectionSidebar({ resume }: { resume: Resume }) {
+  const { activeSectionId, setActiveSectionId, reorderSections, updateSection, setSaveStatus } = useResumeStore();
 
-  const handleDragEnd = async (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const oldIdx = resume.sections.findIndex(s => s.id === active.id);
-    const newIdx = resume.sections.findIndex(s => s.id === over.id);
-    const reordered = arrayMove(resume.sections, oldIdx, newIdx).map((s, i) => ({ ...s, position: i }));
-    reorderSections(reordered);
-    await Promise.all(reordered.map(s => saveResumeSection(s.id, { position: s.position })));
+  const move = async (from: number, to: number) => {
+    // Personal Information always stays first, whatever is dropped above it.
+    const next = pinFirst(moveItem(resume.sections, from, to), isPinned).map((s, i) => ({ ...s, position: i }));
+    if (next.every((s, i) => s.id === resume.sections[i].id)) return;
+    reorderSections(next);
+    setSaveStatus('saving');
+    const results = await Promise.all(next.map(s => saveResumeSection(s.id, { position: s.position })));
+    setSaveStatus(results.every(Boolean) ? 'saved' : 'error');
   };
+
+  const describe = (id: string) => `section ${resume.sections.find(s => s.id === id)?.title ?? ''}`;
 
   return (
     <div className="w-56 shrink-0 flex flex-col border-r border-border bg-background overflow-y-auto">
-      <div className="p-3 font-medium text-xs text-muted-foreground uppercase tracking-wide">
-        Sections
-      </div>
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <SortableContext
-          items={resume.sections.map(s => s.id)}
-          strategy={verticalListSortingStrategy}
-        >
-          <div className="flex flex-col px-2 gap-0.5">
-            {resume.sections.map(section => (
-              <SortableSectionItem
-                key={section.id}
-                section={section}
-                isActive={activeSectionId === section.id}
-                onSelect={() => setActiveSectionId(section.id)}
-                onToggleVisible={() =>
-                  updateSection(section.id, { is_visible: !section.is_visible })
-                }
-              />
-            ))}
-          </div>
-        </SortableContext>
-      </DndContext>
+      <div className="p-3 font-medium text-xs text-muted-foreground uppercase tracking-wide">Sections</div>
+      <SortableList ids={resume.sections.map(s => s.id)} onMove={move} describe={describe}>
+        <nav aria-label="Resume sections" className="flex flex-col px-2 gap-0.5">
+          {resume.sections.map(section => (
+            <SortableSectionItem
+              key={section.id}
+              section={section}
+              isActive={activeSectionId === section.id}
+              onSelect={() => setActiveSectionId(section.id)}
+              onToggleVisible={() => updateSection(section.id, { is_visible: !section.is_visible })}
+            />
+          ))}
+        </nav>
+      </SortableList>
       <div className="p-2 mt-auto border-t border-border">
         <AddSectionSheet resume={resume} />
       </div>
@@ -83,48 +60,49 @@ function SortableSectionItem({
   onSelect: () => void;
   onToggleVisible: () => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: section.id,
-  });
+  const locked = isPinned(section);
+  const { setNodeRef, style, isDragging, handleProps } = useSortableItem(section.id, { disabled: locked });
 
   return (
     <div
       ref={setNodeRef}
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-        opacity: isDragging ? 0.5 : 1,
-      }}
+      style={style}
+      data-testid="section-item"
       className={cn(
-        'group flex items-center gap-1 rounded-md px-1.5 py-1.5 text-sm cursor-pointer transition-colors',
-        isActive ? 'bg-accent text-accent-foreground' : 'hover:bg-muted text-foreground'
+        'group flex items-center gap-1 rounded-md px-1.5 py-1 text-sm transition-colors',
+        isActive ? 'bg-accent text-accent-foreground' : 'hover:bg-muted text-foreground',
+        isDragging && 'opacity-60 shadow',
       )}
-      onClick={onSelect}
     >
+      {locked ? (
+        <span className="shrink-0 p-0.5 text-muted-foreground" title="Always first" aria-hidden="true">
+          <LockIcon className="size-3.5" />
+        </span>
+      ) : (
+        <DragHandle handleProps={handleProps} label={`Reorder section ${section.title}`} />
+      )}
       <button
-        {...attributes}
-        {...listeners}
-        className="cursor-grab shrink-0 text-muted-foreground hover:text-foreground"
-        onClick={e => e.stopPropagation()}
-        aria-label="Drag to reorder"
+        type="button"
+        onClick={onSelect}
+        aria-current={isActive ? 'true' : undefined}
+        className="flex-1 truncate text-left text-xs py-0.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <GripVerticalIcon className="size-3.5" />
+        {section.title}
       </button>
-      <span className="flex-1 truncate text-xs">{section.title}</span>
-      <button
-        onClick={e => { e.stopPropagation(); onToggleVisible(); }}
-        className={cn(
-          'shrink-0 opacity-0 group-hover:opacity-100 transition-opacity',
-          !section.is_visible && 'opacity-100 text-muted-foreground'
-        )}
-        aria-label={section.is_visible ? 'Hide section' : 'Show section'}
-      >
-        {section.is_visible ? (
-          <EyeIcon className="size-3.5 text-muted-foreground" />
-        ) : (
-          <EyeOffIcon className="size-3.5 text-muted-foreground" />
-        )}
-      </button>
+      {!locked && (
+        <button
+          type="button"
+          onClick={onToggleVisible}
+          className={cn(
+            'shrink-0 rounded-sm opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            !section.is_visible && 'opacity-100',
+          )}
+          aria-label={section.is_visible ? `Hide ${section.title} from the resume` : `Show ${section.title} on the resume`}
+          aria-pressed={!section.is_visible}
+        >
+          {section.is_visible ? <EyeIcon className="size-3.5 text-muted-foreground" /> : <EyeOffIcon className="size-3.5 text-muted-foreground" />}
+        </button>
+      )}
     </div>
   );
 }

@@ -11,10 +11,9 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import EntryCard from '../builder/EntryCard';
-import { DndContext, closestCenter, DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
-import { PlusIcon, Trash2Icon, XIcon } from 'lucide-react';
+import EntryList from '../builder/EntryList';
+import SortableTextList from '../dnd/SortableTextList';
+import { PlusIcon, XIcon } from 'lucide-react';
 import { MONTHS, YEARS } from '@/types/resume';
 import type { ResumeSection, ResumeEntry, ProjectContent } from '@/types/resume';
 
@@ -25,38 +24,18 @@ const EMPTY: ProjectContent = {
 };
 
 export default function ProjectsForm({ section }: { section: ResumeSection }) {
-  const { addEntry, reorderEntries } = useResumeStore();
-  const sensors = useSensors(useSensor(PointerSensor));
+  const { addEntry } = useResumeStore();
 
   const handleAdd = async () => {
     const newEntry = await addEntryApi(section.id, 'projects', EMPTY, nextEntryPosition(section.entries));
     if (newEntry) addEntry(section.id, newEntry);
   };
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const oldIdx = section.entries.findIndex(e => e.id === active.id);
-    const newIdx = section.entries.findIndex(e => e.id === over.id);
-    reorderEntries(section.id, arrayMove(section.entries, oldIdx, newIdx).map((e, i) => ({ ...e, position: i })));
-  };
-
   return (
     <div className="space-y-3">
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <SortableContext items={section.entries.map(e => e.id)} strategy={verticalListSortingStrategy}>
-          {section.entries.map(entry => (
-            <EntryCard
-              key={entry.id}
-              entry={entry}
-              sectionId={section.id}
-              label={(entry.content as ProjectContent).name || 'New Project'}
-            >
-              <ProjectEntryForm entry={entry} sectionId={section.id} />
-            </EntryCard>
-          ))}
-        </SortableContext>
-      </DndContext>
+      <EntryList section={section} entryLabel={entry => (entry.content as ProjectContent).name || 'New Project'}>
+        {entry => <ProjectEntryForm entry={entry} sectionId={section.id} />}
+      </EntryList>
       <Button variant="outline" size="sm" onClick={handleAdd} className="w-full">
         <PlusIcon className="size-4 mr-1" /> Add Project
       </Button>
@@ -73,13 +52,6 @@ function ProjectEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId:
     updateEntry(sectionId, entry.id, { ...content, [field]: value });
   };
 
-  const addContribution = () => update('contributions', [...content.contributions, '']);
-  const updateContribution = (idx: number, val: string) => {
-    const contributions = [...content.contributions];
-    contributions[idx] = val;
-    update('contributions', contributions);
-  };
-  const removeContribution = (idx: number) => update('contributions', content.contributions.filter((_, i) => i !== idx));
 
   const addTech = (raw: string) => {
     const vals = raw.split(',').map(t => t.trim()).filter(Boolean);
@@ -148,25 +120,14 @@ function ProjectEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId:
         <Label>Description</Label>
         <Textarea value={content.description} onChange={e => update('description', e.target.value)} placeholder="Briefly describe the project..." rows={3} className="mt-1 resize-none" />
       </div>
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <Label>Key Contributions</Label>
-          <Button variant="ghost" size="xs" onClick={addContribution}>
-            <PlusIcon className="size-3 mr-1" /> Add
-          </Button>
-        </div>
-        <div className="space-y-2">
-          {content.contributions.map((item, idx) => (
-            <div key={idx} className="flex gap-2 items-center">
-              <span className="text-muted-foreground text-sm shrink-0">•</span>
-              <Input value={item} onChange={e => updateContribution(idx, e.target.value)} placeholder="Implemented feature X..." className="flex-1" />
-              <Button variant="ghost" size="icon-sm" onClick={() => removeContribution(idx)} className="text-muted-foreground hover:text-destructive shrink-0" disabled={content.contributions.length === 1}>
-                <Trash2Icon className="size-4" />
-              </Button>
-            </div>
-          ))}
-        </div>
-      </div>
+      <SortableTextList
+        label="Key Contributions"
+        values={content.contributions}
+        onChange={values => update('contributions', values)}
+        itemName="contribution"
+        placeholder="Implemented feature X..."
+        minItems={1}
+      />
       <div>
         <Label>Technologies</Label>
         <div className="flex flex-wrap gap-1.5 mt-2 mb-2">

@@ -9,7 +9,7 @@
 
 | Command | What runs | Result |
 |---|---|---|
-| `npm test` | Vitest: `entry-order.test.ts` (F1 regression; proven to fail without the fix) and `no-admin-key.test.ts` (RLS7) | ✅ 8/8 |
+| `npm test` | Vitest: F1 regression (`entry-order`), RLS7 (`no-admin-key`), list helpers, three-level drag and drop by keyboard (`sortable-text-list`, `section-and-entry-dnd`), preview order | ✅ 25/25 |
 | `npm run test:e2e` | Playwright, desktop + mobile Chrome, local build against staging: `tests/e2e/smoke.spec.ts` (landing → login, login logo → home, login error message shown/hidden, `/dashboard` `/settings` `/resume/…/edit` redirect when signed out) | ✅ 14/14 |
 | `npm run lint` · `npm run typecheck` · `npm run build` | ESLint (0 problems), TypeScript, production build | ✅ |
 | CI | Same checks on every push and pull request; browser tests once `E2E_SUPABASE_URL` / `E2E_SUPABASE_PUBLISHABLE_KEY` repository variables exist | ⏳ first run after push |
@@ -113,11 +113,17 @@ Steps and expected results: [STAGING_SETUP.md Part 8](STAGING_SETUP.md). Data: `
 | DND2 **P0** | Section order after reload | Preserved | E | ✅ |
 | DND3 **P0** | Drag an entry within a section | New order in the editor and preview | E | ✅ |
 | DND4 **P0** | Entry order after reload | Preserved | E | ✅ on staging (ST1–ST4, 2026-12-04); production after the `staging` → `main` merge |
-| DND5 | Keyboard: focus handle, Space, ↓, Space | Item moves one place | E | ❌ F11 |
-| DND6 | Touch: long-press handle and drag on a phone | Reorders; normal swipe scrolls | M | ❌ F11 |
-| DND7 | Click a section row (no drag) | Selects it; no accidental move | C | ✅ |
+| DND5 | Keyboard: focus handle, Space, ↓, Space | Item moves; Escape cancels; position announced to screen readers | U/E | ✅ all three levels (unit) + real Chromium (Phase 3) |
+| DND6 | Touch: long-press handle and drag on a phone | Reorders; normal swipe scrolls | M | ✅ real Chromium with emulated touch (hold-then-drag moves, quick swipe doesn't) · ⏳ real phone check |
+| DND7 | Click a section row or a drag handle (no drag) | Selects it; no accidental move | C/E | ✅ (unit + real Chromium) |
 | DND8 | Reorder skill categories | Order persists; doesn't move the parent entry | E | — |
-| DND9 | Reorder fails on the server | Order rolls back; error toast | E | 🆕 |
+| DND9 | Reorder fails on the server | Order rolls back; error toast | E | Partial: status shows "Couldn't save"; rollback comes with autosave v2 |
+| DND10 **P0** | Reorder bullets (experience, volunteer, project contributions, education achievements) | New order in editor, preview, PDF and DOCX; stored as a plain list (old data unchanged) | U/E | ✅ unit + real Chromium (Phase 3) · ⏳ signed-in check on staging |
+| DND11 **P0** | Drag a bullet toward another entry | Stays in its own entry; other entry unchanged | E | ✅ real Chromium (Phase 3) |
+| DND12 **P0** | Personal Information | No handle, no hide button; a section dropped above it lands second | U | ✅ (Phase 3) |
+| DND13 | Entry drop is saved immediately (not after autosave) | Positions written on drop | U | ✅ (Phase 3) |
+| DND14 | After moving a bullet, typing edits that same bullet | Stable identity | U | ✅ (Phase 3) |
+| DND15 | Live preview order | Sections, entries, bullets in stored order | U | ✅ `preview-order.test.tsx` · PDF/DOCX use the same order (code review) |
 
 ## Autosave
 

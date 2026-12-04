@@ -226,6 +226,19 @@ export async function saveEntry(sectionId: string, entryId: string, content: Ent
   return !error;
 }
 
+/** Saves the order of a section's entries right after a drag (positions = list index). */
+export async function saveEntryPositions(entries: { id: string; position: number }[]) {
+  const supabase = createClient();
+  const now = new Date().toISOString();
+  const results = await Promise.all(
+    entries.map(e =>
+      supabase.from('resume_entries').update({ position: e.position, updated_at: now }).eq('id', e.id).select('id')
+    )
+  );
+  // Under RLS, 0 rows updated means the entry isn't yours or no longer exists.
+  return results.every(r => !r.error && (r.data?.length ?? 0) === 1);
+}
+
 export async function addEntry(sectionId: string, entryType: SectionType, content: EntryContent, position: number): Promise<ResumeEntry | null> {
   const supabase = createClient();
   const { data, error } = await supabase
