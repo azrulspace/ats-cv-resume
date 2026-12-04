@@ -54,12 +54,14 @@ export default function CertificationsForm({ section }: { section: ResumeSection
   );
 }
 
-function CertEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId: string }) {
-  const { updateEntry } = useResumeStore();
-  const content = entry.content as CertificationContent;
-  const update = (field: keyof CertificationContent, value: string) => updateEntry(sectionId, entry.id, { ...content, [field]: value });
-
-  const DatePicker = ({ label, monthField, yearField }: { label: string; monthField: keyof CertificationContent; yearField: keyof CertificationContent }) => (
+function DatePicker({ label, content, update, monthField, yearField }: {
+  label: string;
+  content: CertificationContent;
+  update: (field: keyof CertificationContent, value: string) => void;
+  monthField: keyof CertificationContent;
+  yearField: keyof CertificationContent;
+}) {
+  return (
     <div>
       <Label>{label}</Label>
       <div className="flex gap-2 mt-1">
@@ -74,6 +76,12 @@ function CertEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId: st
       </div>
     </div>
   );
+}
+
+function CertEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId: string }) {
+  const { updateEntry } = useResumeStore();
+  const content = entry.content as CertificationContent;
+  const update = (field: keyof CertificationContent, value: string) => updateEntry(sectionId, entry.id, { ...content, [field]: value });
 
   return (
     <div className="space-y-3">
@@ -92,8 +100,8 @@ function CertEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId: st
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <DatePicker label="Issue Date" monthField="issue_month" yearField="issue_year" />
-        <DatePicker label="Expiry Date (optional)" monthField="expiry_month" yearField="expiry_year" />
+        <DatePicker label="Issue Date" content={content} update={update} monthField="issue_month" yearField="issue_year" />
+        <DatePicker label="Expiry Date (optional)" content={content} update={update} monthField="expiry_month" yearField="expiry_year" />
       </div>
       <div>
         <Label>Certificate URL (optional)</Label>

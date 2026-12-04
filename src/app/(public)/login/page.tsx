@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -10,14 +10,10 @@ import { FileText, AlertCircle } from 'lucide-react';
 
 function LoginContent() {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const searchParams = useSearchParams();
-
-  useEffect(() => {
-    if (searchParams.get('error') === 'auth_failed') {
-      setError('Authentication failed. Please try again.');
-    }
-  }, [searchParams]);
+  const [error, setError] = useState<string | null>(() =>
+    searchParams.get('error') === 'auth_failed' ? 'Authentication failed. Please try again.' : null
+  );
 
   const handleGoogleSignIn = async () => {
     setLoading(true);

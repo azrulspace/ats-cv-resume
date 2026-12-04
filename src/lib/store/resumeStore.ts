@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Resume, ResumeSection, ResumeEntry, SectionType, EntryContent, PageSize } from '@/types/resume';
+import type { Resume, ResumeSection, ResumeEntry, EntryContent, PageSize } from '@/types/resume';
 import type { ResumeFont } from '@/lib/fonts';
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useResumeStore } from '@/lib/store/resumeStore';
 import { updateResumeTitle as saveResumeTitle } from '@/lib/supabase/resumeApi';
 import { downloadPdf } from '@/lib/export/pdfExport';
@@ -21,25 +21,30 @@ interface BuilderNavProps {
   profile: Profile | null;
 }
 
-export default function BuilderNav({ resume, profile }: BuilderNavProps) {
+export default function BuilderNav({ resume }: BuilderNavProps) {
   const { saveStatus, updateResumeTitle, updatePageSize, updateResumeFont } = useResumeStore();
   const [title, setTitle] = useState(resume.title);
-  const [showSaved, setShowSaved] = useState(false);
-  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [syncedTitle, setSyncedTitle] = useState(resume.title);
+  const [savedHidden, setSavedHidden] = useState(false);
+  const [lastStatus, setLastStatus] = useState(saveStatus);
 
-  useEffect(() => {
+  // Follow title changes made elsewhere (adjusting state during render, not in an effect).
+  if (resume.title !== syncedTitle) {
+    setSyncedTitle(resume.title);
     setTitle(resume.title);
-  }, [resume.title]);
+  }
+  // Each new save status shows the badge again.
+  if (saveStatus !== lastStatus) {
+    setLastStatus(saveStatus);
+    setSavedHidden(false);
+  }
+  const showSaved = saveStatus === 'saved' && !savedHidden;
 
+  // Hide "Saved" after 2 seconds.
   useEffect(() => {
-    if (saveStatus === 'saved') {
-      setShowSaved(true);
-      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-      savedTimerRef.current = setTimeout(() => setShowSaved(false), 2000);
-    }
-    return () => {
-      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-    };
+    if (saveStatus !== 'saved') return;
+    const timer = setTimeout(() => setSavedHidden(true), 2000);
+    return () => clearTimeout(timer);
   }, [saveStatus]);
 
   const handleTitleBlur = async () => {
@@ -88,7 +93,7 @@ export default function BuilderNav({ resume, profile }: BuilderNavProps) {
             <span>Saving...</span>
           </>
         )}
-        {saveStatus === 'saved' && showSaved && (
+        {showSaved && (
           <>
             <CheckIcon className="size-3 text-green-500" />
             <span className="text-green-600">Saved</span>

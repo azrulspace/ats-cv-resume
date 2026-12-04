@@ -6,7 +6,6 @@ import type {
   ResumeSection,
   ResumeEntry,
   SectionType,
-  PersonalInfoContent,
   SummaryContent,
   ExperienceContent,
   EducationContent,

@@ -2,7 +2,6 @@
 
 import { useResumeStore } from '@/lib/store/resumeStore';
 import { saveResumeSection } from '@/lib/supabase/resumeApi';
-import { Button } from '@/components/ui/button';
 import AddSectionSheet from './AddSectionSheet';
 import {
   DndContext,

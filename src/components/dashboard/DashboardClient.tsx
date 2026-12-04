@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
 import { createResumeAction, duplicateResumeAction, deleteResumeAction, renameResumeAction } from '@/app/(auth)/dashboard/actions';
@@ -38,22 +38,18 @@ interface DashboardClientProps {
 }
 
 function RelativeTime({ date }: { date: string }) {
-  const [label, setLabel] = useState<string>('');
-
-  useEffect(() => {
-    setLabel(formatDistanceToNow(new Date(date), { addSuffix: true }));
-  }, [date]);
-
-  if (!label) return null;
+  // Server and browser clocks can differ by a few seconds, so the text may differ on hydration.
   return (
     <span className="text-xs text-muted-foreground flex items-center gap-1">
       <Clock className="w-3 h-3" />
-      {label}
+      <time dateTime={date} suppressHydrationWarning>
+        {formatDistanceToNow(new Date(date), { addSuffix: true })}
+      </time>
     </span>
   );
 }
 
-export default function DashboardClient({ initialResumes, userId }: DashboardClientProps) {
+export default function DashboardClient({ initialResumes }: DashboardClientProps) {
   const router = useRouter();
   const [resumes, setResumes] = useState(initialResumes);
   const [creating, setCreating] = useState(false);

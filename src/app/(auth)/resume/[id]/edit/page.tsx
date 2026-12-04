@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 
 export const instant = false;
 import ResumeBuilder from '@/components/resume/builder/ResumeBuilder';
-import type { Resume, ResumeSection, ResumeEntry, SectionType, EntryContent, PageSize, Profile } from '@/types/resume';
+import type { Resume, ResumeSection, SectionType, EntryContent, PageSize, Profile } from '@/types/resume';
 import { DEFAULT_RESUME_FONT } from '@/lib/fonts';
 import type { ResumeFont } from '@/lib/fonts';
 
