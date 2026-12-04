@@ -10,6 +10,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### Planned — 1.2.0
 Resume import (PDF/DOCX, OCR for scanned PDFs, AI-assisted extraction with temporary file storage), three-level drag and drop (sections, entries, bullets), and writing guidance for Summary and Work Experience. See [PLANS.md](PLANS.md).
 
+### Added — Phase 1 Foundation (`feature/1.2-foundation`, for `v1.2.0-alpha.1`)
+- Unit tests (Vitest + Testing Library) with an F1 regression test.
+- Browser tests (Playwright, desktop and mobile Chrome) against the staging database; they refuse to run against production and build into a separate `.next-e2e` folder.
+- GitHub Actions CI: lint, type check, unit tests, build; browser tests when staging variables are configured.
+- npm scripts: `lint`, `typecheck`, `test`, `test:watch`, `test:e2e`.
+
+### Changed — Phase 1
+- ESLint pinned to 9 (the Next.js plugins don't support 10 yet), removing install warnings.
+
+### Fixed — Phase 1
+- All ESLint errors and warnings (6 errors, 7 warnings → 0). The certifications date pickers no longer re-create themselves on every keystroke.
+
 ### Fixed — on `staging`, not yet in production
 - **Entry order is kept after reload (F1).** Autosave now saves each entry's position. New entries take the next free position, so deleting and adding no longer creates duplicate positions. Verified on staging 2026-12-04 (TEST_CASES ST1–ST4).
 

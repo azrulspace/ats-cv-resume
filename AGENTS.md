@@ -31,9 +31,11 @@ When a change alters behavior, schema or a test's status, update the matching do
 
 ## Working agreement
 
-- **Approval gate:** don't start a phase in PLANS.md §7 without explicit approval from the owner. Bug fixes the owner asks for are fine.
-- Production deploys automatically on push to `main` (https://ordalincv.vercel.app). Commit or push only when asked.
-- Build: `npm run build`. Lint: `node node_modules/eslint/bin/eslint.js <files>` (the `.bin/eslint` shim is broken locally).
+- **Approval gate:** don't start a phase in PLANS.md §8 without explicit approval from the owner. Bug fixes the owner asks for are fine.
+- **Branches:** work on `feature/*` branched from `staging`; merge into `staging` after checks pass. **Never push, merge or force-push to `main`** without the owner's explicit approval: a push to `main` deploys to production (https://ordalincv.vercel.app). Never delete or rename branches.
+- **Versions:** tag `staging` with `v1.2.0-alpha.N` / `-beta.N` / `-rc.N` and `main` with `v1.2.0` (PLANS §8). Record every change in `CHANGELOG.md`.
+- **Checks before every merge:** `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and `npm run test:e2e` (builds into `.next-e2e` against staging; refuses the production project). CI (`.github/workflows/ci.yml`) runs the same.
+- **Local `.env.local` must point to staging** before running `npm run dev` or `npm start`. Check the project ref, never the keys.
 
 ## Stack rules
 

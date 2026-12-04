@@ -5,6 +5,15 @@
 >
 > All E, S and SQL tests run against **staging** (Vercel Preview or localhost), never production. Production checks are read-only.
 
+## Automated suites (Phase 1, 2026-12-04)
+
+| Command | What runs | Result |
+|---|---|---|
+| `npm test` | Vitest: `tests/unit/entry-order.test.ts`. F1 regression (drag order saved, edits keep positions, `nextEntryPosition`). Proven to fail when the F1 fix is removed. | ✅ 4/4 |
+| `npm run test:e2e` | Playwright, desktop + mobile Chrome, local build against staging: `tests/e2e/smoke.spec.ts` (landing → login, login logo → home, login error message shown/hidden, `/dashboard` `/settings` `/resume/…/edit` redirect when signed out) | ✅ 14/14 |
+| `npm run lint` · `npm run typecheck` · `npm run build` | ESLint (0 problems), TypeScript, production build | ✅ |
+| CI | Same checks on every push and pull request; browser tests once `E2E_SUPABASE_URL` / `E2E_SUPABASE_PUBLISHABLE_KEY` repository variables exist | ⏳ first run after push |
+
 **Level:** U = unit (Vitest) · C = component (Testing Library) · E = end-to-end (Playwright) · S = SQL/RLS · M = manual
 
 **Status:** ✅ passes today (checked on the live site or by reading the code, not by automated tests) · ❌ known failure (finding ID from PLANS.md §3) · 🆕 needs a V1.1 feature · — not yet verified

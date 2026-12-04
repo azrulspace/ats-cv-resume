@@ -1,9 +1,9 @@
 # ResumeATS — Architecture & Implementation Plan
 
-> Last updated: 2026-12-04 · Status: **V1.0 live, V1.1 plan awaiting approval**
+> Last updated: 2026-12-04 · Status: **V1.0 live · V1.2.0 approved, Phase 1 (Foundation) in progress on `feature/1.2-foundation`** · Plan: §8
 > Related: [PRODUCT_SPEC.md](PRODUCT_SPEC.md) · [DATA_MODEL.md](DATA_MODEL.md) · [TEST_CASES.md](TEST_CASES.md) · [AGENTS.md](AGENTS.md)
 
-No phase in §6 starts until the owner approves it.
+No phase starts until the owner approves it. The V1.2.0 plan in §8 is the active plan; it absorbs the V1.1 phases in §7.
 
 ---
 
@@ -159,8 +159,9 @@ lib/
 | F13 | Low | `/auth/callback` concatenates `next` without validation (`?next=@evil.com` makes `https://host@evil.com`, an open redirect). | `auth/callback/route.ts` |
 | F14 | Low | The editor load runs 1 + 1 + N queries. The load logic is duplicated in `edit/page.tsx` and `resumeApi.fetchResume`. `getEmptyContent` is duplicated in two files. | |
 | F15 | Low | The mobile Edit tab squeezes the 224 px sidebar beside the form. | `ResumeBuilder.tsx` |
-| F16 | Low | ESLint `react-hooks/set-state-in-effect` error on the login page. | `login/page.tsx` |
-| F17 | Info | No automated tests, CI or versioned migrations. README is still the create-next-app template. | |
+| F16 | Low, **fixed in Phase 1** | ESLint reported 6 errors and 7 warnings (set-state-in-effect, a component created during render, unused code). Now 0. | login, dashboard, builder nav, certifications form |
+| F17 | Info, **mostly fixed in Phase 1** | No automated tests or CI. Now: Vitest unit tests, Playwright browser tests against staging, GitHub Actions CI. Remaining: README is still the template; Supabase CLI not linked. | |
+| F18 | Low (accessibility) | Button-styled links (`<Button render={<Link/>} nativeButton={false}>`) expose `role="button"`, so screen readers announce navigation links as buttons. | landing page, `AppNav`, `BuilderNav` |
 
 ---
 
@@ -226,3 +227,48 @@ Each phase ends with a green build, lint, tests and a production deploy. The pha
 ### Estimated size
 
 A ≈ 1 day · B ≈ 2 days · C ≈ 1.5 days · D ≈ 2 days · E ≈ 2 days · F ≈ 2.5 days · G ≈ 1 day.
+
+---
+
+## 8. Version 1.2.0 plan (approved 2026-12-04)
+
+**Scope:** resume import (PDF/DOCX, OCR for scanned PDFs, AI-assisted extraction, temporary file storage), three-level drag and drop (sections, entries, bullets), writing guidance for Summary and Work Experience. Architecture and decisions are in the 1.2.0 audit (summary below).
+
+### Approved decisions
+
+| # | Decision |
+|---|---|
+| D1 | OCR: Claude reads scanned PDFs directly, behind an `OcrProvider` adapter (self-hosted Tesseract can be added later) |
+| D2 | Extraction provider: Claude (`claude-opus-5-5`), server-side only, structured output validated with Zod. Safeguards: consent checkbox before upload, updated privacy text, no resume content in logs, Anthropic data-retention terms checked before launch |
+| D3 | Writing-guidance examples: drafted by the agent, approved by the owner |
+| D4 | Phase order as below |
+| D5 | Limits: 10 MB, 10 pages, PDF/DOCX only; original files kept at most 1 hour |
+| D6 | Sweeper runs as a scheduled job in Supabase; processing steps kept short; Vercel limits tested in Phase 5 |
+| D7 | `ordalincv.com` custom domain is out of scope for 1.2.0 |
+
+### Branch and release flow
+
+`feature/*` (from `staging`) → pull request → `staging` (Vercel Preview, staging Supabase; tags `v1.2.0-alpha.N` → `-beta.N` → `-rc.N`) → owner approval → `main` (production; tag `v1.2.0`). Nothing reaches `main` without the owner's approval.
+
+| Tag | Reached when |
+|---|---|
+| `v1.2.0-alpha.N` | After each completed phase 1–4 merges into `staging` |
+| `v1.2.0-beta.N` | Import works end to end on staging (phases 5–7) |
+| `v1.2.0-rc.N` | Phase 8: extraction quality targets met, all P0 tests green |
+| `v1.2.0` | Merged to `main` after a verified production backup and owner approval |
+
+### Phases
+
+| # | Phase | Contents | Status |
+|---|---|---|---|
+| 0 | Close F1 | Tests ST1–ST4 on staging; merge `staging` → `main` with approval | ✅ verified on staging · ⏳ production merge awaiting approval |
+| 1 | Foundation | Vitest, Playwright (against staging, refuses production), CI, `CHANGELOG.md`, ESLint 9, lint to zero (F16) | 🔄 in progress (`feature/1.2-foundation`) |
+| 2 | Safe data layer | Section registry + Zod schemas, transactional resume creation, no service-role key in user requests (V1.1 B/C) | ⏳ |
+| 3 | Three-level drag and drop | Shared `SortableList` (pointer, touch, keyboard), stable bullet IDs (storage stays `string[]`), personal info locked first, autosave v2 (V1.1 D, part of E), F18 | ⏳ |
+| 4 | Writing guidance | Accessible popovers; formulas and beginner examples; read-only, never inserted | ⏳ |
+| 5 | Import infrastructure | `import_jobs` table, private bucket, signed uploads, validation, status UI, cleanup + sweeper, placeholder extractor | ⏳ |
+| 6 | Extraction | PDF/DOCX parsers, Claude adapter, normalization, grounding check, section mapping, review mode | ⏳ |
+| 7 | OCR | Scanned-page detection, OCR adapter | ⏳ |
+| 8 | Release | Quality targets, failure cases, docs; production migration after a verified backup and approval | ⏳ |
+
+After 1.2.0: remaining V1.1 items (PDF fonts and page breaks, F8–F10; accessibility polish).
