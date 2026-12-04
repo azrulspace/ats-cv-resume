@@ -46,11 +46,11 @@ Steps and expected results: [STAGING_SETUP.md Part 8](STAGING_SETUP.md). Data: `
 
 | ID | Test | Expected | Level | Status |
 |---|---|---|---|---|
-| ST0 **P0** | Preview login goes through `<STAGING_REF>.supabase.co`, and the dashboard is empty | Preview is isolated from production | M | — |
-| ST1 **P0** | Create A, B, C; drag C first; reload | C, A, B | M | — |
-| ST2 **P0** | Edit A → A2; reload | C, A2, B | M | — |
-| ST3 **P0** | Delete B; add D; reload | C, A2, D | M | — |
-| ST4 **P0** | Sign out and in again | C, A2, D | M | — |
+| ST0 **P0** | Preview login goes through `<STAGING_REF>.supabase.co`, and the dashboard is empty | Preview is isolated from production | M | ✅ 2026-12-04 (dashboard empty; staging has only the test user) |
+| ST1 **P0** | Create A, B, C; drag C first; reload | C, A, B | M | ✅ 2026-12-04 |
+| ST2 **P0** | Edit A → A2; reload | C, A2, B | M | ✅ 2026-12-04 |
+| ST3 **P0** | Delete B; add D; reload | C, A2, D | M | ✅ 2026-12-04 |
+| ST4 **P0** | Sign out and in again | C, A2, D | M | ✅ 2026-12-04 (owner noted slow reloads, attributed to a flaky local connection; tracked for Phase 1 timing checks) |
 | ST5 | Seed: drag E first; delete E; add F; reload | A, B, C, F | M | — |
 | ST6 | Seed duplicate positions: reload 3× | Always P, Q | M | — |
 | ST7 **P0** | Open the other user's resume URL | Redirect to `/dashboard` | M | — |
@@ -103,7 +103,7 @@ Steps and expected results: [STAGING_SETUP.md Part 8](STAGING_SETUP.md). Data: `
 | DND1 **P0** | Drag a section | New order in the sidebar and preview | E | ✅ |
 | DND2 **P0** | Section order after reload | Preserved | E | ✅ |
 | DND3 **P0** | Drag an entry within a section | New order in the editor and preview | E | ✅ |
-| DND4 **P0** | Entry order after reload | Preserved | E | Fixed (F1 hotfix): passes the harness test; production check pending |
+| DND4 **P0** | Entry order after reload | Preserved | E | ✅ on staging (ST1–ST4, 2026-12-04); production after the `staging` → `main` merge |
 | DND5 | Keyboard: focus handle, Space, ↓, Space | Item moves one place | E | ❌ F11 |
 | DND6 | Touch: long-press handle and drag on a phone | Reorders; normal swipe scrolls | M | ❌ F11 |
 | DND7 | Click a section row (no drag) | Selects it; no accidental move | C | ✅ |
