@@ -87,7 +87,7 @@ Indexes: `resumes(user_id)`, `resume_sections(resume_id, position)`, `resume_ent
 | D3 | No uniqueness on `(resume_id, position)` / `(section_id, position)` | Duplicate or gapped positions give an unstable order |
 | D4 | Create and duplicate are many separate inserts with no transaction | A failure part-way leaves a half-built resume |
 | D5 | Create, duplicate, rename and delete run with the **service-role key** (RLS bypassed); ownership relies on hand-written `.eq('user_id')` | One missed filter is a cross-user data leak |
-| D6 | `anon` has SELECT grants on all tables | Harmless while RLS is correct, but unnecessary exposure |
+| D6 | `anon` has `SELECT, REFERENCES, TRIGGER, TRUNCATE` on all tables (confirmed on production and staging, 2026-12-04) | `TRUNCATE` bypasses RLS. Not reachable through the REST API today, but unnecessary exposure |
 | D7 | No revision or version on resumes | Two tabs silently overwrite each other |
 | D8 | JSONB content has no version marker | Future field renames can't be migrated safely |
 | D9 | RLS calls `auth.uid()` per row inside EXISTS | Slower than the `(select auth.uid())` initplan form |
@@ -141,6 +141,7 @@ CREATE UNIQUE INDEX sections_singleton_uniq ON resume_sections (resume_id, secti
 
 -- 5.5 Grants (D6)
 REVOKE ALL ON profiles, resumes, resume_sections, resume_entries FROM anon;
+REVOKE TRUNCATE, REFERENCES, TRIGGER ON profiles, resumes, resume_sections, resume_entries FROM authenticated;
 
 -- 5.6 RLS rewritten with (select auth.uid()) (D9); policies split per command,
 --     each with both USING and WITH CHECK.

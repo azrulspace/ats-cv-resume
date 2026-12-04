@@ -64,14 +64,18 @@ Supabase runs a newer Postgres, so step 5 on real staging is the authoritative c
 |---|---|---|
 | Tables, columns, types, defaults, NOT NULL, primary keys, foreign keys | **Matches** | Production REST schema metadata, 2026-12-04 (no row data read) |
 | Exposed database functions | **Matches** (none) | same |
-| RLS policies | **Unverified** | Not visible through the REST API |
-| Triggers (`on_auth_user_created`) and `handle_new_user` body | **Unverified** | same |
-| Indexes | **Unverified** | same |
-| `ON DELETE CASCADE` on foreign keys | **Unverified** | same |
-| Grants to anon / authenticated / service_role | **Unverified** | same |
-| Postgres major version, extensions | **Unverified** | same |
+| RLS policies | **Matches** | schema_report.sql, production vs staging, 2026-12-04 |
+| Triggers (`on_auth_user_created`) and `handle_new_user` body | **Matches** | schema_report.sql, production vs staging, 2026-12-04 |
+| Indexes | **Matches** | schema_report.sql, production vs staging, 2026-12-04 |
+| `ON DELETE CASCADE` on foreign keys | **Matches** | schema_report.sql, production vs staging, 2026-12-04 |
+| Grants to anon / authenticated / service_role | **Matches** | schema_report.sql, production vs staging, 2026-12-04 |
+| Postgres major version, extensions | **Matches** | schema_report.sql, production vs staging, 2026-12-04 |
 
-**To close the gap:** run `introspection/schema_report.sql` in production (it's read-only and reads no rows) and in staging, export both as CSV, and compare. Every row should be identical except `0_server` (version) and `9_extension`, which may differ between Supabase project ages.
+**Result (2026-12-04):** the production and staging schema reports are identical in all 80 rows, including Postgres 17.12 and extensions. The baseline migration is a faithful reproduction of production.
+
+Confirmed on both: `anon` (signed-out) has `REFERENCES, SELECT, TRIGGER, TRUNCATE` on all four tables. The baseline grants only `SELECT`; the rest comes from Supabase's default privileges. `TRUNCATE` isn't limited by RLS. It isn't reachable through the REST API and the app exposes no database functions, so risk today is low. It's tracked as D6 and removed in Phase B with a new migration, tested on staging first.
+
+**To repeat the comparison later:** run `introspection/schema_report.sql` in production (it's read-only and reads no rows) and in staging, export both as CSV, and compare. Every row should be identical except `0_server` (version) and `9_extension`, which may differ between Supabase project ages.
 
 Any difference in `3_constraint`, `5_policy`, `6_trigger`, `7_function` or `8_grant` means production was changed by hand beyond the two root SQL files. **Don't change production to match.** Record the difference here, and add a new staging migration that reproduces production's actual state.
 
