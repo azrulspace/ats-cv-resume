@@ -15,3 +15,45 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+# ResumeATS — Agent Guide
+
+Read before changing code. The source of truth for each topic:
+
+| Topic | Document |
+|---|---|
+| What the product does, UX behavior, scope | [PRODUCT_SPEC.md](PRODUCT_SPEC.md) |
+| Architecture, audit findings (F#), risks, phases | [PLANS.md](PLANS.md) |
+| Schema, RLS, RPCs, JSONB content, adding section types | [DATA_MODEL.md](DATA_MODEL.md) |
+| Test IDs and current pass/fail status | [TEST_CASES.md](TEST_CASES.md) |
+
+When a change alters behavior, schema or a test's status, update the matching document in the same commit.
+
+## Working agreement
+
+- **Approval gate:** don't start a phase in PLANS.md §7 without explicit approval from the owner. Bug fixes the owner asks for are fine.
+- Production deploys automatically on push to `main` (https://ordalincv.vercel.app). Commit or push only when asked.
+- Build: `npm run build`. Lint: `node node_modules/eslint/bin/eslint.js <files>` (the `.bin/eslint` shim is broken locally).
+
+## Stack rules
+
+- **Next.js 16:** request interception lives in `src/proxy.ts` (not `middleware.ts`). `cacheComponents` is on, so dynamic data in server components needs `await connection()` or a `<Suspense>` boundary. Check `node_modules/next/dist/docs/` before using an API.
+- **UI primitives are shadcn on Base UI:** use the `render` prop (`<Button render={<Link href="…" />} nativeButton={false}>`), not `asChild`.
+- **Sign out** must do a full page load (`window.location.assign('/')`), so no previous user's state stays in memory.
+
+## Data rules
+
+- Never use the service-role key for user-initiated requests (target state; see F2). Never import `lib/supabase/admin.ts` from client code.
+- All resume reads and writes go through one repository module; components don't call `supabase.from()` directly (target state after Phase B).
+- Treat "0 rows affected" as an error: under RLS it means "not yours" or "not found".
+- Entry `content` is JSONB validated by the section's Zod schema. Don't add fields without updating the section definition.
+
+## Product rules
+
+- The app UI and the generated resume are separate design systems (PRODUCT_SPEC §2). The resume document has no icons, colors, tables, columns or images.
+- Preview, PDF and DOCX must show the same visible sections in the same order with the same titles.
+- Personal Information is always first and always visible.
+
+## Auth configuration (outside the code)
+
+Supabase Site URL must be `https://ordalincv.vercel.app` with `/auth/callback` on the redirect allow-list. If Site URL points at another domain, Google login lands on the wrong domain and users must sign in twice.

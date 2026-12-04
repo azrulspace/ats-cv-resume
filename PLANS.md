@@ -1,263 +1,224 @@
-# ATS Resume Builder — Implementation Plan
+# ResumeATS — Architecture & Implementation Plan
 
-## Phase Status
+> Last updated: 2026-12-04 · Status: **V1.0 live, V1.1 plan awaiting approval**
+> Related: [PRODUCT_SPEC.md](PRODUCT_SPEC.md) · [DATA_MODEL.md](DATA_MODEL.md) · [TEST_CASES.md](TEST_CASES.md) · [AGENTS.md](AGENTS.md)
 
-| Phase | Description | Status |
-|-------|-------------|--------|
-| 1 | Repository Audit & Architecture | ✅ Complete |
-| 2 | Project Init, Design System & App Shell | 🔄 In Progress |
-| 3 | Authentication & Database | ⏳ Pending |
-| 4 | Resume Builder — Sections & Forms | ⏳ Pending |
-| 5 | Live Preview & Export | ⏳ Pending |
-| 6 | Autosave & Validation | ⏳ Pending |
-| 7 | Testing & Polish | ⏳ Pending |
-| 8 | Landing Page | ⏳ Pending |
+No phase in §6 starts until the owner approves it.
 
 ---
 
-## Phase 2: Project Init, Design System & App Shell
+## 1. Repository audit (2026-12-04)
 
-### Tasks
-- [x] Initialize Next.js 14 with App Router, TypeScript, Tailwind
-- [x] Install all core dependencies
-- [ ] Configure Tailwind design tokens (colors, fonts, spacing)
-- [ ] Initialize shadcn/ui and add all required components
-- [ ] Create global CSS variables and typography
-- [ ] Build app shell layouts (public + authenticated)
-- [ ] Build navigation bar component
-- [ ] Build responsive sidebar
-- [ ] Build resume editor three-panel layout
-- [ ] Create TypeScript type definitions
-- [ ] Configure path aliases and utilities
+### Stack
 
-### Key Files
-```
-src/
-  app/
-    layout.tsx
-    (public)/layout.tsx
-    (auth)/layout.tsx
-  components/
-    ui/          # shadcn auto-generated
-    layout/
-      Navbar.tsx
-      Sidebar.tsx
-      ResumeEditorLayout.tsx
-  lib/
-    utils.ts
-  types/
-    resume.ts
-    database.ts
-```
+| Area | Choice | Version |
+|---|---|---|
+| Framework | Next.js App Router, Turbopack, `cacheComponents` + `partialPrefetching` on | 16.5.0 |
+| UI runtime | React | 19.3.1 |
+| Language | TypeScript (strict) | 5.9 |
+| Styling | Tailwind CSS v4, shadcn/ui on **Base UI** (`render` prop, not `asChild`) | 4.3.3 |
+| State | Zustand (one global store) | 5.1 |
+| Drag and drop | @dnd-kit core + sortable | 6.3 / 10.0 |
+| Auth + DB | Supabase (`@supabase/ssr`, `@supabase/supabase-js`) | 0.12 / 2.120 |
+| PDF | @react-pdf/renderer (built-in Helvetica / Times only) | 4.9 |
+| DOCX | docx + file-saver | 9.16 |
+| Hosting | Vercel; `main` auto-deploys to https://ordalincv.vercel.app | |
 
----
+Request interception uses `src/proxy.ts` (Next 16's replacement for `middleware.ts`).
 
-## Phase 3: Authentication & Database
+### Supabase status
 
-### Tasks
-- [ ] Create Supabase project (manual step — user provides credentials)
-- [ ] Configure environment variables
-- [ ] Set up Supabase client (browser + server)
-- [ ] Configure Supabase SSR middleware
-- [ ] Run database migration (SQL from DATA_MODEL.md)
-- [ ] Implement Google OAuth flow
-- [ ] Build /login page
-- [ ] Build auth callback handler
-- [ ] Protect authenticated routes in middleware
-- [ ] Build user profile hooks
-- [ ] Build /dashboard page
-- [ ] Resume CRUD operations (create, read, update, delete)
-- [ ] Duplicate resume functionality
-- [ ] Resume cards with metadata
+Configured and live: URL, anon key and service-role key in `.env.local` and Vercel. The schema from `supabase-migration.sql` is applied, the Google provider is on, and the Site URL and redirect allow-list point to the production domain plus localhost. There's no `supabase/` CLI folder, no versioned migrations and no generated-types script (`src/types/database.ts` was hand-maintained).
 
-### Key Files
-```
-src/
-  app/
-    login/page.tsx
-    auth/callback/route.ts
-    (auth)/
-      dashboard/page.tsx
-      settings/page.tsx
-  lib/
-    supabase/
-      client.ts
-      server.ts
-      middleware.ts
-  middleware.ts
-```
+### Reusable pieces
+
+- `components/ui/*`: 19 shadcn primitives (button, dialog, sheet, dropdown, select, tabs, tooltip, …)
+- `components/layout/AppNav`
+- `components/resume/builder/EntryCard`: sortable, collapsible card shell used by every multi-entry form
+- `lib/resumeHelpers`: `getVisibleSections`, `formatDateRange`, `calculateCompletion`
+- `lib/fonts`: font catalog with CSS stacks and PDF mapping
+- `hooks/useAtsValidation`
+
+### Dependency hygiene
+
+| Package | Status |
+|---|---|
+| `zod`, `react-hook-form`, `@hookform/resolvers` | Installed, **unused**. Keep zod (V1.1 uses it); drop RHF unless forms move to it |
+| `cn` (npm) | Unused and unrelated to the `cn()` util; remove |
+| `shadcn` | CLI; move to devDependencies |
+| `eslint@10` vs `eslint-config-next` plugins (peer ≤9) | Peer warnings on every install; pin eslint 9 until the plugins support 10 |
+| `node_modules/.bin/eslint` | Broken shim locally; run `node node_modules/eslint/bin/eslint.js` |
+
+**Missing:** `server-only`, `@dnd-kit/modifiers`, a test stack (Vitest, Testing Library, Playwright), Supabase CLI, font files for PDF embedding.
 
 ---
 
-## Phase 4: Resume Builder
+## 2. Architecture
 
-### Tasks
-- [ ] Resume store with Zustand
-- [ ] Resume editor layout (3 panels)
-- [ ] Section navigation sidebar
-- [ ] Section list with drag-and-drop (dnd-kit)
-- [ ] Add/remove sections
-- [ ] Section visibility toggle
-- [ ] Section collapse/expand
-- [ ] Personal Information form
-- [ ] Professional Summary form
-- [ ] Work Experience form + entry management
-- [ ] Education form + entry management
-- [ ] Projects form + entry management (with URL)
-- [ ] Skills form + category management
-- [ ] Certifications form
-- [ ] Awards & Honors form
-- [ ] Volunteer Experience form
-- [ ] Leadership & Activities form
-- [ ] Publications form
-- [ ] Languages form
-- [ ] References form
-- [ ] Custom Section form
-- [ ] Entry-level drag-and-drop
-- [ ] Entry CRUD (add, edit, delete, duplicate)
-- [ ] Expandable/collapsible entry cards
-- [ ] Form validation with Zod + React Hook Form
+### 2.1 Current
 
-### Key Files
 ```
-src/
-  app/(auth)/resume/[id]/edit/page.tsx
-  components/resume/
-    builder/
-      ResumeBuilder.tsx
-      SectionSidebar.tsx
-      SectionNavItem.tsx
-      EditorPanel.tsx
-      SectionEditor.tsx
-      EntryList.tsx
-      EntryCard.tsx
-      forms/
-        PersonalInfoForm.tsx
-        SummaryForm.tsx
-        ExperienceForm.tsx
-        ExperienceEntryForm.tsx
-        EducationForm.tsx
-        ProjectsForm.tsx
-        SkillsForm.tsx
-        CertificationsForm.tsx
-        AwardsForm.tsx
-        VolunteerForm.tsx
-        LeadershipForm.tsx
-        PublicationsForm.tsx
-        LanguagesForm.tsx
-        ReferencesForm.tsx
-        CustomSectionForm.tsx
-  lib/store/
-    resumeStore.ts
-  lib/validations/
-    sections.ts
+Browser                                         Server (Vercel)                 Supabase
+───────                                         ───────────────                 ────────
+Landing/Login (static)
+Dashboard client ── server actions ───────────▶ actions.ts (service role!) ───▶ Postgres (RLS bypassed)
+Builder
+  Zustand store (whole Resume)
+  ├─ forms → store.updateEntry
+  ├─ preview  ← store (HTML, one tall page)
+  ├─ export   ← store (react-pdf / docx, in-browser)
+  └─ useAutosave: on any change, 800 ms →
+       UPDATE every section + every entry ─────────────────────────────────▶ Postgres (RLS, anon key + JWT)
+edit page.tsx (server) ── 1+1+N queries ──────▶ initial Resume
+proxy.ts: refresh session, gate /dashboard /resume /settings
+```
+
+### 2.2 Target (V1.1)
+
+```
+Builder
+  ResumeStoreProvider (store created per resume, initialized synchronously)
+  ├─ Section registry (lib/sections/*) ── one definition per type: schema, Form, toBlocks, rules
+  ├─ Forms ──▶ store mutations ──▶ dirty set {resume fields, section ids, entry ids}
+  ├─ Document model: toDocument(resume) → DocumentBlock[]      (pure, unit-tested)
+  │     ├─ HTML preview renderer (+ measured page-break markers)
+  │     ├─ PDF renderer  (lazy import, embedded fonts)
+  │     └─ DOCX renderer (lazy import)
+  └─ Save queue: debounce 800 ms · one request in flight · coalesce · retry with backoff
+        └─▶ rpc save_resume_patch(id, revision, patch)  ──▶ one transaction, revision check
+Structural ops ──▶ rpc reorder_* / create_resume / duplicate_resume, or single-row table calls
+All DB access uses the user's JWT under RLS. No service-role key at runtime.
+```
+
+### 2.3 Key decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Source of truth while editing | Client store, persisted by a patch queue | Instant preview; a server round-trip per keystroke is too slow |
+| Write path | Postgres RPC functions, `SECURITY INVOKER` | Atomic multi-row writes and RLS still enforced |
+| Concurrency | `resumes.revision` optimistic lock | Detects a second tab or device instead of silently overwriting |
+| Section extensibility | Registry + JSONB + Zod | New type = one file + one constraint value |
+| Preview vs export | One `DocumentBlock[]` model, three renderers | Preview, PDF and DOCX can't drift on content or order |
+| PDF engine | Keep @react-pdf, embed TTF fonts | Text-based, selectable, ATS-safe, runs in the browser (no server cost) |
+| Export location | Client-side, lazy-loaded | Keeps ~1 MB of PDF/DOCX code out of the builder's first load |
+| Drag and drop | dnd-kit, one `DndContext` per list | Lists aren't nested in one context; avoids collision bugs |
+| Forms | Controlled inputs → store (keep); Zod for parse/validate | RHF adds a second state copy that must be synced with the store |
+
+### 2.4 Component hierarchy (target)
+
+```
+app/
+  layout.tsx                         fonts, TooltipProvider, Toaster
+  (public)/page.tsx                  Landing
+  (public)/login/page.tsx            Login
+  auth/callback/route.ts             OAuth exchange (validates `next`)
+  (auth)/layout.tsx                  session gate
+  (auth)/dashboard/page.tsx          → DashboardClient
+  (auth)/settings/page.tsx           → SettingsClient
+  (auth)/resume/[id]/edit/page.tsx   → ResumeStoreProvider → ResumeBuilder
+
+components/resume/builder/
+  ResumeBuilder        layout switch (desktop panels / mobile tabs)
+  BuilderNav           back, title, SaveStatus, font/page, ExportMenu
+  SectionSidebar       sortable SectionNavItem list, AddSectionSheet
+  SectionPicker        mobile replacement for the sidebar
+  EditorPanel          CompletionCard, AtsChecks, SectionHeader (rename/delete), registry Form
+  EntryList            generic sortable list of EntryCard for 'many' sections
+  EntryCard            drag handle, label, collapse, delete (undo)
+components/resume/preview/
+  ResumePreview        zoom, page size, page-break markers
+  HtmlDocument         renders DocumentBlock[]
+lib/
+  sections/registry.ts, sections/<type>.ts
+  document/toDocument.ts, document/blocks.ts
+  export/pdf.tsx, export/docx.ts   (dynamic import only)
+  save/saveQueue.ts
+  supabase/{client,server}.ts, supabase/resumeRepo.ts
 ```
 
 ---
 
-## Phase 5: Live Preview & Export
+## 3. Audit findings
 
-### Tasks
-- [ ] Resume document renderer (Harvard style)
-- [ ] Section renderers for all 14 section types
-- [ ] Live preview panel with Zoom controls
-- [ ] Page boundary visualization
-- [ ] A4 / US Letter support
-- [ ] PDF export using @react-pdf/renderer
-- [ ] DOCX export using docx package
-- [ ] Project URL hyperlinks in PDF and DOCX
-- [ ] Multi-page handling
-
-### Key Files
-```
-src/
-  components/resume/
-    preview/
-      ResumePreview.tsx
-      PreviewControls.tsx
-      DocumentPage.tsx
-      sections/
-        PersonalInfoSection.tsx
-        SummarySection.tsx
-        ExperienceSection.tsx
-        ... (one per section type)
-  lib/export/
-    pdfExport.ts
-    docxExport.ts
-    documentHelpers.ts
-```
+| ID | Severity | Finding | Where |
+|---|---|---|---|
+| F1 | **High: data loss** | Entry reorder changes the store only. Autosave writes `content` but never `position`, so **entry order resets on reload**. | `useAutosave.ts`, `resumeApi.saveEntry`, every `*Form.handleDragEnd` |
+| F2 | High: security | Create, duplicate, rename and delete use the **service-role key**. Ownership depends on manual `.eq('user_id')`. | `dashboard/actions.ts`, `lib/supabase/admin.ts` (no `server-only` guard) |
+| F3 | High: integrity | Create and duplicate are 10–100 separate inserts without a transaction. | same |
+| F4 | Medium | Autosave sends 2 + S + E UPDATE requests (every section and entry) on **every** change. Overlapping saves can land out of order; nothing is flushed on tab close; no retry. | `useAutosave.ts` |
+| F5 | Medium | `resumes.updated_at` isn't touched by edits, so the dashboard order and "last edited" time are wrong. | DB / API |
+| F6 | Medium | No way to delete or rename a section. Only one custom section is allowed. Entry delete is instant with no confirmation or undo. | `AddSectionSheet`, `EntryCard` |
+| F7 | Medium | `GET /resume/new` creates a resume as a side effect (prefetch or crawler can create data). | `resume/new/page.tsx` |
+| F8 | Medium | The PDF uses Helvetica or Times even when the preview shows Calibri, Arial or Georgia. Built-in PDF fonts can't encode non-Latin-1 characters (e.g. "ł", "ğ", CJK). | `lib/fonts.ts`, `pdfExport.tsx` |
+| F9 | Medium | The preview is one tall page with no page-break markers. The PDF has no break rules, so headings can be orphaned and entries split. | `ResumePreview`, `pdfExport.tsx` |
+| F10 | Low | `@react-pdf` and `docx` are statically imported into the builder bundle. | `BuilderNav.tsx` |
+| F11 | Low | Drag and drop has no keyboard or touch sensor and no activation distance. | `SectionSidebar`, forms |
+| F12 | Low | The global store isn't reset between resumes. On open, the previous resume renders for one frame, and autosave can fire for it. | `ResumeBuilder.tsx` |
+| F13 | Low | `/auth/callback` concatenates `next` without validation (`?next=@evil.com` makes `https://host@evil.com`, an open redirect). | `auth/callback/route.ts` |
+| F14 | Low | The editor load runs 1 + 1 + N queries. The load logic is duplicated in `edit/page.tsx` and `resumeApi.fetchResume`. `getEmptyContent` is duplicated in two files. | |
+| F15 | Low | The mobile Edit tab squeezes the 224 px sidebar beside the form. | `ResumeBuilder.tsx` |
+| F16 | Low | ESLint `react-hooks/set-state-in-effect` error on the login page. | `login/page.tsx` |
+| F17 | Info | No automated tests, CI or versioned migrations. README is still the create-next-app template. | |
 
 ---
 
-## Phase 6: Autosave & Validation
+## 4. Technical risk assessment
 
-### Tasks
-- [ ] Debounced autosave hook (800ms)
-- [ ] Save status indicator (Saving... / Saved / Error)
-- [ ] Retry logic on save failure
-- [ ] Completion indicator calculation
-- [ ] ATS readiness checker (rule-based)
-- [ ] ATS warnings display
-- [ ] Error boundaries
-- [ ] Offline detection
-
----
-
-## Phase 7: Testing & Polish
-
-### Tasks
-- [ ] Test all CRUD flows
-- [ ] Test drag-and-drop section and entry ordering
-- [ ] Test PDF export with long resumes
-- [ ] Test DOCX export
-- [ ] Test responsive layouts (mobile, tablet, desktop)
-- [ ] Test authentication edge cases
-- [ ] Fix visual bugs
-- [ ] Performance optimization (memoization, lazy loading)
+| Risk | Why it's hard | Recommendation |
+|---|---|---|
+| **Complex drag and drop** | Click-to-select and drag share the same row; touch scroll vs drag | `PointerSensor {distance: 5}`, `TouchSensor {delay: 200, tolerance: 5}`, `KeyboardSensor` + `sortableKeyboardCoordinates`; `restrictToVerticalAxis` + `restrictToParentElement`; drag only from the handle; `DragOverlay` for a stable ghost |
+| **Nested sortables** | Skill categories sit inside an entry card, which sits inside a sortable list | Never nest lists in one `DndContext`: one context per list (sections, entries, categories), with ids prefixed by list (`entry:<id>`, `cat:<id>`). The inner handle stops propagation. Persist each list through its own RPC. |
+| **PDF pagination** | react-pdf flows text itself; the HTML preview doesn't know where pages break | Break rules in the PDF: `wrap={false}` on each entry header group; `minPresenceAhead` on section headings; bullets may split between lines. Preview: measure rendered block heights against the page content height and draw dashed break lines, labelled "approximate". An optional "Exact preview" renders the real PDF into an `<iframe>` on demand. Golden tests: snapshot the page count and text order for 1-, 2- and 3-page fixtures. |
+| **DOCX consistency** | Word, Google Docs and LibreOffice treat tabs, spacing and fonts differently | Define named paragraph styles (`Name`, `SectionHeading`, `EntryHeader`, `Body`, `Bullet`) once; right-align dates with a right tab stop at the content width (not a table); use real numbering for bullets; set the document's default font to the chosen font; use `ExternalHyperlink` for links. Manually check in Word, Google Docs and LibreOffice for each release (TEST_CASES W-series). |
+| **Autosave race conditions** | Fast typing plus slow network gives overlapping saves; two tabs; tab close mid-debounce; delete racing an update | Save queue: a single in-flight request; changes made meanwhile merge into the next patch; `revision` check makes conflicts explicit; `pagehide`/`visibilitychange` flush with `keepalive`; `beforeunload` prompt only while dirty; skip patches for entities deleted locally; exponential backoff (1 s, 2 s, 4 s, max 30 s) and an "Error · Retry" state. |
+| **Supabase RLS** | Hidden 0-row results instead of errors; policy performance; the service-role key hides policy bugs | Remove the service role so policies are actually exercised. Write a policy test suite (pgTAP or SQL scripts in CI) with two users trying to cross-read and cross-write each table. Treat "update affected 0 rows" as an error in the repo layer. Use the `(select auth.uid())` form. |
+| **Responsive editor** | Three panels don't fit below ~1100 px; forms are long on phones | ≥ 1280: three panels. 768–1279: two panels with the preview as a toggleable side sheet. < 768: tabs, a section picker dropdown instead of the sidebar, a sticky "Add entry" button, inputs ≥ 16 px (prevents iOS zoom). Test at 375, 768, 1024 and 1440. |
+| **Session and OAuth domain** | The Vercel project alias vs the production domain broke login before | Keep the Supabase Site URL set to the production domain; document it in AGENTS.md; add a preview-domain wildcard only if preview logins are needed. |
 
 ---
 
-## Phase 8: Landing Page
+## 5. Required environment variables
 
-### Tasks
-- [ ] Hero section with CTA
-- [ ] Feature highlights
-- [ ] Sign in with Google button
-- [ ] Footer
+| Name | Where | Scope | Notes |
+|---|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | `.env.local`, Vercel (all envs) | Public | Project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | same | Public | Anon / publishable key; safe only because of RLS |
+| `SUPABASE_SERVICE_ROLE_KEY` | same | **Server secret** | Used today by `dashboard/actions.ts`. **Remove from runtime after Phase B**; keep only for CI or admin scripts |
 
----
+Configured outside the app:
 
-## Technical Decisions
+- **Supabase → Auth → URL Configuration:** Site URL `https://ordalincv.vercel.app`; redirects `https://ordalincv.vercel.app/auth/callback`, `http://localhost:3000/auth/callback`
+- **Supabase → Auth → Providers → Google:** client ID and secret from Google Cloud
+- **Google Cloud → OAuth client:** authorized redirect URI `https://<project>.supabase.co/auth/v1/callback`
 
-| Decision | Choice | Reason |
-|----------|--------|--------|
-| PDF Generation | @react-pdf/renderer | Proper text-based PDF, ATS-safe |
-| State Management | Zustand | Simple, TypeScript-friendly, no boilerplate |
-| Drag & Drop | dnd-kit | Accessible, performant, works with shadcn |
-| Form Management | React Hook Form + Zod | Performance, validation, TypeScript |
-| Auth | Supabase Google OAuth | Simple, integrated with DB |
-| ORM | Supabase JS Client | Direct, typed, no extra layer needed |
+## 6. Third-party integrations
 
----
-
-## Risk Register
-
-| Risk | Impact | Mitigation |
-|------|--------|-----------|
-| PDF formatting inconsistencies | High | Use @react-pdf/renderer, test extensively |
-| dnd-kit conflicts in nested lists | Medium | Separate DndContext per level |
-| Autosave race conditions | Medium | Debounce + optimistic updates + server timestamps |
-| Supabase RLS blocking legitimate queries | Medium | Test all policies in dev |
-| DOCX hyperlink rendering | Low-Medium | Use docx ExternalHyperlink type |
-| Large resumes causing layout overflow | Medium | CSS page-break utilities, preview pagination |
+| Service | Use | Failure impact |
+|---|---|---|
+| Supabase Auth (Google provider) | Sign-in, sessions | Nobody can sign in |
+| Supabase Postgres | All persistence | Editing works locally but can't save (offline state) |
+| Google Cloud OAuth | Identity provider | Sign-in fails |
+| Vercel | Hosting, CI deploy from `main` | Site down |
+| Google Fonts via `next/font` (Geist) | App UI font, self-hosted at build | None at runtime |
 
 ---
 
-## Environment Variables Required
+## 7. Development phases (V1.1)
 
-```env
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-# Server-side only (never expose to client):
-SUPABASE_SERVICE_ROLE_KEY=
-```
+Each phase ends with a green build, lint, tests and a production deploy. The phases are ordered by risk to user data first.
+
+| Phase | Goal | Contents | Fixes |
+|---|---|---|---|
+| **A. Safety net** | Make change safe | Supabase CLI + `supabase/migrations/0000_baseline.sql` from the current schema; generated DB types script; Vitest + Testing Library; Playwright with a seeded test user against a separate Supabase project; GitHub Actions running lint, typecheck, unit and e2e; fix the eslint peer pin and F16 | F17, F16 |
+| **B. Data layer** | Correct and secure persistence | V1.1 migration (DATA_MODEL §5); RPCs; `resumeRepo.ts` as the only DB access module; switch dashboard actions to RPC; delete `admin.ts` and the service-role usage; single-query load; validate callback `next`; remove `/resume/new`; RLS test suite | F2, F3, F5, F7, F13, F14, D1–D10 |
+| **C. Section registry** | One definition per section type | `lib/sections/*` with Zod schemas, defaults, labels and rules; generic `EntryList`; forms read from the registry; parse content on load | F14, groundwork for F6 |
+| **D. Autosave v2** | No lost or overwritten work | Save queue, dirty tracking, revision conflicts, flush on hide, retry, offline, status states; reorder through RPC with rollback; per-resume store provider | **F1**, F4, F12 |
+| **E. Builder UX** | Complete editing model | Section rename and delete with undo; multiple custom sections; entry delete with undo; keyboard and touch DnD; per-section completion dots; mobile section picker; tablet layout | F6, F11, F15 |
+| **F. Document parity** | Preview = PDF = DOCX | `toDocument` block model; embedded fonts (Carlito, Arimo, Tinos, Gelasio, all OFL/Apache licensed, served from `/public/fonts`); PDF break rules; preview break markers; DOCX styles; lazy-loaded exporters; golden-file tests | F8, F9, F10 |
+| **G. Polish** | Release quality | Accessibility pass (focus order, labels, contrast), error boundaries, empty and loading states, README, dependency cleanup, performance check (builder JS budget) | — |
+
+**Hotfix option:** F1 (entry order lost) can ship on its own before Phase A as a small change: save `position` for reordered entries. That would also need approval.
+
+### Estimated size
+
+A ≈ 1 day · B ≈ 2 days · C ≈ 1.5 days · D ≈ 2 days · E ≈ 2 days · F ≈ 2.5 days · G ≈ 1 day.

@@ -1,137 +1,192 @@
-# ATS Resume Builder — Test Cases
+# ResumeATS — Test Cases
+
+> Last updated: 2026-12-04
+> Related: [PRODUCT_SPEC.md](PRODUCT_SPEC.md) · [PLANS.md](PLANS.md) · [DATA_MODEL.md](DATA_MODEL.md)
+
+**Level:** U = unit (Vitest) · C = component (Testing Library) · E = end-to-end (Playwright) · S = SQL/RLS · M = manual
+
+**Status:** ✅ passes today (checked on the live site or by reading the code, not by automated tests) · ❌ known failure (finding ID from PLANS.md §3) · 🆕 needs a V1.1 feature · — not yet verified
+
+There's no automated suite yet. Phase A sets it up; tests marked **P0** gate every deploy.
 
 ## Authentication
 
-| ID | Test | Expected Result |
-|----|------|----------------|
-| A1 | Visit /dashboard without auth | Redirect to /login |
-| A2 | Click "Sign in with Google" | OAuth flow initiates |
-| A3 | Complete Google OAuth | Redirect to /dashboard |
-| A4 | Refresh page while authenticated | Stay authenticated |
-| A5 | Click sign out | Redirect to /login, session cleared |
-| A6 | Access /resume/[other-user-id]/edit | 403 or redirect |
-| A7 | OAuth failure (cancel) | Error state shown on /login |
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| A1 **P0** | Visit `/dashboard` signed out | Redirect to `/login` | E | ✅ |
+| A2 | Click "Continue with Google" | Redirect to Google consent | E | ✅ |
+| A3 **P0** | Complete Google OAuth from `ordalincv.vercel.app` | Land on `/dashboard` on the same domain after **one** sign-in | E/M | ✅ (after the Site URL fix) |
+| A4 | Refresh while signed in | Still signed in | E | ✅ |
+| A5 **P0** | Sign out (header menu and Settings) | Full reload to `/`; `/dashboard` now redirects to `/login` | E | ✅ |
+| A6 **P0** | Open `/resume/<other user's id>/edit` | Redirect to `/dashboard`; no data in the response | E | ✅ |
+| A7 | Cancel on the Google consent screen | `/login` shows "Authentication failed" | E | — |
+| A8 | Visit `/login` while signed in | Redirect to `/dashboard` | E | ✅ |
+| A9 | `/auth/callback?code=x&next=@evil.com` | Redirects within the app domain only | E | ❌ F13 |
+| A10 | Login page logo | Navigates to `/` | E | ✅ |
+
+## Row Level Security
+
+Run as two seeded users, A and B, with their own JWTs (anon key, no service role).
+
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| RLS1 **P0** | B selects A's resume, sections and entries | 0 rows | S | — |
+| RLS2 **P0** | B updates or deletes A's rows | 0 rows affected; A's data unchanged | S | — |
+| RLS3 **P0** | B inserts a section into A's resume, or an entry into A's section | Rejected by WITH CHECK | S | — |
+| RLS4 | B moves their own entry into A's section (update `section_id`) | Rejected | S | — |
+| RLS5 | Anon (no JWT) selects any table | 0 rows / permission denied | S | ❌ D6 (anon has SELECT grants; RLS still returns 0 rows) |
+| RLS6 | B calls `duplicate_resume(A's id)` | Error, nothing created | S | 🆕 |
+| RLS7 | App runtime never reads `SUPABASE_SERVICE_ROLE_KEY` | grep / build check passes | U | ❌ F2 |
 
 ## Dashboard
 
-| ID | Test | Expected Result |
-|----|------|----------------|
-| D1 | New user visits dashboard | Empty state with "Create Resume" CTA |
-| D2 | Click "Create New Resume" | New resume created, redirect to editor |
-| D3 | Resume card shows correct last-edited time | Correct timestamp |
-| D4 | Delete resume with confirmation | Resume removed from dashboard |
-| D5 | Cancel delete confirmation | Resume not deleted |
-| D6 | Duplicate resume | Copy created with "(Copy)" suffix |
-| D7 | Rename resume | Title updated in card |
-| D8 | Multiple resumes visible | All resume cards shown |
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| D1 | New user | Empty state with a create button | E | ✅ |
+| D2 **P0** | Create resume | Opens the editor with 6 default sections; personal info, summary and skills have one entry each | E | ✅ |
+| D3 | Edit an entry, return to the dashboard | That resume is first; "last edited" shows just now | E | ❌ F5 |
+| D4 | Delete with confirmation | Card removed; cascade deletes sections and entries | E | ✅ |
+| D5 | Cancel delete | Nothing deleted | E | ✅ |
+| D6 | Duplicate | "(Copy)" with identical sections, entries and order | E | ✅ (order of entries inherits F1) |
+| D7 | Rename | Title updated on the card and in the builder | E | ✅ |
+| D8 | Create fails part-way (simulate an error on the 3rd insert) | No partial resume remains | S | ❌ F3 |
+| D9 | Prefetch or request `GET /resume/new` | No resume is created | E | ❌ F7 |
 
-## Resume Builder — Editor
+## Builder: sections
 
-| ID | Test | Expected Result |
-|----|------|----------------|
-| E1 | Open editor for new resume | Default sections visible |
-| E2 | Click on section in sidebar | Editor scrolls to/shows that section |
-| E3 | Add entry to Work Experience | New entry form appears |
-| E4 | Fill in entry and save | Entry appears in list |
-| E5 | Edit existing entry | Form pre-fills with existing data |
-| E6 | Delete entry | Confirmation dialog, then entry removed |
-| E7 | Add entry to Projects with URL | URL stored and hyperlinked in preview |
-| E8 | Invalid URL in Projects | Validation error shown |
-| E9 | Toggle "Currently working here" | End date fields disabled, "Present" in preview |
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| E1 | Open a new resume | Personal Information selected; preview shows the empty template | E | ✅ |
+| E2 | Click a section in the sidebar | Editor shows that section's form | C | ✅ |
+| E10 | Add an optional section | Appears at the end of the sidebar and selected | E | ✅ |
+| E11 | Add a second Custom section with title "Patents" | Both custom sections exist with their own titles | E | 🆕 F6 |
+| E12 | Rename a section | New title in the sidebar, preview, PDF and DOCX; persists | E | 🆕 F6 |
+| E13 | Delete a section, then Undo | Section restored with its entries | E | 🆕 F6 |
+| E14 | Delete a section, let the toast expire, reload | Section and entries gone | E | 🆕 F6 |
+| E15 | Personal Information | Can't be hidden, moved or deleted | C | 🆕 |
+| E16 | Toggle visibility | Preview and exports hide or show it; persists | E | ✅ |
 
-## Drag and Drop
+## Builder: entries
 
-| ID | Test | Expected Result |
-|----|------|----------------|
-| DND1 | Drag section to new position | Sections reorder, preview updates |
-| DND2 | Drag entry within section | Entries reorder, preview updates |
-| DND3 | Keyboard drag (Tab + Space + Arrow) | Works accessibly |
-| DND4 | Drop section in same position | No change |
-| DND5 | Reorder persists after page refresh | Order preserved from DB |
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| E3 **P0** | Add an experience entry | Empty expanded card; first field focused | E | ✅ (focus 🆕) |
+| E4 **P0** | Type into fields | Preview updates immediately; values persist after reload | E | ✅ |
+| E5 | Collapse a card | Header shows "Job title · Company" | C | Partly (shows job title only) |
+| E6 | Delete an entry, then Undo | Entry restored at the same position | E | 🆕 F6 (deletes instantly today) |
+| E7 | Project with URL | Clickable link in the preview, PDF and DOCX | E/M | — |
+| E8 | Invalid URL | Inline validation message + ATS warning | C | ATS warning ✅ (only for personal info links); inline 🆕 |
+| E9 | "Currently working here" | End date disabled; "Present" in the preview | C | ✅ |
 
-## Live Preview
+## Drag and drop
 
-| ID | Test | Expected Result |
-|----|------|----------------|
-| P1 | Type in Personal Info | Preview updates in real-time |
-| P2 | Add experience entry | Preview shows new entry |
-| P3 | Toggle section visibility | Preview hides/shows section |
-| P4 | Change section order | Preview reflects new order |
-| P5 | Long resume (>1 page) | Page break shown correctly |
-| P6 | Zoom in/out controls | Preview scales correctly |
-| P7 | Switch page size A4↔US Letter | Preview dimensions update |
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| DND1 **P0** | Drag a section | New order in the sidebar and preview | E | ✅ |
+| DND2 **P0** | Section order after reload | Preserved | E | ✅ |
+| DND3 **P0** | Drag an entry within a section | New order in the editor and preview | E | ✅ |
+| DND4 **P0** | Entry order after reload | Preserved | E | ❌ **F1** |
+| DND5 | Keyboard: focus handle, Space, ↓, Space | Item moves one place | E | ❌ F11 |
+| DND6 | Touch: long-press handle and drag on a phone | Reorders; normal swipe scrolls | M | ❌ F11 |
+| DND7 | Click a section row (no drag) | Selects it; no accidental move | C | ✅ |
+| DND8 | Reorder skill categories | Order persists; doesn't move the parent entry | E | — |
+| DND9 | Reorder fails on the server | Order rolls back; error toast | E | 🆕 |
 
 ## Autosave
 
-| ID | Test | Expected Result |
-|----|------|----------------|
-| S1 | Type in any field | "Saving..." indicator appears |
-| S2 | 800ms after last keystroke | Save completes, "Saved" shown |
-| S3 | Reload page after edits | All changes persisted |
-| S4 | Logout and login | Resume data preserved |
-| S5 | Offline save attempt | Error state shown, retry offered |
-| S6 | Rapid changes (fast typing) | Only debounced saves, no extra writes |
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| S1 | Type | Status "Unsaved changes", then "Saving…", then "Saved" | E | Partly (no "Unsaved" state) |
+| S2 | Type 30 characters quickly | At most one save request in flight; ≤ 2 saves total | E | ❌ F4 (each save is 2 + S + E requests) |
+| S3 **P0** | Edit, wait for "Saved", reload | All changes present | E | ✅ |
+| S4 | Edit, close the tab within 800 ms, reopen | Change present | E | ❌ F4 |
+| S5 | Go offline, edit | "Offline" status; saves when back online | E | ❌ F4 |
+| S6 | Server returns 500 twice, then 200 | Retries; ends "Saved" | U | ❌ F4 |
+| S7 | Same resume open in two tabs; edit both | Second save shows "Edited in another tab · Reload"; no silent overwrite | E | 🆕 D7 |
+| S8 | Delete an entry while its content save is in flight | No error; entry stays deleted | U | — |
+| S9 | Open resume X, go back, open resume Y | No save is sent for X; Y never shows X's data | E | ❌ F12 |
+| S10 | Save queue unit tests: coalescing, ordering, backoff | Pass | U | 🆕 |
 
-## PDF Export
+## Live preview
 
-| ID | Test | Expected Result |
-|----|------|----------------|
-| X1 | Click "Download PDF" | PDF file downloads |
-| X2 | PDF contains correct name | Full name from personal info |
-| X3 | PDF has correct sections in order | Matches editor order |
-| X4 | PDF has clickable project URL | Hyperlink works |
-| X5 | Long resume | Proper page breaks, no clipped text |
-| X6 | Hidden section | Not in PDF output |
-| X7 | Empty resume download | Minimal valid PDF, no crash |
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| P1 | Edit personal info | Preview updates | C | ✅ |
+| P3 | Hide a section | Removed from the preview | C | ✅ |
+| P4 | Reorder sections | Preview order matches | C | ✅ |
+| P5 | Content longer than one page | Dashed page-break markers at approximately the PDF break points | E | ❌ F9 |
+| P6 | Zoom 30%–150% | Scales; no clipped content | C | ✅ |
+| P7 | Switch A4 ↔ US Letter | Page dimensions change | C | — |
+| P8 | Switch font | Preview and PDF use the same face | M | ❌ F8 |
+| P9 | `toDocument(fixture)` | Matches the stored snapshot (blocks, order, omitted empties) | U | 🆕 |
 
-## DOCX Export
+## PDF export
 
-| ID | Test | Expected Result |
-|----|------|----------------|
-| W1 | Click "Download Word" | .docx file downloads |
-| W2 | DOCX opens in Microsoft Word | No corruption |
-| W3 | DOCX has correct section order | Matches editor |
-| W4 | DOCX has clickable hyperlinks | Links work in Word |
-| W5 | DOCX is editable | Text can be changed in Word |
-| W6 | Hidden section not in DOCX | Correct |
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| X1 **P0** | Download PDF | File downloads, opens, and text is selectable | E | ✅ |
+| X2 | Name and contact | Match personal info | U | ✅ |
+| X3 | Section order | Matches the editor; hidden sections absent | U | ✅ |
+| X4 | Links | Clickable | M | — |
+| X5 | 2-page fixture | No orphaned heading at a page bottom; entry header not split from its first line | U/M | ❌ F9 |
+| X6 | Empty resume | Valid PDF; no crash | U | — |
+| X7 | Characters "Łódź", "Müller", "Çağrı", "日本" | Rendered correctly | M | ❌ F8 |
+| X8 | Text extraction with `pdftotext` | Reading order matches the visual order | U | — |
+| X9 | Builder first load JS | Doesn't include @react-pdf or docx | U | ❌ F10 |
 
-## Skills Section
+## DOCX export
 
-| ID | Test | Expected Result |
-|----|------|----------------|
-| SK1 | Add skill category | Category appears |
-| SK2 | Add skill to category | Skill listed |
-| SK3 | Delete category | Confirmation, category removed |
-| SK4 | Reorder categories | Order persists |
-| SK5 | Skills render as comma-separated text | No progress bars in preview |
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| W1 **P0** | Download DOCX | Opens in Word with no repair prompt | M | — |
+| W2 | Opens in Google Docs and LibreOffice | Layout readable; dates right-aligned | M | — |
+| W3 | Section order and hidden sections | Same as the editor | U | ✅ |
+| W4 | Links | Clickable | M | — |
+| W5 | Editing in Word | Headings and bullets use named styles | M | 🆕 |
+| W6 | Chosen font | Document default font matches | M | — |
 
-## ATS Validation
+## Skills
 
-| ID | Test | Expected Result |
-|----|------|----------------|
-| ATS1 | Resume with no email | Warning shown |
-| ATS2 | Invalid email format | Warning shown |
-| ATS3 | Experience with no dates | Warning shown |
-| ATS4 | Bullet point > 200 chars | Warning shown |
-| ATS5 | Empty visible section | Warning shown |
-| ATS6 | Valid complete resume | No warnings |
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| SK1 | Add a category | Appears | C | ✅ |
+| SK2 | Add a skill | Listed | C | ✅ |
+| SK3 | Delete a category | Removed (undo 🆕) | C | ✅ |
+| SK5 | Rendering | "Category: a, b, c" text; no bars or charts | U | ✅ |
 
-## Responsive Layout
+## ATS checks and completion
 
-| ID | Test | Expected Result |
-|----|------|----------------|
-| R1 | View editor on mobile | Tab-based layout shown |
-| R2 | View dashboard on mobile | Resume cards stack vertically |
-| R3 | Edit entry on mobile | Form is touch-friendly |
-| R4 | Download on mobile | Download works |
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| ATS1 | No email | Error | U | ✅ |
+| ATS2 | Invalid email | Error | U | ✅ |
+| ATS3 | Experience without a start year | Warning | U | ✅ |
+| ATS4 | Bullet > 200 characters | Tip | U | ✅ |
+| ATS5 | Visible section with no entries | Warning | U | ✅ |
+| ATS6 | Complete valid fixture | No warnings | U | — |
+| ATS7 | End date before start date | Warning | U | 🆕 |
+| CMP1 | Empty resume | 0% | U | ✅ |
+| CMP2 | One empty experience entry | Experience points not awarded | U | ❌ (counts today; DATA_MODEL §7) |
+| CMP3 | Full fixture | 100% | U | — |
 
-## Edge Cases
+## Responsive
 
-| ID | Test | Expected Result |
-|----|------|----------------|
-| EC1 | Resume with 50+ bullet points | No performance issue, PDF renders |
-| EC2 | Delete section with 10 entries | All entries cascade-deleted |
-| EC3 | Duplicate resume with all sections | Full copy created |
-| EC4 | Very long job title | No layout break in preview |
-| EC5 | Special characters in fields | Correctly encoded in PDF/DOCX |
-| EC6 | Empty personal info fields | Optional fields not shown in preview |
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| R1 | Editor at 375 px | Tabs; section picker; no horizontal scroll | E | ❌ F15 |
+| R2 | Dashboard at 375 px | Cards stack | E | ✅ |
+| R3 | Editor at 1024 px | Two panels + preview toggle | E | 🆕 |
+| R4 | Export on iOS Safari and Android Chrome | File downloads or opens | M | — |
+| R5 | Inputs on iOS | No zoom-on-focus (font ≥ 16 px) | M | — |
+
+## Edge cases
+
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| EC1 | 15 entries × 6 bullets | Typing stays smooth (< 50 ms per keystroke); PDF ≤ 3 s | E | — |
+| EC2 | Delete a section with 10 entries | Entries cascade-deleted | S | ✅ |
+| EC3 | Duplicate a resume with all 14 types | Full copy | E | ✅ |
+| EC4 | 200-character job title | Wraps; no overflow in the preview or PDF | C | — |
+| EC5 | Emoji and `<script>` text in fields | Shown as text; never executed | C | — |
+| EC6 | Empty optional fields | Omitted, with no stray separators ("•", "|") | U | — |
+| EC7 | Malformed JSONB content (missing keys) | Loads with defaults; no crash | U | 🆕 |

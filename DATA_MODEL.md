@@ -1,283 +1,234 @@
-# ATS Resume Builder — Data Model
+# ResumeATS — Data Model
 
-## PostgreSQL Schema (Supabase)
+> Last updated: 2026-12-04
+> Current schema: `supabase-migration.sql` (applied). Target schema: §5 (V1.1, **not applied, pending approval**).
+> Related: [PRODUCT_SPEC.md](PRODUCT_SPEC.md) · [PLANS.md](PLANS.md)
 
-### Table: profiles
-Extends Supabase `auth.users`. Created automatically via trigger on first sign-in.
+## 1. Shape
+
+```
+auth.users 1──1 profiles 1──* resumes 1──* resume_sections 1──* resume_entries
+                                                (ordered)          (ordered, JSONB content)
+```
+
+The resume is a **typed document stored relationally at two levels**:
+
+- **Sections** are rows. They carry order, visibility, title and type.
+- **Entries** are rows. Their fields live in `content JSONB`, and its shape is defined per section type in TypeScript and validated with Zod (V1.1).
+
+Why this split:
+
+- Order and visibility change independently of content, so they're columns that can be updated and indexed cheaply.
+- Field sets differ per section and will grow. JSONB lets us add a section type or a field without a table migration.
+- Every row has one owner chain (entry → section → resume → user), which keeps RLS simple.
+
+## 2. Current tables (applied)
+
+### profiles
+
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK → auth.users ON DELETE CASCADE | |
+| email | text not null | |
+| full_name, avatar_url | text | From Google metadata |
+| created_at, updated_at | timestamptz | |
+
+Created by the `on_auth_user_created` trigger (`handle_new_user`, SECURITY DEFINER). The create-resume action also upserts it as a fallback.
+
+### resumes
+
+| Column | Type | Default |
+|---|---|---|
+| id | uuid PK | gen_random_uuid() |
+| user_id | uuid → profiles ON DELETE CASCADE | |
+| title | text | 'Untitled Resume' |
+| template_id | text | 'harvard' |
+| page_size | text | 'A4' (`A4` \| `US_LETTER`) |
+| font | text | 'calibri' (`calibri` \| `arial` \| `helvetica` \| `georgia` \| `times_new_roman`) |
+| created_at, updated_at | timestamptz | now() |
+
+### resume_sections
+
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| resume_id | uuid → resumes ON DELETE CASCADE | |
+| section_type | text | See §6 |
+| title | text | Display title, user-editable in V1.1 |
+| position | int | 0-based order within the resume |
+| is_visible | bool | Hidden sections are excluded from preview and export |
+| is_collapsed | bool | Unused in the UI today |
+
+### resume_entries
+
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| section_id | uuid → resume_sections ON DELETE CASCADE | |
+| entry_type | text | Always equals the parent's `section_type` |
+| content | jsonb | See §6 |
+| position | int | 0-based order within the section |
+
+Indexes: `resumes(user_id)`, `resume_sections(resume_id, position)`, `resume_entries(section_id, position)`, GIN on `content` (unused, remove in V1.1).
+
+### Current RLS
+
+- `profiles`: select, insert and update where `auth.uid() = id`
+- `resumes`: all four operations where `auth.uid() = user_id`
+- `resume_sections`: `FOR ALL` where the parent resume belongs to `auth.uid()`
+- `resume_entries`: `FOR ALL` where the section's resume belongs to `auth.uid()`
+
+## 3. Problems in the current model
+
+| # | Problem | Effect |
+|---|---|---|
+| D1 | No CHECK constraints on `section_type`, `page_size`, `font`, `entry_type` | Bad values can be stored, and code must defend everywhere |
+| D2 | `updated_at` is set only by app code, and editing an entry never touches `resumes.updated_at` | The dashboard "last edited" time and sort order are wrong |
+| D3 | No uniqueness on `(resume_id, position)` / `(section_id, position)` | Duplicate or gapped positions give an unstable order |
+| D4 | Create and duplicate are many separate inserts with no transaction | A failure part-way leaves a half-built resume |
+| D5 | Create, duplicate, rename and delete run with the **service-role key** (RLS bypassed); ownership relies on hand-written `.eq('user_id')` | One missed filter is a cross-user data leak |
+| D6 | `anon` has SELECT grants on all tables | Harmless while RLS is correct, but unnecessary exposure |
+| D7 | No revision or version on resumes | Two tabs silently overwrite each other |
+| D8 | JSONB content has no version marker | Future field renames can't be migrated safely |
+| D9 | RLS calls `auth.uid()` per row inside EXISTS | Slower than the `(select auth.uid())` initplan form |
+| D10 | Loading a resume is 1 + 1 + N queries (one per section) | Slow editor load as sections grow |
+
+## 4. Design principles for V1.1
+
+1. **Database is the source of truth for ownership.** User requests use the user's JWT and RLS only. The service-role key is removed from the request path.
+2. **Multi-row writes are one transaction.** Create, duplicate, reorder and autosave go through Postgres functions (RPC), defined `SECURITY INVOKER` so RLS still applies.
+3. **Optimistic concurrency.** `resumes.revision` increments on every saved change. Saves send the revision they're based on, and a mismatch is a conflict, not an overwrite.
+4. **Content is versioned and validated** at the application boundary (Zod), with `schema_version` stored per entry.
+
+## 5. Target schema (V1.1 migration, not applied)
+
+This will live in `supabase/migrations/<timestamp>_v1_1_hardening.sql`, managed with the Supabase CLI. Summary of the changes:
 
 ```sql
-CREATE TABLE public.profiles (
-  id          UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  email       TEXT NOT NULL,
-  full_name   TEXT,
-  avatar_url  TEXT,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+-- 5.1 Constraints (D1)
+ALTER TABLE resumes
+  ADD CONSTRAINT resumes_page_size_chk CHECK (page_size IN ('A4','US_LETTER')),
+  ADD CONSTRAINT resumes_font_chk CHECK (font IN ('calibri','arial','helvetica','georgia','times_new_roman')),
+  ADD CONSTRAINT resumes_title_len_chk CHECK (char_length(title) BETWEEN 1 AND 120);
+
+ALTER TABLE resume_sections
+  ADD CONSTRAINT sections_type_chk CHECK (section_type IN (
+    'personal_info','summary','experience','education','projects','skills',
+    'certifications','awards','volunteer','leadership','publications',
+    'languages','references','custom')),
+  ADD CONSTRAINT sections_title_len_chk CHECK (char_length(title) BETWEEN 1 AND 80),
+  ADD COLUMN settings jsonb NOT NULL DEFAULT '{}';   -- per-section options, e.g. date format
+
+ALTER TABLE resume_entries
+  ADD COLUMN schema_version smallint NOT NULL DEFAULT 1;          -- D8
+-- entry_type stays for compatibility; a trigger keeps it equal to the parent section_type.
+
+-- 5.2 Ordering integrity (D3): deferrable so a reorder can swap positions in one transaction
+ALTER TABLE resume_sections ADD CONSTRAINT sections_position_uniq
+  UNIQUE (resume_id, position) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE resume_entries ADD CONSTRAINT entries_position_uniq
+  UNIQUE (section_id, position) DEFERRABLE INITIALLY DEFERRED;
+
+-- 5.3 Revision + timestamps (D2, D7)
+ALTER TABLE resumes ADD COLUMN revision bigint NOT NULL DEFAULT 0;
+-- Trigger set_updated_at() on all four tables.
+-- Trigger touch_resume() on resume_sections / resume_entries insert, update and delete:
+--   UPDATE resumes SET updated_at = now() WHERE id = <owning resume>.
+
+-- 5.4 Singletons: at most one personal_info / summary / skills section per resume
+CREATE UNIQUE INDEX sections_singleton_uniq ON resume_sections (resume_id, section_type)
+  WHERE section_type IN ('personal_info','summary','skills');
+
+-- 5.5 Grants (D6)
+REVOKE ALL ON profiles, resumes, resume_sections, resume_entries FROM anon;
+
+-- 5.6 RLS rewritten with (select auth.uid()) (D9); policies split per command,
+--     each with both USING and WITH CHECK.
+
+-- 5.7 Drop the unused GIN index on resume_entries.content.
 ```
 
-### Table: resumes
-One user can have many resumes.
+### 5.8 RPC functions (all `SECURITY INVOKER`, `SET search_path = ''`)
 
-```sql
-CREATE TABLE public.resumes (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id     UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  title       TEXT NOT NULL DEFAULT 'Untitled Resume',
-  template_id TEXT NOT NULL DEFAULT 'harvard',
-  page_size   TEXT NOT NULL DEFAULT 'A4',  -- 'A4' | 'US_LETTER'
-  font        TEXT NOT NULL DEFAULT 'calibri', -- see ResumeFont type
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+| Function | Purpose | Replaces |
+|---|---|---|
+| `create_resume(p_title text) → uuid` | Inserts the resume, 6 default sections and 3 singleton entries in one transaction | `createResumeAction` loop + service role (D4, D5) |
+| `duplicate_resume(p_resume_id uuid) → uuid` | Deep copy in one statement set | `duplicateResumeAction` loop (D4, D5) |
+| `reorder_sections(p_resume_id uuid, p_ids uuid[], p_revision bigint) → bigint` | Sets `position = array index`; checks the ids are exactly the resume's sections | N parallel updates in `SectionSidebar` |
+| `reorder_entries(p_section_id uuid, p_ids uuid[], p_revision bigint) → bigint` | Same, for entries | **Nothing today: entry order isn't saved (F1)** |
+| `save_resume_patch(p_resume_id uuid, p_revision bigint, p_patch jsonb) → bigint` | Applies changed resume fields, section fields and entry contents; bumps the revision; raises `40001` on a revision mismatch | Whole-resume rewrite in `useAutosave` |
+| `get_resume(p_resume_id uuid) → jsonb` | Resume with ordered sections and entries in one round trip | 1 + 1 + N queries (D10) |
 
-CREATE INDEX idx_resumes_user_id ON public.resumes(user_id);
-```
+Patch format:
 
-### Table: resume_sections
-Ordered sections within a resume. Each resume has 1–N sections.
-
-```sql
-CREATE TABLE public.resume_sections (
-  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  resume_id    UUID NOT NULL REFERENCES public.resumes(id) ON DELETE CASCADE,
-  section_type TEXT NOT NULL,  -- see SectionType enum below
-  title        TEXT NOT NULL,
-  position     INTEGER NOT NULL DEFAULT 0,
-  is_visible   BOOLEAN NOT NULL DEFAULT TRUE,
-  is_collapsed BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX idx_resume_sections_resume_id ON public.resume_sections(resume_id);
-CREATE INDEX idx_resume_sections_position ON public.resume_sections(resume_id, position);
-```
-
-### Table: resume_entries
-Individual entries within a section. Content is stored as JSONB with a typed schema per section_type.
-
-```sql
-CREATE TABLE public.resume_entries (
-  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  section_id UUID NOT NULL REFERENCES public.resume_sections(id) ON DELETE CASCADE,
-  entry_type TEXT NOT NULL,
-  content    JSONB NOT NULL DEFAULT '{}',
-  position   INTEGER NOT NULL DEFAULT 0,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX idx_resume_entries_section_id ON public.resume_entries(section_id);
-CREATE INDEX idx_resume_entries_position ON public.resume_entries(section_id, position);
-CREATE INDEX idx_resume_entries_content ON public.resume_entries USING gin(content);
-```
-
----
-
-## Row Level Security Policies
-
-```sql
--- Profiles: users can only read/update their own profile
-ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users can view own profile" ON public.profiles
-  FOR SELECT USING (auth.uid() = id);
-CREATE POLICY "Users can update own profile" ON public.profiles
-  FOR UPDATE USING (auth.uid() = id);
-
--- Resumes: users can only CRUD their own resumes
-ALTER TABLE public.resumes ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users can view own resumes" ON public.resumes
-  FOR SELECT USING (auth.uid() = user_id);
-CREATE POLICY "Users can create own resumes" ON public.resumes
-  FOR INSERT WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "Users can update own resumes" ON public.resumes
-  FOR UPDATE USING (auth.uid() = user_id);
-CREATE POLICY "Users can delete own resumes" ON public.resumes
-  FOR DELETE USING (auth.uid() = user_id);
-
--- Resume sections: access via resume ownership
-ALTER TABLE public.resume_sections ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users can CRUD own sections" ON public.resume_sections
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM public.resumes
-      WHERE resumes.id = resume_sections.resume_id
-      AND resumes.user_id = auth.uid()
-    )
-  );
-
--- Resume entries: access via section -> resume ownership
-ALTER TABLE public.resume_entries ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users can CRUD own entries" ON public.resume_entries
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM public.resume_sections rs
-      JOIN public.resumes r ON r.id = rs.resume_id
-      WHERE rs.id = resume_entries.section_id
-      AND r.user_id = auth.uid()
-    )
-  );
-```
-
----
-
-## Auto-create Profile Trigger
-
-```sql
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS TRIGGER AS $$
-BEGIN
-  INSERT INTO public.profiles (id, email, full_name, avatar_url)
-  VALUES (
-    NEW.id,
-    NEW.email,
-    NEW.raw_user_meta_data->>'full_name',
-    NEW.raw_user_meta_data->>'avatar_url'
-  );
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-CREATE TRIGGER on_auth_user_created
-  AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
-```
-
----
-
-## Section Type Enum
-
-```typescript
-type SectionType =
-  | 'personal_info'
-  | 'summary'
-  | 'experience'
-  | 'education'
-  | 'projects'
-  | 'skills'
-  | 'certifications'
-  | 'awards'
-  | 'volunteer'
-  | 'leadership'
-  | 'publications'
-  | 'languages'
-  | 'references'
-  | 'custom';
-```
-
----
-
-## JSONB Content Schemas per Entry Type
-
-### experience
 ```json
 {
-  "job_title": "Senior Engineer",
-  "company": "Acme Corp",
-  "employment_type": "Full-time",
-  "location": "New York, NY",
-  "start_month": "January",
-  "start_year": "2022",
-  "end_month": "December",
-  "end_year": "2024",
-  "is_current": false,
-  "bullets": ["Achieved X by doing Y", "Led team of 5 engineers"]
+  "resume":   { "title": "…", "page_size": "A4", "font": "arial" },
+  "sections": [{ "id": "…", "title": "…", "is_visible": false }],
+  "entries":  [{ "id": "…", "content": { … }, "schema_version": 1 }]
 }
 ```
 
-### education
-```json
-{
-  "institution": "MIT",
-  "degree": "Bachelor of Science",
-  "field": "Computer Science",
-  "location": "Cambridge, MA",
-  "start_year": "2016",
-  "end_year": "2020",
-  "gpa": "3.8",
-  "achievements": ["Dean's List", "Summa Cum Laude"],
-  "details": "Thesis on distributed systems"
-}
-```
+Only changed keys are sent. Rename, delete and add of resumes, sections and entries use the normal table API under RLS, because they're single-row writes.
 
-### projects
-```json
-{
-  "name": "Open Source Project",
-  "client": "Personal",
-  "role": "Lead Developer",
-  "start_month": "March",
-  "start_year": "2023",
-  "end_month": null,
-  "end_year": null,
-  "is_current": true,
-  "description": "Built a...",
-  "contributions": ["Designed architecture", "Wrote 10k LOC"],
-  "technologies": ["React", "TypeScript", "Node.js"],
-  "url": "https://github.com/user/project"
-}
-```
+## 6. Content schemas (entry `content`, schema_version 1)
 
-### skills
-```json
-{
-  "categories": [
-    {
-      "id": "cat-1",
-      "name": "Programming Languages",
-      "skills": ["TypeScript", "Python", "Go"],
-      "position": 0
-    }
-  ]
-}
-```
+These are defined as Zod schemas in `src/lib/sections/<type>.ts` (V1.1). The TypeScript types are inferred from them, replacing the hand-written interfaces in `src/types/resume.ts`. Unknown keys are kept; missing keys get defaults when parsed.
 
-### certifications
-```json
-{
-  "name": "AWS Solutions Architect",
-  "issuer": "Amazon Web Services",
-  "issue_month": "June",
-  "issue_year": "2023",
-  "expiry_month": "June",
-  "expiry_year": "2026",
-  "credential_id": "ABC123",
-  "url": "https://aws.amazon.com/verify/ABC123"
-}
-```
+| Type | Fields |
+|---|---|
+| personal_info | full_name, professional_title, email, phone, city, country, linkedin_url, portfolio_url, github_url, other_links[{label,url}] |
+| summary | summary, highlights[] |
+| experience | job_title, company, employment_type, location, start_month, start_year, end_month, end_year, is_current, bullets[] |
+| education | institution, degree, field, location, start_year, end_year, gpa, achievements[], details |
+| projects | name, client, role, start_month, start_year, end_month, end_year, is_current, description, contributions[], technologies[], url |
+| skills | categories[{id, name, skills[], position}] |
+| certifications | name, issuer, issue_month, issue_year, expiry_month, expiry_year, credential_id, url |
+| awards | name, issuer, date, description |
+| volunteer | organization, role, location, start_month, start_year, end_month, end_year, is_current, bullets[] |
+| leadership | organization, position, start_month, start_year, end_month, end_year, description |
+| publications | title, publisher, date, description, url |
+| languages | language, proficiency |
+| references | full_name, position, organization, email, phone, relationship |
+| custom | heading, subheading, date_range, description |
 
-### languages
-```json
-{
-  "language": "Spanish",
-  "proficiency": "Full Professional Proficiency"
-}
-```
+URL fields must be `http(s)://`. Months are stored as English month names, years as 4-digit strings.
 
-### custom
-```json
-{
-  "heading": "Entry Title",
-  "subheading": "Optional subtitle",
-  "date_range": "2020 – Present",
-  "description": "Description of this entry"
-}
-```
-
----
-
-## Completion Score Logic
+## 7. Completion score
 
 ```
-Score = (filled_required_fields / total_required_fields) * 100
+score = round(filled / total * 100)
 
-Required fields per section:
-- personal_info: full_name, email, phone (3 points)
-- summary: summary_text (1 point)
-- experience: job_title + company + dates per entry (2+ points)
-- education: institution + degree per entry (2+ points)
-- skills: at least 1 category with 1 skill (1 point)
-
-Optional sections do not reduce score when empty.
+personal_info : full_name, email, phone        3 points
+summary       : summary non-empty               1
+experience    : ≥1 entry with job_title+company 2
+education     : ≥1 entry with institution       1
+skills        : ≥1 category with ≥1 skill       1
+                                        total   8
 ```
+
+Optional sections never reduce the score. V1.1 tightens experience and education to need the named fields, not just any entry (today an empty entry counts).
+
+## 8. Extensibility: adding a section type
+
+No table change is needed. Steps:
+
+1. Add the value to the `section_type` CHECK constraint (a one-line migration).
+2. Add `src/lib/sections/<type>.ts` that exports a **section definition**:
+   ```ts
+   {
+     type, defaultTitle, cardinality: 'singleton' | 'many', addable: true,
+     schema,            // Zod, gives the TS type and the defaults
+     entryLabel(c),     // collapsed card label
+     Form,              // editor component
+     toBlocks(c),       // → DocumentBlock[] for preview, PDF and DOCX
+     completion?, atsRules?,
+   }
+   ```
+3. Register it in `src/lib/sections/registry.ts`.
+
+The preview, PDF, DOCX, Add-section sheet, completion and ATS checks all read from the registry, so they pick up the new type automatically. This replaces today's four separate 14-case `switch` statements and the duplicated `getEmptyContent` (in `resumeApi.ts` and `dashboard/actions.ts`).
+
+**Field changes within a type:** add optional fields freely. For a rename or removal, bump `schema_version` and add an `upgrade(v1) → v2` function to the definition; content is upgraded when it's read and rewritten on the next save.
+
+**Custom sections** use the generic `custom` schema and a user-chosen `title`. Several can exist per resume (no singleton index).
