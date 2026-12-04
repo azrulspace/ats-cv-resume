@@ -2,7 +2,7 @@
 
 > Version: V1.0 (shipped) → V1.1 (hardening, pending approval)
 > Last updated: 2026-12-04
-> Related: [PLANS.md](PLANS.md) · [DATA_MODEL.md](DATA_MODEL.md) · [TEST_CASES.md](TEST_CASES.md) · [AGENTS.md](AGENTS.md)
+> Related: [PLANS.md](PLANS.md) · [DATA_MODEL.md](DATA_MODEL.md) · [TEST_CASES.md](TEST_CASES.md) · [AGENTS.md](AGENTS.md) · [STAGING_SETUP.md](STAGING_SETUP.md)
 
 ## 1. Product overview
 

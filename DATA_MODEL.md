@@ -1,7 +1,7 @@
 # ResumeATS — Data Model
 
 > Last updated: 2026-12-04
-> Current schema: `supabase-migration.sql` (applied). Target schema: §5 (V1.1, **not applied, pending approval**).
+> Current schema: `supabase/migrations/20261204000000_baseline_v1_0.sql` (reproduces production as applied from `supabase-migration.sql` + `supabase-grants-fix.sql`; see DATABASE_SETUP §4 for what's verified). Target schema: §5 (V1.1, **not applied, pending approval**; will be developed and tested on staging first).
 > Related: [PRODUCT_SPEC.md](PRODUCT_SPEC.md) · [PLANS.md](PLANS.md)
 
 ## 1. Shape
@@ -102,7 +102,7 @@ Indexes: `resumes(user_id)`, `resume_sections(resume_id, position)`, `resume_ent
 
 ## 5. Target schema (V1.1 migration, not applied)
 
-This will live in `supabase/migrations/<timestamp>_v1_1_hardening.sql`, managed with the Supabase CLI. Summary of the changes:
+This will live in `supabase/migrations/<timestamp>_v1_1_hardening.sql`. It's applied to staging first, and to production only after a verified full backup and explicit approval (DATABASE_SETUP §5–6). Summary of the changes:
 
 ```sql
 -- 5.1 Constraints (D1)

@@ -1,0 +1,103 @@
+# ResumeATS — Database Setup
+
+> Last updated: 2026-12-04
+> Related: [STAGING_SETUP.md](STAGING_SETUP.md) · [ENVIRONMENT_CONFIGURATION.md](ENVIRONMENT_CONFIGURATION.md) · [DATA_MODEL.md](DATA_MODEL.md)
+
+## 1. Databases
+
+| Environment | Supabase project | Ref | Purpose |
+|---|---|---|---|
+| Production | (existing) | `bkwqokhkftonodszqsoy` | Live users. **No migrations, test data or experiments.** |
+| Staging | `ordalincv-staging` (to be created by the owner) | `<STAGING_REF>` | Vercel Preview, local development, migration rehearsal |
+
+Project refs aren't secret (they're part of the public URL), but keys and database passwords are, and never go in this repo.
+
+## 2. Files
+
+```
+supabase/
+  migrations/
+    20261204000000_baseline_v1_0.sql   schema the live app expects (staging only)
+  seed/
+    staging_seed.sql                   synthetic test data (staging only)
+  tests/
+    rls_isolation.sql                  ownership / RLS checks (staging only, always rolls back)
+  introspection/
+    schema_report.sql                  read-only catalog report (safe on production)
+supabase-migration.sql                 historical: what was run by hand on production
+supabase-grants-fix.sql                historical: grants added to production afterwards
+```
+
+The two root files stay for history. From now on, schema changes are **new files** in `supabase/migrations/`, named `YYYYMMDDHHMMSS_description.sql`, and never edits to an applied file.
+
+## 3. Staging: execution order
+
+Run each in **Supabase Dashboard → SQL Editor** of the **staging** project. Check the project name in the top bar before every run.
+
+| # | File | When | Expected result |
+|---|---|---|---|
+| 1 | `migrations/20261204000000_baseline_v1_0.sql` | Once, on the empty project | "Success. No rows returned" |
+| 2 | `introspection/schema_report.sql` | Right after 1; export CSV | 4 tables, 30 columns, 8 constraints, 10 indexes, 9 policies, 1 trigger, 1 function, 12 grants, plus server and extension rows (see §4) |
+| 3 | — | Sign in once on the Preview URL; create user `rls.other@example.test` in Authentication → Users | 2 users |
+| 4 | `seed/staging_seed.sql` (edit the email first) | After 3 | Table with 3 seed resumes |
+| 5 | `tests/rls_isolation.sql` (edit the email first) | After 4, and after every future migration | `PASS: all RLS isolation checks` |
+
+Safety built into the files:
+
+- The **baseline** runs in one transaction and aborts if any app table already exists, so it can't run on production or twice on staging.
+- The **seed** and the **RLS test** abort if the database has any user other than the two staging test users. Production has real users, so they refuse to run there.
+- The **seed** skips resumes that already exist and never updates or deletes anything.
+- The **RLS test** ends with `ROLLBACK`.
+
+All four files were run against a local Postgres 14 with a minimal stand-in for Supabase's `auth` schema on 2026-12-04:
+
+- The baseline applied, and the sign-up trigger created profiles.
+- Both guards fired.
+- The seed was idempotent.
+- The RLS test passed, and with RLS deliberately switched off it correctly failed (`FAIL R1`).
+
+Supabase runs a newer Postgres, so step 5 on real staging is the authoritative check.
+
+## 4. Does the baseline match production?
+
+| Object | Status | How it was checked |
+|---|---|---|
+| Tables, columns, types, defaults, NOT NULL, primary keys, foreign keys | **Matches** | Production REST schema metadata, 2026-12-04 (no row data read) |
+| Exposed database functions | **Matches** (none) | same |
+| RLS policies | **Unverified** | Not visible through the REST API |
+| Triggers (`on_auth_user_created`) and `handle_new_user` body | **Unverified** | same |
+| Indexes | **Unverified** | same |
+| `ON DELETE CASCADE` on foreign keys | **Unverified** | same |
+| Grants to anon / authenticated / service_role | **Unverified** | same |
+| Postgres major version, extensions | **Unverified** | same |
+
+**To close the gap:** run `introspection/schema_report.sql` in production (it's read-only and reads no rows) and in staging, export both as CSV, and compare. Every row should be identical except `0_server` (version) and `9_extension`, which may differ between Supabase project ages.
+
+Any difference in `3_constraint`, `5_policy`, `6_trigger`, `7_function` or `8_grant` means production was changed by hand beyond the two root SQL files. **Don't change production to match.** Record the difference here, and add a new staging migration that reproduces production's actual state.
+
+Known history gap: production was built by running `supabase-migration.sql` and then `supabase-grants-fix.sql` by hand. Whether `supabase-migration.sql` was edited after it was run (for example, the `font` column or the profile INSERT policy) is unknown. The `font` column is confirmed present on production; the INSERT policy is unconfirmed.
+
+## 5. Production rules
+
+- Read-only access only (the schema report, counts). No DDL, no data edits, no seed, no RLS test.
+- No migration reaches production without: (1) it passing on staging, including `rls_isolation.sql`; (2) a verified full backup (§6); (3) explicit owner approval for that specific migration.
+
+## 6. Backups (prerequisite for Phase B)
+
+There's currently **no verified full backup** of production. The file `~/Documents/ats-cv-resume-backups/entry-positions-2026-12-04-pre-F1.json` covers one column of one table, and **isn't** a backup.
+
+Required before any production migration:
+
+1. **Check the plan's backups:** production dashboard → Database → Backups. Daily backups and point-in-time recovery depend on the plan; note what's available and its retention.
+2. **Take a logical dump that the owner controls:**
+   ```bash
+   # Connection string: production dashboard → Connect → "Session pooler" URI.
+   # Enter it when prompted; never paste it into chat, docs or shell history files.
+   read -rs PROD_DB_URL
+   pg_dump "$PROD_DB_URL" --schema=public --schema=auth --no-owner --no-privileges \
+     --format=custom --file ~/Documents/ats-cv-resume-backups/prod-$(date +%Y%m%d-%H%M).dump
+   unset PROD_DB_URL
+   ```
+   `pg_dump` must be the same or a newer major version than the server; the local Homebrew one is 14 and may need upgrading.
+3. **Verify the restore on staging, not production:** restore into a scratch staging project or a local Postgres, then compare row counts per table with production. A backup that hasn't been restored isn't verified.
+4. **Store it encrypted** (the dump contains personal data), and delete old dumps on a fixed schedule.

@@ -28,7 +28,9 @@ Request interception uses `src/proxy.ts` (Next 16's replacement for `middleware.
 
 ### Supabase status
 
-Configured and live: URL, anon key and service-role key in `.env.local` and Vercel. The schema from `supabase-migration.sql` is applied, the Google provider is on, and the Site URL and redirect allow-list point to the production domain plus localhost. There's no `supabase/` CLI folder, no versioned migrations and no generated-types script (`src/types/database.ts` was hand-maintained).
+Production is configured and live. URL, publishable key and secret key (stored under the names `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY`) are in `.env.local` and Vercel. The schema from `supabase-migration.sql` + `supabase-grants-fix.sql` was applied by hand, the Google provider is on, and the Site URL and redirect allow-list point to the production domain plus localhost. There's no generated-types script (`src/types/database.ts` was hand-maintained).
+
+**Staging (2026-12-04, being set up by the owner):** a separate project `ordalincv-staging` for Vercel Preview and local development. Version-controlled SQL now lives in `supabase/`: baseline migration, synthetic seed, RLS isolation test, read-only schema report. Production policies, triggers, indexes and grants are still unverified against the baseline until the schema reports are compared. See [STAGING_SETUP.md](STAGING_SETUP.md), [ENVIRONMENT_CONFIGURATION.md](ENVIRONMENT_CONFIGURATION.md) and [DATABASE_SETUP.md](DATABASE_SETUP.md).
 
 ### Reusable pieces
 
@@ -181,9 +183,11 @@ lib/
 
 | Name | Where | Scope | Notes |
 |---|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | `.env.local`, Vercel (all envs) | Public | Project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | same | Public | Anon / publishable key; safe only because of RLS |
-| `SUPABASE_SERVICE_ROLE_KEY` | same | **Server secret** | Used today by `dashboard/actions.ts`. **Remove from runtime after Phase B**; keep only for CI or admin scripts |
+| `NEXT_PUBLIC_SUPABASE_URL` | Vercel: production value for Production; **staging** value for Preview + Development. `.env.local`: staging | Public | Project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | same split | Public | Publishable key; safe only because of RLS |
+| `SUPABASE_SERVICE_ROLE_KEY` | same split, marked Sensitive | **Server secret** | Secret key, used today by `dashboard/actions.ts`. **Remove from runtime after Phase B**; keep only for CI or admin scripts |
+
+Preview must never receive production values. Full matrix and steps: [ENVIRONMENT_CONFIGURATION.md](ENVIRONMENT_CONFIGURATION.md).
 
 Configured outside the app:
 
@@ -209,7 +213,7 @@ Each phase ends with a green build, lint, tests and a production deploy. The pha
 
 | Phase | Goal | Contents | Fixes |
 |---|---|---|---|
-| **A. Safety net** | Make change safe | Supabase CLI + `supabase/migrations/0000_baseline.sql` from the current schema; generated DB types script; Vitest + Testing Library; Playwright with a seeded test user against a separate Supabase project; GitHub Actions running lint, typecheck, unit and e2e; fix the eslint peer pin and F16 | F17, F16 |
+| **A. Safety net** | Make change safe | Prerequisite: staging project live and baseline verified against production (STAGING_SETUP); Supabase CLI linked to **staging only**, adopting `supabase/migrations/20261204000000_baseline_v1_0.sql`; generated DB types script; Vitest + Testing Library; Playwright with the seeded test users against staging; GitHub Actions running lint, typecheck, unit and e2e; fix the eslint peer pin and F16 | F17, F16 |
 | **B. Data layer** | Correct and secure persistence | V1.1 migration (DATA_MODEL §5); RPCs; `resumeRepo.ts` as the only DB access module; switch dashboard actions to RPC; delete `admin.ts` and the service-role usage; single-query load; validate callback `next`; remove `/resume/new`; RLS test suite | F2, F3, F5, F7, F13, F14, D1–D10 |
 | **C. Section registry** | One definition per section type | `lib/sections/*` with Zod schemas, defaults, labels and rules; generic `EntryList`; forms read from the registry; parse content on load | F14, groundwork for F6 |
 | **D. Autosave v2** | No lost or overwritten work | Save queue, dirty tracking, revision conflicts, flush on hide, retry, offline, status states; reorder through RPC with rollback; per-resume store provider | **F1**, F4, F12 |

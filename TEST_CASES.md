@@ -1,7 +1,9 @@
 # ResumeATS — Test Cases
 
 > Last updated: 2026-12-04
-> Related: [PRODUCT_SPEC.md](PRODUCT_SPEC.md) · [PLANS.md](PLANS.md) · [DATA_MODEL.md](DATA_MODEL.md)
+> Related: [PRODUCT_SPEC.md](PRODUCT_SPEC.md) · [PLANS.md](PLANS.md) · [DATA_MODEL.md](DATA_MODEL.md) · [STAGING_SETUP.md](STAGING_SETUP.md)
+>
+> All E, S and SQL tests run against **staging** (Vercel Preview or localhost), never production. Production checks are read-only.
 
 **Level:** U = unit (Vitest) · C = component (Testing Library) · E = end-to-end (Playwright) · S = SQL/RLS · M = manual
 
@@ -26,7 +28,7 @@ There's no automated suite yet. Phase A sets it up; tests marked **P0** gate eve
 
 ## Row Level Security
 
-Run as two seeded users, A and B, with their own JWTs (anon key, no service role).
+Run as two seeded users with their own JWTs (no service role). Automated in `supabase/tests/rls_isolation.sql` (staging only; always rolls back). Locally verified 2026-12-04 on Postgres 14, including a negative test with RLS switched off; real staging run pending.
 
 | ID | Test | Expected | Level | Status |
 |---|---|---|---|---|
@@ -37,6 +39,22 @@ Run as two seeded users, A and B, with their own JWTs (anon key, no service role
 | RLS5 | Anon (no JWT) selects any table | 0 rows / permission denied | S | ❌ D6 (anon has SELECT grants; RLS still returns 0 rows) |
 | RLS6 | B calls `duplicate_resume(A's id)` | Error, nothing created | S | 🆕 |
 | RLS7 | App runtime never reads `SUPABASE_SERVICE_ROLE_KEY` | grep / build check passes | U | ❌ F2 |
+
+## F1 staging verification
+
+Steps and expected results: [STAGING_SETUP.md Part 8](STAGING_SETUP.md). Data: `supabase/seed/staging_seed.sql`.
+
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| ST0 **P0** | Preview login goes through `<STAGING_REF>.supabase.co`, and the dashboard is empty | Preview is isolated from production | M | — |
+| ST1 **P0** | Create A, B, C; drag C first; reload | C, A, B | M | — |
+| ST2 **P0** | Edit A → A2; reload | C, A2, B | M | — |
+| ST3 **P0** | Delete B; add D; reload | C, A2, D | M | — |
+| ST4 **P0** | Sign out and in again | C, A2, D | M | — |
+| ST5 | Seed: drag E first; delete E; add F; reload | A, B, C, F | M | — |
+| ST6 | Seed duplicate positions: reload 3× | Always P, Q | M | — |
+| ST7 **P0** | Open the other user's resume URL | Redirect to `/dashboard` | M | — |
+| ST8 **P0** | `rls_isolation.sql` on staging | PASS | S | — |
 
 ## Dashboard
 

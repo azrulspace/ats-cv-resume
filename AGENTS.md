@@ -41,6 +41,21 @@ When a change alters behavior, schema or a test's status, update the matching do
 - **UI primitives are shadcn on Base UI:** use the `render` prop (`<Button render={<Link href="…" />} nativeButton={false}>`), not `asChild`.
 - **Sign out** must do a full page load (`window.location.assign('/')`), so no previous user's state stays in memory.
 
+## Environments
+
+| Environment | URL | Supabase |
+|---|---|---|
+| Production | https://ordalincv.vercel.app (`main`) | production project. Read-only for agents |
+| Preview | `ordalincv-git-<branch>-azrulspace-7235s-projects.vercel.app` | `ordalincv-staging` |
+| Local | http://localhost:3000 | `ordalincv-staging` |
+
+- Test, seed and migrate on **staging only**. Never run anything in `supabase/migrations`, `supabase/seed` or `supabase/tests` against production; the files contain guards, but don't rely on them.
+- Never print, log or commit keys, database passwords or connection strings. Use `supabase/introspection/schema_report.sql` (read-only) to compare schemas.
+- No production migration without a verified full backup and explicit owner approval (DATABASE_SETUP §5–6).
+- New schema changes are new files in `supabase/migrations/`; never edit an applied migration.
+
+Setup and details: [STAGING_SETUP.md](STAGING_SETUP.md), [ENVIRONMENT_CONFIGURATION.md](ENVIRONMENT_CONFIGURATION.md), [DATABASE_SETUP.md](DATABASE_SETUP.md).
+
 ## Data rules
 
 - Never use the service-role key for user-initiated requests (target state; see F2). Never import `lib/supabase/admin.ts` from client code.
