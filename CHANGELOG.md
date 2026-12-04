@@ -18,6 +18,7 @@ Resume import (PDF/DOCX, OCR for scanned PDFs, AI-assisted extraction with tempo
 
 ### Changed — Phase 1
 - ESLint pinned to 9 (the Next.js plugins don't support 10 yet), removing install warnings.
+- Geist font is bundled with the app (`geist` package) instead of downloaded from Google Fonts at build time, so builds no longer fail on a flaky network. Same font and look.
 
 ### Fixed — Phase 1
 - All ESLint errors and warnings (6 errors, 7 warnings → 0). The certifications date pickers no longer re-create themselves on every keystroke.
