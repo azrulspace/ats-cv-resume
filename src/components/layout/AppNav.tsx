@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { FileText, LayoutDashboard, Settings, LogOut, ChevronDown } from 'lucide-react';
+import { FileText, Settings, LogOut, ChevronDown } from 'lucide-react';
 import type { Profile } from '@/types/resume';
 
 interface AppNavProps {
@@ -21,14 +20,15 @@ interface AppNavProps {
 }
 
 export default function AppNav({ profile }: AppNavProps) {
-  const router = useRouter();
   const [loading, setLoading] = useState(false);
 
   const handleSignOut = async () => {
     setLoading(true);
     const supabase = createClient();
     await supabase.auth.signOut();
-    router.push('/login');
+    // Full page load so no signed-in state stays in memory
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign('/');
   };
 
   const initials = profile?.full_name
@@ -49,8 +49,7 @@ export default function AppNav({ profile }: AppNavProps) {
 
       <div className="flex items-center gap-1">
         {/* Base UI Button uses render prop instead of asChild */}
-        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/dashboard" />} className="text-sm flex items-center gap-1.5">
-          <LayoutDashboard className="w-3.5 h-3.5" />
+        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/dashboard" />} className="text-sm">
           Dashboard
         </Button>
       </div>

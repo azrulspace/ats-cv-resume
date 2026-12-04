@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -10,14 +9,15 @@ import { LogOut, User } from 'lucide-react';
 import type { Profile } from '@/types/resume';
 
 export default function SettingsClient({ profile }: { profile: Profile | null }) {
-  const router = useRouter();
   const [loading, setLoading] = useState(false);
 
   const handleSignOut = async () => {
     setLoading(true);
     const supabase = createClient();
     await supabase.auth.signOut();
-    router.push('/login');
+    // Full page load so no signed-in state stays in memory
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign('/');
   };
 
   const initials = profile?.full_name
