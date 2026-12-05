@@ -111,8 +111,7 @@ Landing ──Get Started──▶ /login ──Google──▶ Google consent �
 
 | Breakpoint | Layout |
 |---|---|
-| ≥ 1280 px | Sidebar (224 px) · Editor (flex) · Preview (480 px) |
-| 768–1279 px | Sidebar · Editor · Preview (narrower; preview zoom defaults lower) |
+| ≥ 768 px | Sidebar 20 % · Editor 40 % · Preview 40 %. The preview fits the page to its column (zoom buttons override; reset returns to fit), shows one sheet per A4/Letter page and the page count. |
 | < 768 px | Tabs "Edit" / "Preview"; V1.1 replaces the sidebar with a section picker at the top of the Edit tab |
 
 ### Section navigation

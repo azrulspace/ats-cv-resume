@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 
 const isPinned = (s: ResumeSection) => s.section_type === 'personal_info';
 
-export default function SectionSidebar({ resume }: { resume: Resume }) {
+export default function SectionSidebar({ resume, className = 'w-56' }: { resume: Resume; className?: string }) {
   const { activeSectionId, setActiveSectionId, reorderSections, updateSection, setSaveStatus } = useResumeStore();
 
   const move = async (from: number, to: number) => {
@@ -27,7 +27,7 @@ export default function SectionSidebar({ resume }: { resume: Resume }) {
   const describe = (id: string) => `section ${resume.sections.find(s => s.id === id)?.title ?? ''}`;
 
   return (
-    <div className="w-56 shrink-0 flex flex-col border-r border-border bg-background overflow-y-auto">
+    <div className={cn(className, 'shrink-0 flex flex-col border-r border-border bg-background overflow-y-auto')}>
       <div className="p-3 font-medium text-xs text-muted-foreground uppercase tracking-wide">Sections</div>
       <SortableList ids={resume.sections.map(s => s.id)} onMove={move} describe={describe}>
         <nav aria-label="Resume sections" className="flex flex-col px-2 gap-0.5">

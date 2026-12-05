@@ -150,7 +150,8 @@ Steps and expected results: [STAGING_SETUP.md Part 8](STAGING_SETUP.md). Data: `
 | P1 | Edit personal info | Preview updates | C | ✅ |
 | P3 | Hide a section | Removed from the preview | C | ✅ |
 | P4 | Reorder sections | Preview order matches | C | ✅ |
-| P5 | Content longer than one page | Dashed page-break markers at approximately the PDF break points | E | ❌ F9 |
+| P5 | Content longer than one page | Preview shows separate A4/Letter sheets and "N pages"; no line cut at a page edge; headings move with the next line; same page count as the PDF | U/M | ✅ unit (break rules) · ✅ manual 2026-12-05 (3 pages preview = 3 pages PDF, 0 cut lines) |
+| P10 | Builder columns on desktop | Sections 20 % · Editor 40 % · Preview 40 %; preview fits the page to its column by default | M | ✅ 2026-12-05 (302 · 605 · 605 px at 1512 px) |
 | P6 | Zoom 30%–150% | Scales; no clipped content | C | ✅ |
 | P7 | Switch A4 ↔ US Letter | Page dimensions change | C | — |
 | P8 | Switch font | Preview and PDF use the same face | M | ❌ F8 |
