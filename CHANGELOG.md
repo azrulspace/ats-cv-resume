@@ -19,6 +19,9 @@ Resume import (PDF/DOCX, OCR for scanned PDFs, AI-assisted extraction with tempo
 - **Writing tips** beside Professional Summary (Identity + Experience + Expertise + Impact + Leadership) and in Work Experience (PRAQ: Problem, Role, Action, Qualitative result), with detailed and concise examples for fresh graduates. Read-only: nothing is inserted into the resume.
 - Database (staging first): `import_jobs` table with owner-only RLS, private `resume-imports` bucket with per-user folders, and `create_resume_with_sections()`.
 
+### Fixed — local development
+- Opening the dev server through `127.0.0.1` or the computer's network IP showed a page that looked fine but never became interactive (the Google button did nothing, changes didn't appear), because Next.js blocked its dev resources. `allowedDevOrigins` now allows this computer's own addresses. Development only; no effect on deployed builds. Google sign-in locally still needs `http://localhost:3000`.
+
 ### Changed — 1.2.0
 - **Autosave v2:** saves only what changed (one edit = one request instead of every section and entry), one save at a time, retries automatically, shows "Not saved · Retry", saves immediately when the tab is hidden or closed, and asks before leaving with unsaved changes. A save that changes 0 rows counts as failed (F4).
 - Creating and duplicating a resume happen in one database transaction, so a failure can't leave half a resume (F3).

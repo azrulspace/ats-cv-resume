@@ -74,6 +74,8 @@ This doesn't redeploy production, and production keeps working.
 
 After this, local runs can never write to production by accident.
 
+**Which address to use:** `http://localhost:3000`. `127.0.0.1` and the "Network" IP also load (`allowedDevOrigins` in `next.config.ts`), but Google sign-in only returns to addresses on the staging redirect list, which has `localhost`.
+
 ## 5. How to tell which database a deployment uses
 
 Without revealing any key:
