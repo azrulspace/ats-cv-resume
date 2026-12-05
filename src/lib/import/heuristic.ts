@@ -55,10 +55,32 @@ const LINKEDIN_RE = /(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/[^\s|,;]+/i
 const GITHUB_RE = /(?:https?:\/\/)?(?:www\.)?github\.com\/[^\s|,;]+/i;
 const URL_RE = /(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|dev|me|id|co|app|site|xyz|tech|page)(?:\/[^\s|,;]*)?/i;
 
+/** Words a heading ends with, e.g. "ORGANIZATIONAL & VOLUNTEER EXPERIENCE". */
+const HEADING_NOUN = /(experiences?|education|skills|projects|certifications?|certificates|licenses|awards|honou?rs|achievements|languages|publications|summary|profile|activities|involvement|pengalaman|pendidikan|keahlian|keterampilan|proyek|sertifikasi|penghargaan|prestasi|bahasa|organisasi|relawan|kegiatan)$/i;
+/** For headings not in the list: the first keyword found decides (volunteer before experience). */
+const HEADING_KEYWORDS: [RegExp, SectionKey][] = [
+  [/volunteer|relawan/i, 'volunteer'],
+  [/organi[sz]ation|organisasi|leadership|kepemimpinan|extracurricular|activities/i, 'leadership'],
+  [/certific|sertifi|licen[cs]e|course|training|pelatihan/i, 'certifications'],
+  [/award|honou?r|achievement|penghargaan|prestasi/i, 'awards'],
+  [/project|proyek/i, 'projects'],
+  [/education|pendidikan|academic/i, 'education'],
+  [/skill|keahlian|keterampilan|competenc/i, 'skills'],
+  [/language|bahasa/i, 'languages'],
+  [/publication|publikasi/i, 'publications'],
+  [/summary|profile|ringkasan|profil/i, 'summary'],
+  [/experience|pengalaman|employment|work history/i, 'experience'],
+];
+
 function headingOf(line: string): SectionKey | null {
   if (line.length > 45 || BULLET_RE.test(line)) return null;
   const key = line.toLowerCase().replace(/[:：|]+$/, '').replace(/\s+/g, ' ').trim();
-  return HEADING_LOOKUP.get(key) ?? null;
+  const exact = HEADING_LOOKUP.get(key) ?? HEADING_LOOKUP.get(key.replace(/\s+(?:&|and|dan)\s+/g, ' & '));
+  if (exact) return exact;
+  // An all-caps line of a few words that ends like a heading ("ORGANIZATIONAL & VOLUNTEER EXPERIENCE").
+  const allCaps = /\p{Lu}/u.test(line) && line === line.toUpperCase();
+  if (!allCaps || key.split(' ').length > 6 || RANGE_RE.test(line) || !HEADING_NOUN.test(key)) return null;
+  return HEADING_KEYWORDS.find(([re]) => re.test(key))?.[1] ?? null;
 }
 
 interface DateRange { startMonth: string; startYear: string; endMonth: string; endYear: string; current: boolean }
@@ -94,11 +116,19 @@ export function takeDateRange(line: string): { rest: string; range: DateRange | 
 
 interface Block { header: string[]; bullets: string[]; range: DateRange | null }
 
-/** Groups a section's lines into entries: header lines, then bullet lines. */
+/**
+ * Groups a section's lines into entries: header lines, then bullet lines.
+ * When most entries carry a date range (the usual layout), an undated line after bullets is a
+ * sub-heading of the current entry (e.g. a client or product inside one job), not a new entry,
+ * unless a dated header line follows right after it (no bullet in between).
+ */
 function blocks(lines: string[]): Block[] {
   const out: Block[] = [];
   let cur: Block | null = null;
-  for (const raw of lines) {
+  const dated = (l: string | undefined) => !!l && !BULLET_RE.test(l) && takeDateRange(l.trim()).range !== null && RANGE_RE.test(l);
+  const dateAnchored = lines.filter(dated).length >= 2;
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
     const isBullet = BULLET_RE.test(raw);
     const line = raw.replace(BULLET_RE, '').trim();
     if (!line) continue;
@@ -119,6 +149,12 @@ function blocks(lines: string[]): Block[] {
         cur.bullets[cur.bullets.length - 1] += ` ${line}`;
         continue;
       }
+      // Header lines of a new entry follow each other ("Title" / "Company | dates"), with no bullet between.
+      const nextIsHeader = dated(lines[i + 1]) || (!!lines[i + 1] && !BULLET_RE.test(lines[i + 1]) && dated(lines[i + 2]));
+      if (cur && cur.bullets.length > 0 && !range && dateAnchored && !nextIsHeader) {
+        cur.bullets.push(line);
+        continue;
+      }
       cur = { header: [], bullets: [], range: null };
       out.push(cur);
     }
@@ -126,6 +162,12 @@ function blocks(lines: string[]): Block[] {
     if (rest) cur!.header.push(rest);
   }
   return out;
+}
+
+/** "Name by Issuer" (certificates, awards): splits at the last " by ". */
+function splitBy(line: string): [string, string] | null {
+  const i = line.toLowerCase().lastIndexOf(' by ');
+  return i > 0 ? [line.slice(0, i).trim(), line.slice(i + 4).trim()] : null;
 }
 
 /** "Title at Company", "Title | Company", "Title — Company", "Title, Company". */
@@ -163,8 +205,9 @@ function parseRoleBlocks(lines: string[]) {
   });
 }
 
-const INSTITUTION_HINT = /(universit|institut|college|school|academy|polytechnic|politeknik|sekolah|sma\b|smk\b|smp\b|madrasah|stie|stmik|akademi)/i;
-const DEGREE_HINT = /(bachelor|master|doctor|ph\.?d|diploma|associate|b\.?sc|m\.?sc|b\.?a\b|m\.?a\b|mba|s\.?kom|s\.?t\b|s\.?e\b|s1\b|s2\b|s3\b|d3\b|d4\b|sarjana|magister|high school|vocational)/i;
+const INSTITUTION_HINT = /(universit|institut|college|school|academy|polytechnic|politeknik|sekolah|sma\b|smk\b|smp\b|madrasah|stie|stmik|stikom|stt\b|akademi)/i;
+const DEGREE_HINT = /(bachelor|master|doctor|ph\.?d|diploma|associate|b\.?sc|m\.?sc|b\.?a\b|m\.?a\b|mba|s\.?kom|s\.?t\b|s\.?e\b|s1\b|s2\b|s3\b|d3\b|d4\b|sarjana|magister|high school|vocational|bootcamp|training|course|certificat|program\b|programme|pelatihan|kursus)/i;
+const FIELD_RE = /^(?:major(?:ing)?|jurusan|program studi|prodi|field of study)\s*(?:in|:|：)?\s*(.+)$/i;
 const GPA_RE = /(?:gpa|ipk|grade)\s*[:：]?\s*([0-4](?:[.,]\d{1,2})?)(?:\s*\/\s*4(?:[.,]0{1,2})?)?/i;
 
 function parseEducation(lines: string[]) {
@@ -172,18 +215,27 @@ function parseEducation(lines: string[]) {
     const all = [...b.header];
     let gpa = '';
     const achievements: string[] = [];
+    let majorField = '';
+    let majorLine = '';
     for (const bl of b.bullets) {
       const g = bl.match(GPA_RE);
+      const f = bl.match(FIELD_RE);
       if (g && !gpa) gpa = g[1].replace(',', '.');
+      else if (f && !majorField) { majorField = f[1].trim(); majorLine = bl; }
       else achievements.push(bl);
     }
     for (let i = 0; i < all.length; i++) {
       const g = all[i].match(GPA_RE);
-      if (g) { gpa = gpa || g[1].replace(',', '.'); all[i] = all[i].replace(g[0], '').replace(/[|,–-]\s*$/, '').trim(); }
+      if (g) {
+        gpa = gpa || g[1].replace(',', '.');
+        all[i] = all[i].replace(g[0], '').replace(/(?:\b(?:gpa|ipk)\s*[:：]?\s*)+$/i, '').replace(/[|,–-]\s*$/, '').trim();
+      }
     }
     const header = all.filter(Boolean);
-    const institutionIdx = header.findIndex(h => INSTITUTION_HINT.test(h));
+    let institutionIdx = header.findIndex(h => INSTITUTION_HINT.test(h));
     const degreeIdx = header.findIndex((h, i) => i !== institutionIdx && DEGREE_HINT.test(h));
+    // Only a degree/program line was recognised: the institution is the other header line.
+    if (institutionIdx < 0 && degreeIdx >= 0) institutionIdx = header.findIndex((_, i) => i !== degreeIdx);
     const institutionLine = header[institutionIdx >= 0 ? institutionIdx : 0] ?? '';
     const degreeLine = degreeIdx >= 0 ? header[degreeIdx] : header.find((_, i) => i !== (institutionIdx >= 0 ? institutionIdx : 0)) ?? '';
     const [institution, location] = splitCompanyLocation(institutionLine);
@@ -192,6 +244,9 @@ function parseEducation(lines: string[]) {
     let field = '';
     const df = degreeLine.match(/^(.+?)\s+(?:in|of|-|–|,|jurusan|program studi)\s+(.+)$/i);
     if (df && DEGREE_HINT.test(df[1])) { degree = df[1].trim(); field = df[2].trim(); }
+    // The "Major in …" line fills an empty field; otherwise it stays as written, so nothing is lost.
+    if (!field && majorField) field = majorField;
+    else if (majorLine) achievements.unshift(majorLine);
     return {
       institution, degree, field, location,
       start_year: b.range?.startYear ?? '', end_year: b.range?.current ? '' : (b.range?.endYear ?? ''),
@@ -200,13 +255,27 @@ function parseEducation(lines: string[]) {
   });
 }
 
+/** "Figma (Variables, Auto-layout), Framer" → ["Figma (Variables, Auto-layout)", "Framer"]. */
+function splitOutsideParens(text: string): string[] {
+  const items: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of text) {
+    if (ch === '(' || ch === '[') depth++;
+    if ((ch === ')' || ch === ']') && depth > 0) depth--;
+    if (depth === 0 && /[,;|•·]/.test(ch)) { items.push(cur); cur = ''; } else cur += ch;
+  }
+  items.push(cur);
+  return items.map(s => s.trim()).filter(Boolean);
+}
+
 function parseSkills(lines: string[]) {
   const categories: { name: string; skills: string[] }[] = [];
   const loose: string[] = [];
   for (const raw of lines) {
     const line = raw.replace(BULLET_RE, '').trim();
     const cat = line.match(/^([^:：]{2,40})[:：]\s*(.+)$/);
-    const items = (cat ? cat[2] : line).split(/\s*[,;|•·]\s*/).map(s => s.trim()).filter(Boolean);
+    const items = splitOutsideParens(cat ? cat[2] : line);
     if (cat) categories.push({ name: cat[1].trim(), skills: items });
     else loose.push(...items);
   }
@@ -216,9 +285,9 @@ function parseSkills(lines: string[]) {
 
 /** "Name – Issuer, 2023" / "Name (Mar 2023)": a date at the end of a one-line item. */
 function takeTrailingDate(line: string): { rest: string; month: string; year: string } {
-  const m = line.match(new RegExp(`[\\s,(–-]+(${MONTH_WORD}\\s+)?((?:19|20)\\d{2})\\)?$`, 'i'));
+  const m = line.match(new RegExp(`[\\s,(|–-]+(${MONTH_WORD}\\s+)?((?:19|20)\\d{2})\\)?$`, 'i'));
   if (!m) return { rest: line, month: '', year: '' };
-  return { rest: line.slice(0, m.index).trim(), month: m[1] ? normalizeMonth(m[1].trim()) : '', year: m[2] };
+  return { rest: line.slice(0, m.index).replace(/[\s|,–-]+$/, '').trim(), month: m[1] ? normalizeMonth(m[1].trim()) : '', year: m[2] };
 }
 
 function simpleItems(lines: string[]) {
@@ -253,7 +322,8 @@ export function heuristicExtract(text: string): ExtractedResume {
   const isContact = (l: string) => EMAIL_RE.test(l) || PHONE_RE.test(l) || LINKEDIN_RE.test(l) || GITHUB_RE.test(l) || URL_RE.test(l);
   const plain = headerLines.filter(l => !isContact(l));
   if (plain[0] && plain[0].split(/\s+/).length <= 6) out.personal.full_name = plain[0];
-  if (plain[1] && plain[1].length <= 80 && plain[1].split(/\s+/).length <= 10) out.personal.professional_title = plain[1];
+  const hasTitle = !!plain[1] && plain[1].length <= 80 && plain[1].split(/\s+/).length <= 10;
+  if (hasTitle) out.personal.professional_title = plain[1];
   // City/country from a contact line like "Jakarta, Indonesia | +62 ..."
   for (const l of headerLines) {
     for (const part of l.split(/\s*[|•·]\s*/)) {
@@ -262,7 +332,7 @@ export function heuristicExtract(text: string): ExtractedResume {
     }
   }
   // Unlabelled text right after the name is usually the summary.
-  const leftover = plain.slice(2).filter(l => l.split(/\s+/).length > 8);
+  const leftover = plain.slice(hasTitle ? 2 : 1).filter(l => l.split(/\s+/).length > 8 || /^[a-z]/.test(l));
   out.summary = (sections.get('summary') ?? leftover).join(' ');
 
   out.experience = parseRoleBlocks(sections.get('experience') ?? []).map(r => ({
@@ -278,7 +348,7 @@ export function heuristicExtract(text: string): ExtractedResume {
   out.education = parseEducation(sections.get('education') ?? []);
   out.skills = parseSkills(sections.get('skills') ?? []);
   out.projects = blocks(sections.get('projects') ?? []).map(b => {
-    const [name, role] = splitTitleCompany(b.header[0] ?? '') ?? [b.header[0] ?? '', ''];
+    const [name, role = ''] = (b.header[0] ?? '').split(/\s+\|\s+/);
     const techLine = [...b.header.slice(1), ...b.bullets].find(l => /^(tech(nologies|nology)?|tools|stack|teknologi)\s*[:：]/i.test(l));
     return {
       name, role, ...dateOf(b.range),
@@ -290,12 +360,14 @@ export function heuristicExtract(text: string): ExtractedResume {
   });
   out.certifications = simpleItems(sections.get('certifications') ?? []).map(line => {
     const { rest, month, year } = takeTrailingDate(line);
-    const [name, issuer] = splitTitleCompany(rest) ?? [rest, ''];
-    return { name, issuer, issue_month: month, issue_year: year, credential_id: '', url: '' };
+    const cred = rest.match(/\s*\((?:credential\s*id|id\s*kredensial|license(?:\s*no\.?)?)\s*[:：]\s*([^)]+)\)/i);
+    const withoutCred = cred ? rest.replace(cred[0], '').trim() : rest;
+    const [name, issuer] = splitBy(withoutCred) ?? splitTitleCompany(withoutCred) ?? [withoutCred, ''];
+    return { name, issuer, issue_month: month, issue_year: year, credential_id: cred ? cred[1].trim() : '', url: '' };
   });
   out.awards = simpleItems(sections.get('awards') ?? []).map(line => {
     const { rest, month, year } = takeTrailingDate(line);
-    const [name, issuer] = splitTitleCompany(rest) ?? [rest, ''];
+    const [name, issuer] = splitBy(rest) ?? splitTitleCompany(rest) ?? [rest, ''];
     return { name, issuer, date: [month, year].filter(Boolean).join(' '), description: '' };
   });
   out.publications = simpleItems(sections.get('publications') ?? []).map(title => ({ title, publisher: '', date: '', description: '', url: '' }));

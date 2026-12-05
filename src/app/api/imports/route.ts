@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ job });
   } catch (e) {
     const err = e instanceof ImportError ? e : new ImportError('internal');
-    const status = err.code === 'rate_limited' ? 429 : err.code === 'internal' ? 500 : 400;
+    const status = err.code === 'rate_limited' ? 429 : err.code === 'not_set_up' ? 503 : err.code === 'internal' ? 500 : 400;
     return NextResponse.json({ error: { code: err.code, message: err.message } }, { status });
   }
 }

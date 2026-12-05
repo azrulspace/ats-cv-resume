@@ -19,6 +19,13 @@ Resume import (PDF/DOCX, OCR for scanned PDFs, AI-assisted extraction with tempo
 - **Writing tips** beside Professional Summary (Identity + Experience + Expertise + Impact + Leadership) and in Work Experience (PRAQ: Problem, Role, Action, Qualitative result), with detailed and concise examples for fresh graduates. Read-only: nothing is inserted into the resume.
 - Database (staging first): `import_jobs` table with owner-only RLS, private `resume-imports` bucket with per-user folders, and `create_resume_with_sections()`.
 
+### Fixed — import reading (rule-based reader)
+- Resumes exported from resume builders (dates and cities right-aligned on the same line, bullets drawn as shapes) are now read correctly: company and city are separated, list items are recognised by their indentation, wrapped lines are joined back, and products or clients listed inside one job stay in that job instead of becoming separate jobs.
+- Combined headings such as "ORGANIZATIONAL & VOLUNTEER EXPERIENCE" are recognised, so that section no longer ends up in Education.
+- Education: program/degree and institution land in the right fields ("Bootcamp", "Training", "Certification" count as programs; STIKOM added as an institution); "Major in …" fills the field when it's empty and is kept otherwise; a leftover "GPA:" label is removed.
+- Skills keep commas inside parentheses ("Figma (Variables, Auto-layout)"); certificates and awards understand "Name by Issuer" and "(Credential ID: …)"; award dates like "Dec 2023" are no longer removed by the grounding check; the first line of an unlabelled summary is kept.
+- When the import database update hasn't been applied, the import screen says so instead of "Something went wrong" (only the database error code is logged).
+
 ### Fixed — local development
 - Opening the dev server through `127.0.0.1` or the computer's network IP showed a page that looked fine but never became interactive (the Google button did nothing, changes didn't appear), because Next.js blocked its dev resources. `allowedDevOrigins` now allows this computer's own addresses. Development only; no effect on deployed builds. Google sign-in locally still needs `http://localhost:3000`.
 

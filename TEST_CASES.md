@@ -251,6 +251,8 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 | IM16 | More than 10 imports in an hour | "Please wait" message | U | ✅ |
 | IM17 | Status display | Shows the step the server reports (upload, check, read, OCR, find, create); failure marks the failed step | E | ⏳ e2e |
 | IM18 | Temporary data | Extracted text and parsed result cleared when the job ends | U/E | ✅ unit · ⏳ e2e |
+| IM20 | Two-column PDF (right-aligned dates/cities, drawn bullets, combined heading, projects inside one job) | Company/city separated, bullets kept as items, client projects stay in their job, volunteer section recognised, "Name by Issuer" split | U | ✅ |
+| IM21 | Import database update missing | "Import isn't set up on this server yet" instead of a generic error; only the error code is logged | U | ✅ |
 | IM19 | Extraction quality on real resumes | ≥ 90 % of name/contact/job fields correct on 10 owner-provided resumes | M | ⏳ Phase 8 |
 
 ## Writing guidance (1.2.0)

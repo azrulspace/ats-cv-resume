@@ -44,7 +44,7 @@ export function sniffType(bytes: Uint8Array): ImportFileType | null {
 export type ImportErrorCode =
   | 'unsupported_type' | 'too_large' | 'too_many_pages' | 'empty_file' | 'encrypted' | 'malformed'
   | 'no_text' | 'scanned_needs_ai' | 'ocr_unavailable' | 'ocr_failed' | 'ai_failed' | 'nothing_found'
-  | 'upload_missing' | 'create_failed' | 'timed_out' | 'rate_limited' | 'internal';
+  | 'upload_missing' | 'create_failed' | 'timed_out' | 'rate_limited' | 'not_set_up' | 'internal';
 
 /** Messages shown to the user. No file content is ever included. */
 export const ERROR_MESSAGES: Record<ImportErrorCode, string> = {
@@ -64,6 +64,7 @@ export const ERROR_MESSAGES: Record<ImportErrorCode, string> = {
   create_failed: 'We couldn’t create the resume. Please try again.',
   timed_out: 'The import took too long and was stopped. Please try again.',
   rate_limited: 'You’ve started many imports in the last hour. Please wait a while and try again.',
+  not_set_up: 'Import isn’t set up on this server yet (its database update hasn’t been applied). Please try again later or start from scratch.',
   internal: 'Something went wrong. Please try again.',
 };
 

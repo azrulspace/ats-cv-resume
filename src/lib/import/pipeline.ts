@@ -58,6 +58,8 @@ export function publicJob(row: JobRow): PublicJob {
 }
 
 const TERMINAL: ImportJobStatus[] = ['completed', 'failed'];
+/** Database error codes meaning the 1.2.0 migration hasn't been applied. */
+const MISSING_TABLE = new Set(['PGRST205', '42P01']);
 const now = () => new Date().toISOString();
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 const olderThan = (iso: string, minutes: number) => Date.parse(iso) < Date.now() - minutes * 60_000;
@@ -90,7 +92,12 @@ export async function startImport(
     file_path: `${user.id}/${id}.${fileType}`,
     ai_consent: input.aiConsent,
   }).select().single();
-  if (error || !data) throw new ImportError('internal');
+  if (error || !data) {
+    // Error codes only (never file names or content). PGRST205 / 42P01: the import_jobs table is missing.
+    console.error('[import] could not create the job:', error?.code ?? 'no row returned');
+    if (error && MISSING_TABLE.has(error.code)) throw new ImportError('not_set_up');
+    throw new ImportError('internal');
+  }
   return publicJob(data);
 }
 

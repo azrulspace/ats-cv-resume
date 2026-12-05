@@ -117,6 +117,56 @@ describe('rule-based extraction (Indonesian DOCX)', async () => {
   });
 });
 
+describe('two-column layout PDF (dates and cities on the right, drawn bullets)', async () => {
+  const doc = await parsePdf(fixture('resume-columns.pdf'));
+  const d = groundExtraction(normalizeExtraction(heuristicExtract(doc.text)), doc.text).data;
+
+  it('keeps right-aligned columns apart and turns drawn bullets into list items', () => {
+    const lines = doc.text.split('\n');
+    expect(lines).toContain('PT Logistik Contoh | Jakarta, Indonesia');
+    expect(lines).toContain('• Designed the picking flow that cut average picking time from 9 to 6 minutes.');
+    // A bullet that wraps onto a second line stays one item.
+    expect(lines.some(l => l.startsWith('• Final Project:') && l.endsWith('best projects of the batch.'))).toBe(true);
+    // Centered name and contact line are not list items.
+    expect(lines[0]).toBe('Sari Wulandari');
+  });
+  it('reads the summary in full', () => {
+    expect(d.summary).toMatch(/^Product Designer with 6 years.*several product teams\.$/);
+  });
+  it('separates company and city, and keeps client projects inside their job', () => {
+    expect(d.experience).toHaveLength(2);
+    expect(d.experience[0]).toMatchObject({
+      job_title: 'Senior Product Designer', company: 'PT Logistik Contoh', location: 'Jakarta, Indonesia',
+      start_month: 'March', start_year: '2023', is_current: true,
+    });
+    expect(d.experience[0].bullets).toContain('Gudang App (Warehouse Mobile App)');
+    expect(d.experience[0].bullets).toContain('Redesigned 5 dashboard pages used by 300 dispatchers every day.');
+    expect(d.experience[1]).toMatchObject({ job_title: 'Product Designer', company: 'Belajar Contoh', location: 'Singapore', end_year: '2023' });
+  });
+  it('understands a combined heading', () => {
+    expect(d.volunteer).toEqual([expect.objectContaining({
+      role: 'Design Mentor', organization: 'Komunitas Desain Contoh', location: 'Yogyakarta, Indonesia', is_current: true,
+    })]);
+    expect(d.education.map(e => e.institution)).not.toContain('Design Mentor');
+  });
+  it('puts degree/program and institution in the right fields', () => {
+    expect(d.education[0]).toMatchObject({
+      degree: 'Bachelor', field: 'Design', institution: 'Institut Seni Contoh', gpa: '3.61',
+      start_year: '2015', end_year: '2019',
+    });
+    expect(d.education[0].achievements).toEqual(['Major in Visual Communication Design']);
+    expect(d.education[1]).toMatchObject({ degree: 'UX Research Bootcamp', institution: 'Kelas Contoh' });
+  });
+  it('splits skills outside parentheses, and "Name by Issuer" items', () => {
+    expect(d.skills[0].skills).toEqual(['Figma (Variables, Auto-layout, Dev Mode)', 'Framer', 'FigJam']);
+    expect(d.certifications[0]).toMatchObject({
+      name: 'Accessibility Fundamentals', issuer: 'Lembaga Contoh', credential_id: 'AF-2024-001', issue_month: 'May', issue_year: '2024',
+    });
+    expect(d.certifications[1]).toMatchObject({ name: 'Design Systems Course', issuer: 'Akademi Contoh - Online', issue_year: '2021' });
+    expect(d.awards[0]).toMatchObject({ name: 'Best Mentor of the Year', issuer: 'Komunitas Desain Contoh', date: 'December 2023' });
+  });
+});
+
 describe('missing and ambiguous information', () => {
   it('leaves fields empty instead of guessing', () => {
     const d = normalizeExtraction(heuristicExtract('Jane Example\nEXPERIENCE\nSales Assistant\nSome Shop\n• Helped customers'));

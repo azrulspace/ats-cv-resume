@@ -199,6 +199,13 @@ export function groundExtraction(d: ExtractedResume, source: string): { data: Ex
   };
   const keepList = (items: string[]) => items.filter(v => (ok(v) ? true : (removed++, false)));
   const keepYear = (v: string) => (!v || source.includes(v) ? v : (removed++, ''));
+  // Free-form dates ("December 2023" from "Dec 2023"): the year must be in the source;
+  // month names are normalized like the month fields, so they're compared by year only.
+  const keepDate = (v: string) => {
+    const years = v.match(/\b(?:19|20)\d{2}\b/g);
+    if (!v || !years) return keep(v);
+    return years.every(y => source.includes(y)) ? v : (removed++, '');
+  };
 
   const data: ExtractedResume = {
     personal: {
@@ -232,7 +239,7 @@ export function groundExtraction(d: ExtractedResume, source: string): { data: Ex
     certifications: d.certifications.map(c => ({
       ...c, name: keep(c.name), issuer: keep(c.issuer), issue_year: keepYear(c.issue_year), credential_id: keep(c.credential_id), url: keepUrl(c.url),
     })),
-    awards: d.awards.map(a => ({ name: keep(a.name), issuer: keep(a.issuer), date: keep(a.date), description: keep(a.description) })),
+    awards: d.awards.map(a => ({ name: keep(a.name), issuer: keep(a.issuer), date: keepDate(a.date), description: keep(a.description) })),
     volunteer: d.volunteer.map(v => ({
       ...v, organization: keep(v.organization), role: keep(v.role), location: keep(v.location),
       start_year: keepYear(v.start_year), end_year: keepYear(v.end_year), bullets: keepList(v.bullets),
@@ -242,7 +249,7 @@ export function groundExtraction(d: ExtractedResume, source: string): { data: Ex
       start_year: keepYear(l.start_year), end_year: keepYear(l.end_year),
     })),
     publications: d.publications.map(x => ({
-      title: keep(x.title), publisher: keep(x.publisher), date: keep(x.date), description: keep(x.description), url: keepUrl(x.url),
+      title: keep(x.title), publisher: keep(x.publisher), date: keepDate(x.date), description: keep(x.description), url: keepUrl(x.url),
     })),
     languages: d.languages.map(l => ({ language: keep(l.language), proficiency: l.proficiency })),
     other_sections: d.other_sections.map(o => ({

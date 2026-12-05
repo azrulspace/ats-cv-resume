@@ -45,6 +45,25 @@ beforeEach(() => {
 });
 
 describe('import pipeline', () => {
+  it('says clearly when the database update for imports has not been applied', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const client = fake.client as any;
+    const from = client.from;
+    client.from = (table: string) => {
+      if (table !== 'import_jobs') return from(table);
+      const missing = { data: null, count: null, error: { code: 'PGRST205', message: 'table not found' } };
+      const b: Record<string, unknown> = {};
+      for (const m of ['select', 'insert', 'update', 'eq', 'gte', 'is', 'not', 'or', 'limit']) b[m] = () => b;
+      b.single = async () => missing;
+      b.maybeSingle = async () => missing;
+      b.then = (resolve: (v: unknown) => void) => resolve(missing);
+      return b;
+    };
+    await expect(startImport(db(), { id: USER }, { fileName: 'cv.pdf', fileSize: 1000, aiConsent: false }))
+      .rejects.toMatchObject({ code: 'not_set_up' });
+    expect(console.error).toHaveBeenCalledWith(expect.any(String), 'PGRST205');
+  });
+
   it('imports a text PDF step by step, creates the resume and deletes the original', async () => {
     const { job, seen, path } = await run('resume-en.pdf', fixture('resume-en.pdf'));
     expect(seen).toEqual(['analyzing', 'creating', 'completed']);
