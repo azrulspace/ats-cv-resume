@@ -9,6 +9,7 @@
 
 | Command | What runs | Result |
 |---|---|---|
+| `npm run test:e2e -- --project=signed-in` | Signed-in editor on staging (`tests/e2e/authed/editor.spec.ts`): create resume, add jobs and bullets, keyboard-reorder bullets/entries/sections, reload, preview + DOCX order, PDF downloads (PDF text order not checked). Needs `E2E_USER_EMAIL`/`E2E_USER_PASSWORD`; deletes its resume. | ✅ 4/4 (2026-12-05) |
 | `npm test` | Vitest: F1 regression (`entry-order`), RLS7 (`no-admin-key`), list helpers, three-level drag and drop by keyboard (`sortable-text-list`, `section-and-entry-dnd`), preview order | ✅ 25/25 |
 | `npm run test:e2e` | Playwright, desktop + mobile Chrome, local build against staging: `tests/e2e/smoke.spec.ts` (landing → login, login logo → home, login error message shown/hidden, `/dashboard` `/settings` `/resume/…/edit` redirect when signed out) | ✅ 14/14 |
 | `npm run lint` · `npm run typecheck` · `npm run build` | ESLint (0 problems), TypeScript, production build | ✅ |
@@ -118,7 +119,7 @@ Steps and expected results: [STAGING_SETUP.md Part 8](STAGING_SETUP.md). Data: `
 | DND7 | Click a section row or a drag handle (no drag) | Selects it; no accidental move | C/E | ✅ (unit + real Chromium) |
 | DND8 | Reorder skill categories | Order persists; doesn't move the parent entry | E | — |
 | DND9 | Reorder fails on the server | Order rolls back; error toast | E | Partial: status shows "Couldn't save"; rollback comes with autosave v2 |
-| DND10 **P0** | Reorder bullets (experience, volunteer, project contributions, education achievements) | New order in editor, preview, PDF and DOCX; stored as a plain list (old data unchanged) | U/E | ✅ unit + real Chromium (Phase 3) · ⏳ signed-in check on staging |
+| DND10 **P0** | Reorder bullets (experience, volunteer, project contributions, education achievements) | New order in editor, preview, PDF and DOCX; stored as a plain list (old data unchanged) | U/E | ✅ unit + real Chromium + signed-in editor test on staging (2026-12-05) |
 | DND11 **P0** | Drag a bullet toward another entry | Stays in its own entry; other entry unchanged | E | ✅ real Chromium (Phase 3) |
 | DND12 **P0** | Personal Information | No handle, no hide button; a section dropped above it lands second | U | ✅ (Phase 3) |
 | DND13 | Entry drop is saved immediately (not after autosave) | Positions written on drop | U | ✅ (Phase 3) |

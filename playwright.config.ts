@@ -29,8 +29,10 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'desktop-chrome', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile-chrome', use: { ...devices['Pixel 7'] } },
+    { name: 'desktop-chrome', testIgnore: 'authed/**', use: { ...devices['Desktop Chrome'] } },
+    { name: 'mobile-chrome', testIgnore: 'authed/**', use: { ...devices['Pixel 7'] } },
+    // Signed-in editor tests (desktop layout only); skipped without a staging test user.
+    { name: 'signed-in', testMatch: 'authed/**/*.spec.ts', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
   ],
   webServer: {
     command: `npm run build && npx next start -p ${PORT}`,

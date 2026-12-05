@@ -161,6 +161,7 @@ lib/
 | F15 | Low | The mobile Edit tab squeezes the 224 px sidebar beside the form. | `ResumeBuilder.tsx` |
 | F16 | Low, **fixed in Phase 1** | ESLint reported 6 errors and 7 warnings (set-state-in-effect, a component created during render, unused code). Now 0. | login, dashboard, builder nav, certifications form |
 | F17 | Info, **mostly fixed in Phase 1** | No automated tests or CI. Now: Vitest unit tests, Playwright browser tests against staging, GitHub Actions CI. Remaining: README is still the template; Supabase CLI not linked. | |
+| F19 | Low | The builder renders the whole editor twice (desktop and mobile layouts, one hidden by CSS), so forms and drag contexts exist twice in the page. | `ResumeBuilder.tsx` |
 | F18 | Low (accessibility) | Button-styled links (`<Button render={<Link/>} nativeButton={false}>`) expose `role="button"`, so screen readers announce navigation links as buttons. | landing page, `AppNav`, `BuilderNav` |
 
 ---
@@ -264,7 +265,7 @@ A ≈ 1 day · B ≈ 2 days · C ≈ 1.5 days · D ≈ 2 days · E ≈ 2 days ·
 | 0 | Close F1 | Tests ST1–ST4 on staging; merge `staging` → `main` with approval | ✅ verified on staging · ⏳ production merge awaiting approval |
 | 1 | Foundation | Vitest, Playwright (against staging, refuses production), CI, `CHANGELOG.md`, ESLint 9, lint to zero (F16) | 🔄 in progress (`feature/1.2-foundation`) |
 | 2 | Safe data layer | Section registry + Zod schemas, transactional resume creation, no service-role key in user requests (V1.1 B/C) | 🔄 started (`feature/1.2-safe-data-layer`): admin key removed from all user requests (F2 ✅) |
-| 3 | Three-level drag and drop | Shared `SortableList` (pointer, touch, keyboard), stable bullet IDs (storage stays `string[]`), personal info locked first, autosave v2 (V1.1 D, part of E), F18 | 🔄 part 1 done (`feature/1.2-drag-and-drop`): drag and drop on all three levels with mouse, touch and keyboard, Personal Information pinned, entry order saved on drop. Remaining: autosave v2, F18, signed-in browser tests (needs an e2e test user on staging) |
+| 3 | Three-level drag and drop | Shared `SortableList` (pointer, touch, keyboard), stable bullet IDs (storage stays `string[]`), personal info locked first, autosave v2 (V1.1 D, part of E), F18 | 🔄 part 1 done (`feature/1.2-drag-and-drop`): drag and drop on all three levels with mouse, touch and keyboard, Personal Information pinned, entry order saved on drop. Signed-in editor tests added and passing on staging. Remaining: autosave v2, F18, F19 |
 | 4 | Writing guidance | Accessible popovers; formulas and beginner examples; read-only, never inserted | ⏳ |
 | 5 | Import infrastructure | `import_jobs` table, private bucket, signed uploads, validation, status UI, cleanup + sweeper, placeholder extractor | ⏳ |
 | 6 | Extraction | PDF/DOCX parsers, Claude adapter, normalization, grounding check, section mapping, review mode | ⏳ |

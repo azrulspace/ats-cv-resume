@@ -21,6 +21,7 @@ Resume import (PDF/DOCX, OCR for scanned PDFs, AI-assisted extraction with tempo
 - Geist font is bundled with the app (`geist` package) instead of downloaded from Google Fonts at build time, so builds no longer fail on a flaky network. Same font and look.
 
 ### Added — Phase 3 part 1 (`feature/1.2-drag-and-drop`)
+- Signed-in browser tests for the editor against the staging database.
 - **Bullet points can be reordered** in Work Experience, Volunteer, Project contributions and Education achievements. Bullets are still stored as a plain list, so existing resumes, the preview, PDF and DOCX work unchanged.
 - **Drag and drop works with mouse, touch and keyboard** on all three levels (sections, entries, bullets) and for skill categories. Mouse drags start after 5 px, touch after a 0.2 s hold (normal swipes still scroll), keyboard with Space, arrow keys, Space (Escape cancels). Screen readers announce the position.
 - Items can only move within their own list; a bullet can never land in another entry.
