@@ -131,7 +131,7 @@ test('writing tips open beside Summary and Work Experience and never change the 
   const nav = page.getByRole('navigation', { name: 'Resume sections' });
 
   await nav.getByRole('button', { name: 'Professional Summary', exact: true }).click();
-  const summary = page.getByLabel('Professional Summary');
+  const summary = page.getByRole('textbox', { name: 'Professional Summary' });
   const before = await summary.inputValue();
   await page.getByTestId('writing-guide-summary').click();
   const dialog = page.getByRole('dialog', { name: 'How to write a Professional Summary' });

@@ -73,3 +73,26 @@ export class ImportError extends Error {
     super(message ?? ERROR_MESSAGES[code]);
   }
 }
+
+export type ImportStep = 'upload' | 'validating' | 'extracting' | 'ocr' | 'analyzing' | 'creating';
+
+/**
+ * The step each server error belongs to, so the progress list marks the right one.
+ * Errors not listed (timeouts, internal errors) can happen anywhere.
+ */
+export const FAILED_STEP: Partial<Record<ImportErrorCode, ImportStep>> = {
+  upload_missing: 'upload',
+  empty_file: 'validating',
+  too_large: 'validating',
+  unsupported_type: 'validating',
+  malformed: 'validating',
+  encrypted: 'extracting',
+  too_many_pages: 'extracting',
+  no_text: 'extracting',
+  scanned_needs_ai: 'extracting',
+  ocr_unavailable: 'extracting',
+  ocr_failed: 'ocr',
+  ai_failed: 'analyzing',
+  nothing_found: 'analyzing',
+  create_failed: 'creating',
+};

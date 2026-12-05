@@ -6,12 +6,14 @@ import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { AlertCircleIcon, CheckCircle2Icon, CircleIcon, FileUpIcon, Loader2Icon, XCircleIcon } from 'lucide-react';
-import { MAX_FILE_BYTES, MIME_TYPES, typeFromName, ERROR_MESSAGES } from '@/lib/import/limits';
+import {
+  MAX_FILE_BYTES, MIME_TYPES, typeFromName, ERROR_MESSAGES, FAILED_STEP, type ImportErrorCode, type ImportStep,
+} from '@/lib/import/limits';
 import type { PublicJob } from '@/lib/import/pipeline';
 import type { ImportJobStatus } from '@/types/database';
 import { cn } from '@/lib/utils';
 
-type StepKey = 'upload' | 'validating' | 'extracting' | 'ocr' | 'analyzing' | 'creating';
+type StepKey = ImportStep;
 const STEP_LABELS: Record<StepKey, string> = {
   upload: 'Upload file',
   validating: 'Check the file',
@@ -108,11 +110,13 @@ export default function ImportResume({ onCancel }: { onCancel: () => void }) {
 
     // Poll the real status while the server works on the current step.
     let current = job;
+    // The last step seen running: used when an error doesn't belong to one particular step.
+    let lastSeen: StepKey = 'validating';
     show(current);
     const poll = setInterval(async () => {
       try {
         const r = await api<{ job: PublicJob }>(`/api/imports/${job.id}`);
-        if (!TERMINAL.includes(r.job.status)) show(r.job);
+        if (!TERMINAL.includes(r.job.status)) { show(r.job); lastSeen = stepOf(r.job.status) as StepKey; }
       } catch { /* the next process call reports problems */ }
     }, 1200);
 
@@ -121,6 +125,7 @@ export default function ImportResume({ onCancel }: { onCancel: () => void }) {
         const before = current.status;
         current = (await api<{ job: PublicJob }>(`/api/imports/${job.id}/process`, { method: 'POST' })).job;
         show(current);
+        if (!TERMINAL.includes(current.status)) lastSeen = stepOf(current.status) as StepKey;
         // Another tab may be running the step: wait for it instead of spinning.
         if (current.status === before) await new Promise(r => setTimeout(r, 1500));
       }
@@ -134,8 +139,9 @@ export default function ImportResume({ onCancel }: { onCancel: () => void }) {
       router.push(`/resume/${current.resumeId}/edit?import=${job.id}`);
       return;
     }
-    const lastStep = stepOf(current.status);
-    fail(current.error?.message ?? ERROR_MESSAGES.timed_out, lastStep === 'done' ? 'creating' : lastStep);
+    const failed = FAILED_STEP[current.error?.code as ImportErrorCode] ?? lastSeen;
+    if (failed === 'ocr') setSawOcr(true);
+    fail(current.error?.message ?? ERROR_MESSAGES.timed_out, failed);
   };
 
   const steps = ORDER.filter(s => s !== 'ocr' || sawOcr);

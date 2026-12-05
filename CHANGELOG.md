@@ -19,6 +19,9 @@ Resume import (PDF/DOCX, OCR for scanned PDFs, AI-assisted extraction with tempo
 - **Writing tips** beside Professional Summary (Identity + Experience + Expertise + Impact + Leadership) and in Work Experience (PRAQ: Problem, Role, Action, Qualitative result), with detailed and concise examples for fresh graduates. Read-only: nothing is inserted into the resume.
 - Database (staging first): `import_jobs` table with owner-only RLS, private `resume-imports` bucket with per-user folders, and `create_resume_with_sections()`.
 
+### Fixed — import progress list
+- When the server refused a file, "Upload file" was marked as failed whatever the cause. The step that actually failed (check, read, OCR, find or create) is now marked.
+
 ### Changed — builder layout and preview pages
 - Desktop builder columns are now 20 % sections · 40 % editor · 40 % preview (was 224 px · flexible · 480 px), and the preview fits the page to its column by default.
 - The preview is split into real A4 / US Letter sheets ("Page 2 of 3", and "3 pages · A4" in the toolbar). Content that doesn't fit moves to the next sheet; lines are never cut in half, and a section heading or job title moves together with its first line (F9, preview part).

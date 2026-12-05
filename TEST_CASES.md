@@ -234,24 +234,24 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 
 | ID | Test | Expected | Level | Status |
 |---|---|---|---|---|
-| IM1 **P0** | Import a text PDF | Resume created; name, contact, jobs (dates, bullets in order), education, skills, certifications, languages filled; editor shows the review banner | U/E | ✅ unit (`import-extraction`, `import-pipeline`) · ⏳ e2e on staging |
-| IM2 **P0** | Import a DOCX (Indonesian headings) | Same; text kept in its original language | U/E | ✅ unit · ⏳ e2e |
+| IM1 **P0** | Import a text PDF | Resume created; name, contact, jobs (dates, bullets in order), education, skills, certifications, languages filled; editor shows the review banner | U/E | ✅ unit (`import-extraction`, `import-pipeline`) · ✅ e2e (staging DB, 2026-12-05) |
+| IM2 **P0** | Import a DOCX (Indonesian headings) | Same; text kept in its original language | U/E | ✅ unit · ✅ e2e (staging DB, 2026-12-05) |
 | IM3 **P0** | Scanned PDF, AI reading allowed | Detected as scanned → OCR step → resume created; review says OCR was used | U/E | ✅ unit (OCR adapter mocked) · ⏳ e2e with `ANTHROPIC_API_KEY` (`E2E_AI=1`) |
-| IM4 **P0** | Scanned PDF, AI reading not allowed | Refused with a clear message; nothing sent to AI; file deleted | U/E | ✅ unit · ⏳ e2e |
+| IM4 **P0** | Scanned PDF, AI reading not allowed | Refused with a clear message; nothing sent to AI; file deleted | U/E | ✅ unit · ✅ e2e (staging DB, 2026-12-05) |
 | IM5 **P0** | AI output with values not in the file | Removed (grounding check); user told how many | U | ✅ |
 | IM6 **P0** | No consent | AI and OCR are never called | U | ✅ |
 | IM7 | AI fails or is not configured | Falls back to basic reading; warning shown | U | ✅ |
 | IM8 | Missing / ambiguous data (no dates, no email) | Fields left empty, never guessed; warnings list what to add | U | ✅ |
-| IM9 **P0** | Damaged PDF, fake DOCX, 11-page PDF, wrong extension, > 10 MB, empty, unsupported type | Clear error per case; no resume; file deleted | U/E | ✅ unit · ⏳ e2e (unsupported type) |
+| IM9 **P0** | Damaged PDF, fake DOCX, 11-page PDF, wrong extension, > 10 MB, empty, unsupported type | Clear error per case; no resume; file deleted | U/E | ✅ unit · ✅ e2e (staging DB, 2026-12-05) |
 | IM10 | Password-protected PDF | "Remove the password…" message | U | — (pdf.js `PasswordException` mapped; no encrypted fixture yet) |
-| IM11 **P0** | Original file after success and after failure | Deleted and verified gone (folder listed again); job shows `file_deleted_at` | U/E | ✅ unit · ⏳ e2e |
+| IM11 **P0** | Original file after success and after failure | Deleted and verified gone (folder listed again); job shows `file_deleted_at` | U/E | ✅ unit · ✅ e2e (staging DB, 2026-12-05) |
 | IM12 **P0** | Deletion fails | Not reported as deleted; next sweep deletes it | U | ✅ |
 | IM13 **P0** | Abandoned job (tab closed mid-import) | Failed as timed out after 15 min; file deleted by the user's next import or by the scheduled sweeper | U | ✅ own sweep · ⏳ scheduled sweeper on staging |
 | IM14 **P0** | Another user's job id | Not found; can't advance or read it; storage paths are per user | U/S | ✅ unit · ⏳ SQL/RLS check on staging |
 | IM15 | Two process calls at once | One step at a time (lock) | U | ✅ |
 | IM16 | More than 10 imports in an hour | "Please wait" message | U | ✅ |
-| IM17 | Status display | Shows the step the server reports (upload, check, read, OCR, find, create); failure marks the failed step | E | ⏳ e2e |
-| IM18 | Temporary data | Extracted text and parsed result cleared when the job ends | U/E | ✅ unit · ⏳ e2e |
+| IM17 | Status display | Shows the step the server reports (upload, check, read, OCR, find, create); failure marks the failed step | E | ✅ e2e (staging DB, 2026-12-05) |
+| IM18 | Temporary data | Extracted text and parsed result cleared when the job ends | U/E | ✅ unit · ✅ e2e (staging DB, 2026-12-05) |
 | IM20 | Two-column PDF (right-aligned dates/cities, drawn bullets, combined heading, projects inside one job) | Company/city separated, bullets kept as items, client projects stay in their job, volunteer section recognised, "Name by Issuer" split | U | ✅ |
 | IM21 | Import database update missing | "Import isn't set up on this server yet" instead of a generic error; only the error code is logged | U | ✅ |
 | IM19 | Extraction quality on real resumes | ≥ 90 % of name/contact/job fields correct on 10 owner-provided resumes | M | ⏳ Phase 8 |
@@ -260,9 +260,9 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 
 | ID | Test | Expected | Level | Status |
 |---|---|---|---|---|
-| WG1 **P0** | "Writing tips" beside Professional Summary | Dialog with the 5-part formula, tips, detailed (parts marked) and concise examples | C/E | ✅ unit · ⏳ e2e |
-| WG2 **P0** | "Writing tips" in Work Experience | PRAQ formula, tips, examples | C/E | ✅ unit · ⏳ e2e |
-| WG3 **P0** | Open and close the tips | Resume content unchanged; nothing inserted | C/E | ✅ unit · ⏳ e2e |
-| WG4 | Keyboard and screen reader | Button announces a dialog; focus moves in, Escape closes, focus returns | C/E | ✅ unit (Escape) · ⏳ e2e (focus return) |
+| WG1 **P0** | "Writing tips" beside Professional Summary | Dialog with the 5-part formula, tips, detailed (parts marked) and concise examples | C/E | ✅ unit · ✅ e2e (staging DB, 2026-12-05) |
+| WG2 **P0** | "Writing tips" in Work Experience | PRAQ formula, tips, examples | C/E | ✅ unit · ✅ e2e (staging DB, 2026-12-05) |
+| WG3 **P0** | Open and close the tips | Resume content unchanged; nothing inserted | C/E | ✅ unit · ✅ e2e (staging DB, 2026-12-05) |
+| WG4 | Keyboard and screen reader | Button announces a dialog; focus moves in, Escape closes, focus returns | C/E | ✅ unit (Escape) · ✅ e2e (staging DB, 2026-12-05) |
 | WG5 | Examples | Every detailed example marks every formula part; examples are labelled "don't copy" | U | ✅ |
 | WG6 | Owner approval of example wording (D3) | Approved | M | ⏳ owner |
