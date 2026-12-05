@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import EntryList from '../builder/EntryList';
 import SortableTextList from '../dnd/SortableTextList';
 import { PlusIcon } from 'lucide-react';
+import WritingGuide from '../guidance/WritingGuide';
+import { EXPERIENCE_GUIDE } from '@/lib/guidance';
 import { MONTHS, YEARS } from '@/types/resume';
 import type { ResumeSection, ResumeEntry, ExperienceContent } from '@/types/resume';
 
@@ -32,6 +34,10 @@ export default function ExperienceForm({ section }: { section: ResumeSection }) 
 
   return (
     <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/40 px-3 py-2">
+        <p className="text-xs text-muted-foreground">Describe achievements, not only duties: Problem, Role, Action, Result.</p>
+        <WritingGuide guide={EXPERIENCE_GUIDE} />
+      </div>
       <EntryList section={section} entryLabel={entry => (entry.content as ExperienceContent).job_title || 'New Experience'}>
         {entry => <ExperienceEntryForm entry={entry} sectionId={section.id} />}
       </EntryList>

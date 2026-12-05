@@ -78,6 +78,30 @@ Indexes: `resumes(user_id)`, `resume_sections(resume_id, position)`, `resume_ent
 - `resume_sections`: `FOR ALL` where the parent resume belongs to `auth.uid()`
 - `resume_entries`: `FOR ALL` where the section's resume belongs to `auth.uid()`
 
+### Added in 1.2.0 (migration `20261205000000_v1_2_import_and_safe_create.sql`; staging first)
+
+**`import_jobs`**: one row per import. Owner-only RLS (select, insert, update; no delete: the rows are the record of what happened to each file). No access for `anon`. Column-level grants: users may insert only the file details and consent, and update only processing columns, so `created_at` (rate limit), `ai_consent`, file type and size can't be changed afterwards.
+
+| Column | Meaning |
+|---|---|
+| id, user_id | Job and owner (`auth.users`, cascade delete) |
+| status | `awaiting_upload` → `validating` → `extracting` → (`ocr`) → `analyzing` → `creating` → `completed`, or `failed` (CHECK) |
+| file_name, file_type (`pdf`/`docx`), file_size (≤ 10 MB) | What the user chose (CHECKs) |
+| file_path | `<user id>/<job id>.<ext>` in the private bucket while the original exists; null after deletion |
+| file_deleted_at | Set only after the deletion is **verified** (folder listed again) |
+| ai_consent, used_ai, used_ocr, page_count | Whether the user allowed AI reading and what was used |
+| extracted_text, result | **Temporary** text and parsed data between steps; set to null when the job ends |
+| warnings | What the user should check (shown in the editor's review banner) |
+| error_code, error_message | Why it failed (no file content) |
+| resume_id | The resume created (set null if that resume is deleted) |
+| locked_until | One processing step at a time per job |
+
+**Storage bucket `resume-imports`**: private, 10 MB limit, PDF and DOCX MIME types only. Policies let a signed-in user insert, read and delete objects only under their own folder (`<auth.uid()>/…`); no update (an original can't be overwritten). Originals are deleted when the job ends; `supabase/functions/import-sweeper` (scheduled) removes anything left after 60 minutes, fails jobs stalled for 15 minutes, and removes orphan files.
+
+**`create_resume_with_sections(p_title, p_sections jsonb) → uuid`**: `SECURITY INVOKER`, `search_path = ''`, executable by `authenticated` only. Inserts the resume (owner = `auth.uid()`), its sections and entries in one transaction, so RLS still applies and a failure leaves nothing behind (fixes D4 / F3). At most 30 sections and 100 entries per section. Used by create from scratch, duplicate and import.
+
+**Grants:** `TRUNCATE`, `TRIGGER` and `REFERENCES` removed from `anon` and `authenticated` on all public tables (part of D6). `anon` keeps `SELECT` for parity with production (RLS returns 0 rows); that is removed with the V1.1 migration.
+
 ## 3. Problems in the current model
 
 | # | Problem | Effect |
@@ -85,8 +109,8 @@ Indexes: `resumes(user_id)`, `resume_sections(resume_id, position)`, `resume_ent
 | D1 | No CHECK constraints on `section_type`, `page_size`, `font`, `entry_type` | Bad values can be stored, and code must defend everywhere |
 | D2 | `updated_at` is set only by app code, and editing an entry never touches `resumes.updated_at` | The dashboard "last edited" time and sort order are wrong |
 | D3 | No uniqueness on `(resume_id, position)` / `(section_id, position)` | Duplicate or gapped positions give an unstable order |
-| D4 | Create and duplicate are many separate inserts with no transaction | A failure part-way leaves a half-built resume |
-| D5 | Create, duplicate, rename and delete run with the **service-role key** (RLS bypassed); ownership relies on hand-written `.eq('user_id')` | One missed filter is a cross-user data leak |
+| D4 | Create and duplicate are many separate inserts with no transaction | A failure part-way leaves a half-built resume. **Fixed in 1.2.0** (`create_resume_with_sections`) |
+| D5 | Create, duplicate, rename and delete run with the **service-role key** (RLS bypassed); ownership relies on hand-written `.eq('user_id')` | One missed filter is a cross-user data leak. **Fixed in 1.2.0** (user session everywhere) |
 | D6 | `anon` has `SELECT, REFERENCES, TRIGGER, TRUNCATE` on all tables (confirmed on production and staging, 2026-12-04) | `TRUNCATE` bypasses RLS. Not reachable through the REST API today, but unnecessary exposure |
 | D7 | No revision or version on resumes | Two tabs silently overwrite each other |
 | D8 | JSONB content has no version marker | Future field renames can't be migrated safely |
@@ -228,7 +252,9 @@ No table change is needed. Steps:
    ```
 3. Register it in `src/lib/sections/registry.ts`.
 
-The preview, PDF, DOCX, Add-section sheet, completion and ATS checks all read from the registry, so they pick up the new type automatically. This replaces today's four separate 14-case `switch` statements and the duplicated `getEmptyContent` (in `resumeApi.ts` and `dashboard/actions.ts`).
+The preview, PDF, DOCX, Add-section sheet, completion and ATS checks all read from the registry, so they pick up the new type automatically. This replaces today's four separate 14-case `switch` statements.
+
+**Status (1.2.0):** `src/lib/sections/registry.ts` exists with a Zod content schema per type (`contentSchemas`), `emptyContent()` (replacing the two duplicated `getEmptyContent`) and `parseContent()` (fills defaults for older rows). New resumes and imported data are validated with it before they reach the database. The forms, preview and exports still use their own switches; moving them onto the registry is a later step. Import also maps onto these schemas (`src/lib/import/mapToSections.ts`), so a new section type must be added there too if import should fill it.
 
 **Field changes within a type:** add optional fields freely. For a rename or removal, bump `schema_version` and add an `upgrade(v1) → v2` function to the definition; content is upgraded when it's read and rewritten on the next save.
 

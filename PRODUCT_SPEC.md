@@ -57,9 +57,18 @@ Fixes and gaps found in the 2026-12-04 audit:
 - Transactional, conflict-safe autosave that doesn't rewrite the whole resume on every keystroke
 - No service-role key in the request path
 
+### V1.2.0 (in progress on staging; see PLANS.md §8)
+
+- **Two ways to create a resume.** "Create New Resume" asks: **Start from scratch** (six default sections) or **Import existing resume**.
+- **Import (PDF or DOCX, up to 10 MB and 10 pages).** The user picks or drops a file and may tick **"Use AI to read my resume"** (off by default). The privacy text says what is sent to Anthropic and that the original is deleted when the import ends (always within 1 hour). The file goes straight from the browser to private storage. A progress list shows the step the server reports: Upload file, Check the file, Read the text, Read scanned pages (OCR, only for scanned PDFs), Find your information, Create your resume. Errors name the problem and what to do (password-protected, damaged, scanned without AI, too many pages, too large, wrong type, nothing found, too many imports in an hour).
+- **Hybrid reading:** a rule-based reader (English and Indonesian headings) always runs; with consent, Claude extracts structured data and reads scanned PDFs. Only text found in the file is kept: anything the AI returns that isn't in the file is dropped and the user is told. Nothing is translated, rewritten or guessed; missing data stays empty.
+- **Review:** the new resume opens in the editor with a banner listing what to check (missing name or contact, entries without dates, OCR used, values left out) and confirming the original file was deleted. Everything is editable as usual.
+- **Writing tips:** a "Writing tips" button beside Professional Summary and in Work Experience opens a dialog with the formula, tips and examples for beginners and fresh graduates (detailed with each part marked, and concise). Summary: Professional Identity + Years/Scope of Experience + Core Expertise + Business/User Impact + Leadership. Work Experience: PRAQ, Problem + Role/Responsibility + Action + Qualitative Result. Examples are never inserted into the resume.
+- **Three-level drag and drop** (sections, entries, bullets) with mouse, touch and keyboard; autosave v2.
+
 ### Out of scope (V1.x)
 
-Multiple visual templates, AI writing, public share links, cover letters, payments, team accounts, resume import from PDF or LinkedIn.
+Multiple visual templates, AI writing (generating or rewriting resume text), public share links, cover letters, payments, team accounts, import from LinkedIn.
 
 ## 4. Routes
 
@@ -140,7 +149,8 @@ Singleton sections (Personal Information, Summary, Skills) have exactly one entr
 - **Skill categories:** drag inside the Skills entry.
 - Each list has its own drag context, and the lists never nest in one context.
 - Pointer drag starts after 5 px movement; touch drag after a 200 ms press. Keyboard: focus the handle, Space to pick up, arrow keys to move, Space to drop, Esc to cancel.
-- The order updates optimistically. If the save fails, the order rolls back and an error toast appears.
+- **Bullets:** drag inside their own entry (Work Experience, Volunteer, Project contributions, Education achievements).
+- The order updates immediately. If the save fails, the new order is kept and shown as "Not saved · Retry" (1.2.0: the change is retried rather than rolled back, so no work is lost).
 
 ### Autosave
 
@@ -157,6 +167,7 @@ Singleton sections (Personal Information, Summary, Skills) have exactly one entr
 | Conflict | "Edited in another tab · Reload" | Server revision is newer |
 
 - Pending changes are flushed when the tab is hidden or closed. If there are unsaved changes, leaving the page asks for confirmation.
+- **Built in 1.2.0:** Saving, Saved, and Error ("Not saved · Retry", after automatic retries at 2 s, 5 s and 15 s). Only changed rows are sent, one save at a time. Offline and Conflict states are still planned (V1.1 D).
 
 ### Completion indicator
 

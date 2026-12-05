@@ -40,7 +40,7 @@ When a change alters behavior, schema or a test's status, update the matching do
 ## Stack rules
 
 - **Next.js 16:** request interception lives in `src/proxy.ts` (not `middleware.ts`). `cacheComponents` is on, so dynamic data in server components needs `await connection()` or a `<Suspense>` boundary. Check `node_modules/next/dist/docs/` before using an API.
-- **UI primitives are shadcn on Base UI:** use the `render` prop (`<Button render={<Link href="…" />} nativeButton={false}>`), not `asChild`.
+- **UI primitives are shadcn on Base UI:** use the `render` prop, not `asChild`. A link that looks like a button is `<LinkButton href="…">` (`components/ui/link-button.tsx`), so it stays a real link (F18).
 - **Sign out** must do a full page load (`window.location.assign('/')`), so no previous user's state stays in memory.
 
 ## Environments
@@ -63,7 +63,9 @@ Setup and details: [STAGING_SETUP.md](STAGING_SETUP.md), [ENVIRONMENT_CONFIGURAT
 - Never use the service-role key for user-initiated requests (target state; see F2). Never import `lib/supabase/admin.ts` from client code.
 - All resume reads and writes go through one repository module; components don't call `supabase.from()` directly (target state after Phase B).
 - Treat "0 rows affected" as an error: under RLS it means "not yours" or "not found".
-- Entry `content` is JSONB validated by the section's Zod schema. Don't add fields without updating the section definition.
+- Entry `content` is JSONB validated by the section's Zod schema in `src/lib/sections/registry.ts`. Don't add fields without updating it.
+- New resumes (from scratch, duplicate, import) are created with `createResumeWithSections()` (one transaction, RPC `create_resume_with_sections`).
+- Import: original files live only in the private `resume-imports` bucket and are deleted (and the deletion verified) when the job ends; never store them with the resume. Resume content never goes to logs, and never to an AI provider without the user's consent checkbox.
 
 ## Product rules
 

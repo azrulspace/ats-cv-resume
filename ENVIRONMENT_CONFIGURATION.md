@@ -17,7 +17,9 @@ Checked against the code on 2026-12-04: `grep process.env src`.
 
 The names stay as they are. The name "ANON_KEY" now holds a publishable key, and "SERVICE_ROLE_KEY" holds a secret key. Both work with the installed `@supabase/supabase-js` 2.120 and `@supabase/ssr` 0.12, so no code change is needed. Staging uses the **same key types** as production for parity.
 
-There are no other variables. Google OAuth credentials live in Supabase, not in the app.
+| `ANTHROPIC_API_KEY` | Import only (`src/lib/import/providers.ts`): AI reading and OCR of scanned PDFs, used only when the user ticks "Use AI to read my resume" | **No, server secret** | Anthropic API key (`sk-ant-…`). Optional: without it, import uses the rule-based reader and refuses scanned PDFs with a clear message |
+
+Google OAuth credentials live in Supabase, not in the app. The import sweeper (Supabase Edge Function) uses the service-role key that Supabase gives Edge Functions automatically; it is never stored in Vercel or the app.
 
 ## 2. Target scope matrix
 
@@ -26,6 +28,7 @@ There are no other variables. Google OAuth credentials live in Supabase, not in 
 | `NEXT_PUBLIC_SUPABASE_URL` | production URL (unchanged) | **staging** URL | **staging** URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | production publishable key (unchanged) | **staging** publishable key | **staging** publishable key |
 | `SUPABASE_SERVICE_ROLE_KEY` | production secret key (unchanged), Sensitive | **staging** secret key, Sensitive | **staging** secret key |
+| `ANTHROPIC_API_KEY` | added at release, Sensitive | key for staging tests, Sensitive | optional, in `.env.local` |
 
 Rules:
 

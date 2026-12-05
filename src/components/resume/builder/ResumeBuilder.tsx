@@ -3,6 +3,8 @@
 import { useEffect } from 'react';
 import { useResumeStore } from '@/lib/store/resumeStore';
 import { useAutosave } from '@/hooks/useAutosave';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import ImportReviewBanner, { type ImportReview } from './ImportReviewBanner';
 import BuilderNav from './BuilderNav';
 import SectionSidebar from './SectionSidebar';
 import EditorPanel from './EditorPanel';
@@ -13,10 +15,13 @@ import type { Resume, Profile } from '@/types/resume';
 interface ResumeBuilderProps {
   initialResume: Resume;
   profile: Profile | null;
+  importReview?: ImportReview | null;
 }
 
-export default function ResumeBuilder({ initialResume, profile }: ResumeBuilderProps) {
+export default function ResumeBuilder({ initialResume, profile, importReview }: ResumeBuilderProps) {
   const { resume, activeSectionId, setResume, setActiveSectionId } = useResumeStore();
+  // One layout at a time (finding F19): two mounted editors meant duplicate ids and inputs.
+  const isDesktop = useMediaQuery('(min-width: 768px)');
 
   useEffect(() => {
     setResume(initialResume);
@@ -28,7 +33,7 @@ export default function ResumeBuilder({ initialResume, profile }: ResumeBuilderP
 
   useAutosave(resume);
 
-  if (!resume) {
+  if (!resume || resume.id !== initialResume.id || isDesktop === null) {
     return (
       <div className="flex-1 flex items-center justify-center text-muted-foreground">
         Loading...
@@ -43,8 +48,9 @@ export default function ResumeBuilder({ initialResume, profile }: ResumeBuilderP
   return (
     <>
       <BuilderNav resume={resume} profile={profile} />
-      {/* Desktop 3-panel */}
-      <div className="hidden md:flex flex-1 overflow-hidden">
+      {importReview && <ImportReviewBanner review={importReview} />}
+      {isDesktop ? (
+      <div className="flex flex-1 overflow-hidden">
         <SectionSidebar resume={resume} />
         <div className="flex-1 overflow-y-auto border-x border-border">
           <EditorPanel section={activeSection ?? null} resume={resume} />
@@ -53,8 +59,8 @@ export default function ResumeBuilder({ initialResume, profile }: ResumeBuilderP
           <ResumePreview resume={resume} />
         </div>
       </div>
-      {/* Mobile tabs */}
-      <div className="flex md:hidden flex-1 overflow-hidden flex-col">
+      ) : (
+      <div className="flex flex-1 overflow-hidden flex-col">
         <Tabs defaultValue="edit" className="flex-1 flex flex-col overflow-hidden">
           <TabsList className="mx-4 mt-2 w-auto self-start">
             <TabsTrigger value="edit">Edit</TabsTrigger>
@@ -71,6 +77,7 @@ export default function ResumeBuilder({ initialResume, profile }: ResumeBuilderP
           </TabsContent>
         </Tabs>
       </div>
+      )}
     </>
   );
 }

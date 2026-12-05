@@ -146,23 +146,23 @@ lib/
 |---|---|---|---|
 | F1 | **High: data loss**, **fixed 2026-12-04 (hotfix)** | Entry reorder changed the store only. Autosave wrote `content` but never `position`, so entry order reset on reload. Also, a new entry used `entries.length` as its position, which reuses a number after a delete. Fix: autosave writes `position`; new entries use max+1; loads tie-break on `created_at`. | `useAutosave.ts`, `resumeApi.saveEntry`, `*Form.handleAdd` |
 | F2 | High: security | Create, duplicate, rename and delete use the **service-role key**. Ownership depends on manual `.eq('user_id')`. | `dashboard/actions.ts`, `lib/supabase/admin.ts` (no `server-only` guard) |
-| F3 | High: integrity | Create and duplicate are 10–100 separate inserts without a transaction. | same |
-| F4 | Medium | Autosave sends 2 + S + E UPDATE requests (every section and entry) on **every** change. Overlapping saves can land out of order; nothing is flushed on tab close; no retry. | `useAutosave.ts` |
+| F3 | High: integrity, **fixed in 1.2.0** (`create_resume_with_sections`, one transaction) | Create and duplicate are 10–100 separate inserts without a transaction. | same |
+| F4 | Medium, **fixed in 1.2.0** (autosave v2: changed rows only, one save at a time, retry, flush on hide) | Autosave sends 2 + S + E UPDATE requests (every section and entry) on **every** change. Overlapping saves can land out of order; nothing is flushed on tab close; no retry. | `useAutosave.ts` |
 | F5 | Medium | `resumes.updated_at` isn't touched by edits, so the dashboard order and "last edited" time are wrong. | DB / API |
 | F6 | Medium | No way to delete or rename a section. Only one custom section is allowed. Entry delete is instant with no confirmation or undo. | `AddSectionSheet`, `EntryCard` |
-| F7 | Medium | `GET /resume/new` creates a resume as a side effect (prefetch or crawler can create data). | `resume/new/page.tsx` |
+| F7 | Medium, **fixed in 1.2.0** (route removed) | `GET /resume/new` creates a resume as a side effect (prefetch or crawler can create data). | `resume/new/page.tsx` |
 | F8 | Medium | The PDF uses Helvetica or Times even when the preview shows Calibri, Arial or Georgia. Built-in PDF fonts can't encode non-Latin-1 characters (e.g. "ł", "ğ", CJK). | `lib/fonts.ts`, `pdfExport.tsx` |
 | F9 | Medium | The preview is one tall page with no page-break markers. The PDF has no break rules, so headings can be orphaned and entries split. | `ResumePreview`, `pdfExport.tsx` |
 | F10 | Low | `@react-pdf` and `docx` are statically imported into the builder bundle. | `BuilderNav.tsx` |
 | F11 | Low | Drag and drop has no keyboard or touch sensor and no activation distance. | `SectionSidebar`, forms |
 | F12 | Low | The global store isn't reset between resumes. On open, the previous resume renders for one frame, and autosave can fire for it. | `ResumeBuilder.tsx` |
-| F13 | Low | `/auth/callback` concatenates `next` without validation (`?next=@evil.com` makes `https://host@evil.com`, an open redirect). | `auth/callback/route.ts` |
+| F13 | Low, **fixed in 1.2.0** (`safeNextPath`) | `/auth/callback` concatenates `next` without validation (`?next=@evil.com` makes `https://host@evil.com`, an open redirect). | `auth/callback/route.ts` |
 | F14 | Low | The editor load runs 1 + 1 + N queries. The load logic is duplicated in `edit/page.tsx` and `resumeApi.fetchResume`. `getEmptyContent` is duplicated in two files. | |
 | F15 | Low | The mobile Edit tab squeezes the 224 px sidebar beside the form. | `ResumeBuilder.tsx` |
 | F16 | Low, **fixed in Phase 1** | ESLint reported 6 errors and 7 warnings (set-state-in-effect, a component created during render, unused code). Now 0. | login, dashboard, builder nav, certifications form |
 | F17 | Info, **mostly fixed in Phase 1** | No automated tests or CI. Now: Vitest unit tests, Playwright browser tests against staging, GitHub Actions CI. Remaining: README is still the template; Supabase CLI not linked. | |
-| F19 | Low | The builder renders the whole editor twice (desktop and mobile layouts, one hidden by CSS), so forms and drag contexts exist twice in the page. | `ResumeBuilder.tsx` |
-| F18 | Low (accessibility) | Button-styled links (`<Button render={<Link/>} nativeButton={false}>`) expose `role="button"`, so screen readers announce navigation links as buttons. | landing page, `AppNav`, `BuilderNav` |
+| F19 | Low, **fixed in 1.2.0** (one layout mounted, `useMediaQuery`) | The builder renders the whole editor twice (desktop and mobile layouts, one hidden by CSS), so forms and drag contexts exist twice in the page. | `ResumeBuilder.tsx` |
+| F18 | Low (accessibility), **fixed in 1.2.0** (`LinkButton`) | Button-styled links (`<Button render={<Link/>} nativeButton={false}>`) expose `role="button"`, so screen readers announce navigation links as buttons. | landing page, `AppNav`, `BuilderNav` |
 
 ---
 
@@ -264,12 +264,12 @@ A ≈ 1 day · B ≈ 2 days · C ≈ 1.5 days · D ≈ 2 days · E ≈ 2 days ·
 |---|---|---|---|
 | 0 | Close F1 | Tests ST1–ST4 on staging; merge `staging` → `main` with approval | ✅ verified on staging · ⏳ production merge awaiting approval |
 | 1 | Foundation | Vitest, Playwright (against staging, refuses production), CI, `CHANGELOG.md`, ESLint 9, lint to zero (F16) | 🔄 in progress (`feature/1.2-foundation`) |
-| 2 | Safe data layer | Section registry + Zod schemas, transactional resume creation, no service-role key in user requests (V1.1 B/C) | 🔄 started (`feature/1.2-safe-data-layer`): admin key removed from all user requests (F2 ✅) |
-| 3 | Three-level drag and drop | Shared `SortableList` (pointer, touch, keyboard), stable bullet IDs (storage stays `string[]`), personal info locked first, autosave v2 (V1.1 D, part of E), F18 | 🔄 part 1 done (`feature/1.2-drag-and-drop`): drag and drop on all three levels with mouse, touch and keyboard, Personal Information pinned, entry order saved on drop. Signed-in editor tests added and passing on staging. Remaining: autosave v2, F18, F19 |
-| 4 | Writing guidance | Accessible popovers; formulas and beginner examples; read-only, never inserted | ⏳ |
-| 5 | Import infrastructure | `import_jobs` table, private bucket, signed uploads, validation, status UI, cleanup + sweeper, placeholder extractor | ⏳ |
-| 6 | Extraction | PDF/DOCX parsers, Claude adapter, normalization, grounding check, section mapping, review mode | ⏳ |
-| 7 | OCR | Scanned-page detection, OCR adapter | ⏳ |
+| 2 | Safe data layer | Section registry + Zod schemas, transactional resume creation, no service-role key in user requests (V1.1 B/C) | ✅ code done (`feature/1.2-import-guidance-autosave`): F2 admin key removed; section registry with Zod (`src/lib/sections/registry.ts`); create and duplicate in one transaction (RPC `create_resume_with_sections`, F3); anon/authenticated TRUNCATE/TRIGGER/REFERENCES revoked; callback `next` validated (F13); `/resume/new` removed (F7). ⏳ migration `20261205000000` on staging, then e2e |
+| 3 | Three-level drag and drop | Shared `SortableList` (pointer, touch, keyboard), stable bullet IDs (storage stays `string[]`), personal info locked first, autosave v2 (V1.1 D, part of E), F18 | ✅ part 1 (`v1.2.0-alpha.1`) + part 2: autosave v2 (only changed rows, one save at a time, retries, Retry button, flush on hide/close, leave warning, 0 rows = failure), F18, F19. ⏳ real-phone touch check |
+| 4 | Writing guidance | Accessible popovers; formulas and beginner examples; read-only, never inserted | ✅ code done: "Writing tips" dialog beside Professional Summary (5-part formula) and in Work Experience (PRAQ), detailed + concise fresh-graduate examples, never inserted. ⏳ owner approval of example wording (D3) |
+| 5 | Import infrastructure | `import_jobs` table, private bucket, signed uploads, validation, status UI, cleanup + sweeper, placeholder extractor | ✅ code done: `import_jobs` + RLS, private bucket `resume-imports` (10 MB, PDF/DOCX, per-user folders), browser uploads straight to storage (no 4.5 MB Vercel body limit), magic-byte/size/page checks, step-by-step processing with real status (`/api/imports`), deletion verified after success and failure, own-job sweep, scheduled sweeper (`supabase/functions/import-sweeper`), 10 imports/hour. ⏳ migration + sweeper deploy on staging |
+| 6 | Extraction | PDF/DOCX parsers, Claude adapter, normalization, grounding check, section mapping, review mode | ✅ code done: `unpdf` (line rebuild from positions) and `mammoth` parsers, rule-based extractor (English + Indonesian headings) as the always-available half of the hybrid, Claude adapter (`claude-opus-5-5`, structured output validated with Zod) only with consent, normalization, grounding check (values not in the file are removed), mapping to existing sections, review banner. ⏳ `ANTHROPIC_API_KEY` on staging; quality check on real resumes (Phase 8) |
+| 7 | OCR | Scanned-page detection, OCR adapter | ✅ code done: scanned detection (< 40 letters/digits per page), `OcrProvider` adapter (Claude reads the PDF), only with consent. ⏳ live test with `ANTHROPIC_API_KEY` |
 | 8 | Release | Quality targets, failure cases, docs; production migration after a verified backup and approval | ⏳ |
 
 After 1.2.0: remaining V1.1 items (PDF fonts and page breaks, F8–F10; accessibility polish).

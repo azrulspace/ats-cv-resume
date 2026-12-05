@@ -5,7 +5,11 @@ import { fileURLToPath } from 'node:url';
 // Supabase is replaced with test doubles inside each test.
 export default defineConfig({
   resolve: {
-    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      // Server-only modules are tested directly in Node.
+      'server-only': fileURLToPath(new URL('./tests/unit/stubs/empty.ts', import.meta.url)),
+    },
   },
   test: {
     include: ['tests/unit/**/*.test.{ts,tsx}'],

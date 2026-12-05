@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
+import { LinkButton } from '@/components/ui/link-button';
 import { FileText, ArrowRight, Zap, Download, Eye, Shield, CheckCircle2 } from 'lucide-react';
 
 export default function LandingPage() {
@@ -15,8 +14,8 @@ export default function LandingPage() {
             <span className="text-sm">ResumeATS</span>
           </div>
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/login" />}>Sign in</Button>
-            <Button size="sm" nativeButton={false} render={<Link href="/login" />}>Get Started Free</Button>
+            <LinkButton href="/login" variant="ghost" size="sm">Sign in</LinkButton>
+            <LinkButton href="/login" size="sm">Get Started Free</LinkButton>
           </div>
         </div>
       </nav>
@@ -36,10 +35,10 @@ export default function LandingPage() {
             Create professional, Harvard-style resumes with live ATS scoring, real-time preview, and one-click PDF export — all in your browser.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
-            <Button size="lg" className="gap-2 px-6" nativeButton={false} render={<Link href="/login" />}>
+            <LinkButton href="/login" size="lg" className="gap-2 px-6">
               Start Building Free
               <ArrowRight className="w-4 h-4" />
-            </Button>
+            </LinkButton>
             <p className="text-xs text-muted-foreground">No account required · Google sign in · Takes 2 minutes</p>
           </div>
         </section>
@@ -156,16 +155,14 @@ export default function LandingPage() {
           <div className="bg-primary rounded-2xl px-8 py-12 text-center text-primary-foreground">
             <h2 className="text-2xl sm:text-3xl font-bold mb-3">Ready to build your resume?</h2>
             <p className="text-primary-foreground/80 mb-6 text-sm">Join thousands of job seekers building ATS-ready resumes.</p>
-            <Button
+            <LinkButton href="/login"
               variant="secondary"
               size="lg"
               className="gap-2 font-semibold"
-              nativeButton={false}
-              render={<Link href="/login" />}
             >
               Get Started Free
               <ArrowRight className="w-4 h-4" />
-            </Button>
+            </LinkButton>
           </div>
         </section>
       </main>

@@ -7,8 +7,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
-### Planned — 1.2.0
+### Planned — 1.2.0 (tag `v1.2.0-alpha.1` on `staging` = Phase 1 + Phase 3 part 1)
 Resume import (PDF/DOCX, OCR for scanned PDFs, AI-assisted extraction with temporary file storage), three-level drag and drop (sections, entries, bullets), and writing guidance for Summary and Work Experience. See [PLANS.md](PLANS.md).
+
+### Added — 1.2.0 Import, writing tips, autosave v2 (`feature/1.2-import-guidance-autosave`)
+- **Import Existing Resume (PDF or DOCX).** "Create New Resume" now offers *Start from scratch* or *Import existing resume*. Files up to 10 MB and 10 pages go straight from the browser to private storage, are checked by their real content (not just the name), read, and turned into a new resume that opens in the editor with a review banner.
+- **Hybrid reading:** a rule-based reader (English and Indonesian headings) always runs. With the user's consent ("Use AI to read my resume", off by default), Claude (`claude-opus-5-5`, server-side, structured output validated with Zod) extracts the details, and reads scanned PDFs (OCR). Providers sit behind adapters, so another OCR engine or vendor can be added.
+- **Never fabricate:** anything the AI returns that isn't in the file is removed, and the user is told how many values were left out. Text is kept in its original language. Missing information stays empty, with warnings listing what to add.
+- **Real progress:** the import screen shows the step the server reports (upload, check, read, OCR, find, create) and clear messages for damaged, password-protected, scanned-without-AI, too-long, too-large and unsupported files.
+- **Temporary files only:** the original is deleted as soon as the import ends (success or failure) and the deletion is verified. Stalled jobs are stopped after 15 minutes; a scheduled Supabase function removes anything left after 60 minutes. Only the resume data is kept. 10 imports per hour per user.
+- **Writing tips** beside Professional Summary (Identity + Experience + Expertise + Impact + Leadership) and in Work Experience (PRAQ: Problem, Role, Action, Qualitative result), with detailed and concise examples for fresh graduates. Read-only: nothing is inserted into the resume.
+- Database (staging first): `import_jobs` table with owner-only RLS, private `resume-imports` bucket with per-user folders, and `create_resume_with_sections()`.
+
+### Changed — 1.2.0
+- **Autosave v2:** saves only what changed (one edit = one request instead of every section and entry), one save at a time, retries automatically, shows "Not saved · Retry", saves immediately when the tab is hidden or closed, and asks before leaving with unsaved changes. A save that changes 0 rows counts as failed (F4).
+- Creating and duplicating a resume happen in one database transaction, so a failure can't leave half a resume (F3).
+- One section registry with Zod schemas defines every section's content; older rows with missing fields load with defaults.
+- The editor is rendered once (desktop or mobile), not twice (F19).
+
+### Fixed — 1.2.0
+- Button-styled links are real links for screen readers (F18).
+- The sign-in callback only redirects to paths on this site (F13).
+- Removed `/resume/new`, which created a resume when the URL was merely visited or prefetched (F7).
+
+### Security — 1.2.0
+- Removed `TRUNCATE`, `TRIGGER` and `REFERENCES` from the public API roles (unused; RLS doesn't cover `TRUNCATE`).
+- The Anthropic key is server-only. Resume content is never written to logs.
 
 ### Added — Phase 1 Foundation (`feature/1.2-foundation`, for `v1.2.0-alpha.1`)
 - Unit tests (Vitest + Testing Library) with an F1 regression test.

@@ -11,10 +11,12 @@ vi.mock('@/lib/supabase/client', () => ({
   createClient: () => ({
     from: () => ({
       update: (payload: Record<string, unknown>) => ({
-        eq: async (_column: string, id: string) => {
+        eq: (_column: string, id: string) => {
           const row = db.entries.get(id);
           if (row) Object.assign(row, payload);
-          return { error: null };
+          const result = { error: null, data: row ? [{ id }] : [] };
+          // Awaitable directly, or after .select('id') (saves check that one row changed).
+          return Object.assign(Promise.resolve(result), { select: async () => result });
         },
       }),
     }),

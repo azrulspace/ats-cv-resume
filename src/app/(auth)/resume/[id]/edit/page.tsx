@@ -4,13 +4,18 @@ import { createClient } from '@/lib/supabase/server';
 
 export const instant = false;
 import ResumeBuilder from '@/components/resume/builder/ResumeBuilder';
+import type { ImportReview } from '@/components/resume/builder/ImportReviewBanner';
+import { getJob } from '@/lib/import/pipeline';
 import type { Resume, ResumeSection, SectionType, EntryContent, PageSize, Profile } from '@/types/resume';
 import { DEFAULT_RESUME_FONT } from '@/lib/fonts';
 import type { ResumeFont } from '@/lib/fonts';
 
-export default async function ResumeEditPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ResumeEditPage({
+  params, searchParams,
+}: { params: Promise<{ id: string }>; searchParams: Promise<{ import?: string }> }) {
   await connection();
   const { id } = await params;
+  const { import: importId } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
@@ -54,9 +59,18 @@ export default async function ResumeEditPage({ params }: { params: Promise<{ id:
     sections,
   };
 
+  // Review notes for a resume that was just imported (RLS: only the user's own job is found).
+  let importReview: ImportReview | null = null;
+  if (importId && /^[0-9a-f-]{36}$/i.test(importId)) {
+    const job = await getJob(supabase, importId);
+    if (job && job.resumeId === id) {
+      importReview = { warnings: job.warnings, usedAi: job.usedAi, usedOcr: job.usedOcr, fileDeleted: job.fileDeleted };
+    }
+  }
+
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-background">
-      <ResumeBuilder initialResume={resume} profile={profile} />
+      <ResumeBuilder initialResume={resume} profile={profile} importReview={importReview} />
     </div>
   );
 }

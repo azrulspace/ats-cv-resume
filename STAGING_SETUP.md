@@ -169,3 +169,33 @@ Expected:
 - **Reset staging data:** delete the test resumes in the app, or rerun the seed (it only adds what's missing).
 - **Rebuild staging from scratch:** create a new staging project and repeat Parts 1–7. Don't drop tables by hand.
 - **Undo the Vercel change:** delete the three Preview/Development entries (ENVIRONMENT_CONFIGURATION §3 rollback).
+
+## Part 10 — Version 1.2.0: import, transactional create (staging)
+
+### 10.1 Migration (required before testing 1.2.0)
+
+1. Supabase → project **ordalincv-staging** → **SQL Editor** → **New query**.
+2. Paste all of `supabase/migrations/20261205000000_v1_2_import_and_safe_create.sql` → **Run**. Expect "Success. No rows returned".
+3. Check: **Storage** shows a bucket `resume-imports` marked **Private**; **Table Editor** shows `import_jobs`.
+
+The file is idempotent (safe to run twice) and adds objects only. Without it, Create New Resume and Import fail on 1.2.0 code.
+
+### 10.2 Scheduled sweeper (deletes leftover original files)
+
+1. Supabase → **Edge Functions** → **Deploy a new function** → **Via Editor**.
+2. Name: `import-sweeper`. Replace the code with `supabase/functions/import-sweeper/index.ts` → **Deploy function**.
+3. Supabase → **Integrations** → **Cron** (enable it if asked) → **Create job**: name `import-sweeper`, schedule `*/10 * * * *` (every 10 minutes), type **Supabase Edge Function**, method POST, function `import-sweeper` → **Create**.
+4. Check after 10 minutes: **Edge Functions → import-sweeper → Logs** shows a line like `{"timedOut":0,"deleted":0,...}`.
+
+Even without the sweeper, each user's next import deletes their own leftover files; the sweeper covers users who never come back.
+
+### 10.3 AI reading and OCR (optional)
+
+Import works without AI (rule-based reading; scanned PDFs refused). To test AI reading and OCR:
+
+1. Create a key at console.anthropic.com → **API keys**.
+2. Local: add `ANTHROPIC_API_KEY=<key>` to `.env.local` (never commit it), restart `npm run dev`.
+3. Preview: Vercel → Settings → Environment Variables → `ANTHROPIC_API_KEY`, **Preview** only, **Sensitive** → redeploy `staging`.
+4. Browser test with AI: `E2E_AI=1 npm run test:e2e -- --project=signed-in` (with the key in `.env.local`).
+
+Before production: check Anthropic's current data-retention terms for API inputs (decision D2) and update the privacy text if needed.

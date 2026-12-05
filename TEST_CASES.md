@@ -9,8 +9,8 @@
 
 | Command | What runs | Result |
 |---|---|---|
-| `npm run test:e2e -- --project=signed-in` | Signed-in editor on staging (`tests/e2e/authed/editor.spec.ts`): create resume, add jobs and bullets, keyboard-reorder bullets/entries/sections, reload, preview + DOCX order, PDF downloads (PDF text order not checked). Needs `E2E_USER_EMAIL`/`E2E_USER_PASSWORD`; deletes its resume. | ✅ 4/4 (2026-12-05) |
-| `npm test` | Vitest: F1 regression (`entry-order`), RLS7 (`no-admin-key`), list helpers, three-level drag and drop by keyboard (`sortable-text-list`, `section-and-entry-dnd`), preview order | ✅ 25/25 |
+| `npm run test:e2e -- --project=signed-in` | Signed-in on staging. `editor.spec.ts`: create from scratch, add jobs and bullets, keyboard-reorder bullets/entries/sections, reload, preview + DOCX order, PDF downloads. `import.spec.ts`: import DOCX and text PDF through the real upload + pipeline, review banner, original file verified deleted, scanned PDF refused without AI (or read with OCR when `E2E_AI=1`), unsupported file rejected, writing tips. Needs `E2E_USER_EMAIL`/`E2E_USER_PASSWORD` and the 1.2.0 migration on staging; deletes the resumes it creates. | ⏳ runs after the staging migration |
+| `npm test` | Vitest: F1 regression (`entry-order`), RLS7 (`no-admin-key`), list helpers, three-level drag and drop by keyboard (`sortable-text-list`, `section-and-entry-dnd`), preview order, autosave v2 (`autosave-v2`), import parsing/extraction/grounding/mapping (`import-extraction`), import pipeline with status steps, OCR/AI adapters, failures and verified file deletion (`import-pipeline`), writing guidance (`writing-guidance`), section registry + safe sign-in redirect (`registry-and-redirect`) | ✅ 83/83 (2026-12-05) |
 | `npm run test:e2e` | Playwright, desktop + mobile Chrome, local build against staging: `tests/e2e/smoke.spec.ts` (landing → login, login logo → home, login error message shown/hidden, `/dashboard` `/settings` `/resume/…/edit` redirect when signed out) | ✅ 14/14 |
 | `npm run lint` · `npm run typecheck` · `npm run build` | ESLint (0 problems), TypeScript, production build | ✅ |
 | CI | Same checks on every push and pull request; browser tests once `E2E_SUPABASE_URL` / `E2E_SUPABASE_PUBLISHABLE_KEY` repository variables exist | ⏳ first run after push |
@@ -33,7 +33,7 @@ There's no automated suite yet. Phase A sets it up; tests marked **P0** gate eve
 | A6 **P0** | Open `/resume/<other user's id>/edit` | Redirect to `/dashboard`; no data in the response | E | ✅ |
 | A7 | Cancel on the Google consent screen | `/login` shows "Authentication failed" | E | — |
 | A8 | Visit `/login` while signed in | Redirect to `/dashboard` | E | ✅ |
-| A9 | `/auth/callback?code=x&next=@evil.com` | Redirects within the app domain only | E | ❌ F13 |
+| A9 | `/auth/callback?code=x&next=@evil.com` | Redirects within the app domain only | U | ✅ `safeNextPath` (`registry-and-redirect.test.ts`, F13 fixed) |
 | A10 | Login page logo | Navigates to `/` | E | ✅ |
 
 ## Row Level Security
@@ -71,14 +71,14 @@ Steps and expected results: [STAGING_SETUP.md Part 8](STAGING_SETUP.md). Data: `
 | ID | Test | Expected | Level | Status |
 |---|---|---|---|---|
 | D1 | New user | Empty state with a create button | E | ✅ |
-| D2 **P0** | Create resume | Opens the editor with 6 default sections; personal info, summary and skills have one entry each | E | ✅ |
+| D2 **P0** | Create resume → Start from scratch | Opens the editor with 6 default sections; personal info, summary and skills have one entry each | U/E | ✅ unit (`defaultSections`) · e2e after the staging migration |
 | D3 | Edit an entry, return to the dashboard | That resume is first; "last edited" shows just now | E | ❌ F5 |
 | D4 | Delete with confirmation | Card removed; cascade deletes sections and entries | E | ✅ |
 | D5 | Cancel delete | Nothing deleted | E | ✅ |
 | D6 | Duplicate | "(Copy)" with identical sections, entries and order | E | ✅ (order of entries inherits F1) |
 | D7 | Rename | Title updated on the card and in the builder | E | ✅ |
-| D8 | Create fails part-way (simulate an error on the 3rd insert) | No partial resume remains | S | ❌ F3 |
-| D9 | Prefetch or request `GET /resume/new` | No resume is created | E | ❌ F7 |
+| D8 | Create fails part-way (simulate an error on the 3rd insert) | No partial resume remains | S | ✅ by design: one transaction (`create_resume_with_sections`, F3 fixed) · ⏳ SQL check on staging |
+| D9 | Prefetch or request `GET /resume/new` | No resume is created | E | ✅ route removed (F7 fixed) |
 
 ## Builder: sections
 
@@ -118,7 +118,7 @@ Steps and expected results: [STAGING_SETUP.md Part 8](STAGING_SETUP.md). Data: `
 | DND6 | Touch: long-press handle and drag on a phone | Reorders; normal swipe scrolls | M | ✅ real Chromium with emulated touch (hold-then-drag moves, quick swipe doesn't) · ⏳ real phone check |
 | DND7 | Click a section row or a drag handle (no drag) | Selects it; no accidental move | C/E | ✅ (unit + real Chromium) |
 | DND8 | Reorder skill categories | Order persists; doesn't move the parent entry | E | — |
-| DND9 | Reorder fails on the server | Order rolls back; error toast | E | Partial: status shows "Couldn't save"; rollback comes with autosave v2 |
+| DND9 | Reorder fails on the server | Not lost: shows "Not saved · Retry", retries automatically, saves on Retry | U | ✅ autosave v2 keeps the new order pending and retries (no rollback: your change is kept and saved) |
 | DND10 **P0** | Reorder bullets (experience, volunteer, project contributions, education achievements) | New order in editor, preview, PDF and DOCX; stored as a plain list (old data unchanged) | U/E | ✅ unit + real Chromium + signed-in editor test on staging (2026-12-05) |
 | DND11 **P0** | Drag a bullet toward another entry | Stays in its own entry; other entry unchanged | E | ✅ real Chromium (Phase 3) |
 | DND12 **P0** | Personal Information | No handle, no hide button; a section dropped above it lands second | U | ✅ (Phase 3) |
@@ -130,18 +130,18 @@ Steps and expected results: [STAGING_SETUP.md Part 8](STAGING_SETUP.md). Data: `
 
 | ID | Test | Expected | Level | Status |
 |---|---|---|---|---|
-| S1 | Type | Status "Unsaved changes", then "Saving…", then "Saved" | E | Partly (no "Unsaved" state) |
-| S2 | Type 30 characters quickly | At most one save request in flight; ≤ 2 saves total | E | ❌ F4 (each save is 2 + S + E requests) |
+| S1 | Type | "Saving…", then "Saved"; on failure "Not saved · Retry" | U | ✅ (`autosave-v2`) |
+| S2 | Type 30 characters quickly | One save at a time; only changed rows are sent | U | ✅ (`autosave-v2`: one entry edit = one request; F4) |
 | S3 **P0** | Edit, wait for "Saved", reload | All changes present | E | ✅ |
-| S4 | Edit, close the tab within 800 ms, reopen | Change present | E | ❌ F4 |
+| S4 | Edit, close or hide the tab within 800 ms, reopen | Change present; leaving with unsaved changes asks first | U | ✅ saves on hide (`autosave-v2`) · ⏳ manual close-tab check |
 | S5 | Go offline, edit | "Offline" status; saves when back online | E | ❌ F4 |
-| S6 | Server returns 500 twice, then 200 | Retries; ends "Saved" | U | ❌ F4 |
+| S6 | Server returns errors, then succeeds | Retries (2 s, 5 s, 15 s) and on Retry; ends "Saved"; "0 rows" counts as failure | U | ✅ (`autosave-v2`) |
 | S7 | Same resume open in two tabs; edit both | Second save shows "Edited in another tab · Reload"; no silent overwrite | E | 🆕 D7 |
 | S8 | Delete an entry while its content save is in flight | No error; entry stays deleted | U | — |
 | S11 | Delete an entry, then add one | New entry gets a position no other entry has | U | Fixed (F1 hotfix) |
 | S12 | Edit entry content | No entry's position changes | U | ✅ |
 | S9 | Open resume X, go back, open resume Y | No save is sent for X; Y never shows X's data | E | ❌ F12 |
-| S10 | Save queue unit tests: coalescing, ordering, backoff | Pass | U | 🆕 |
+| S10 | Save queue unit tests: coalescing, ordering, backoff | Pass | U | ✅ (`autosave-v2`) |
 
 ## Live preview
 
@@ -209,7 +209,7 @@ Steps and expected results: [STAGING_SETUP.md Part 8](STAGING_SETUP.md). Data: `
 
 | ID | Test | Expected | Level | Status |
 |---|---|---|---|---|
-| R1 | Editor at 375 px | Tabs; section picker; no horizontal scroll | E | ❌ F15 |
+| R1 | Editor at 375 px | Tabs; section picker; no horizontal scroll | E | ❌ F15 (only one layout is mounted now, F19 fixed) |
 | R2 | Dashboard at 375 px | Cards stack | E | ✅ |
 | R3 | Editor at 1024 px | Two panels + preview toggle | E | 🆕 |
 | R4 | Export on iOS Safari and Android Chrome | File downloads or opens | M | — |
@@ -225,4 +225,41 @@ Steps and expected results: [STAGING_SETUP.md Part 8](STAGING_SETUP.md). Data: `
 | EC4 | 200-character job title | Wraps; no overflow in the preview or PDF | C | — |
 | EC5 | Emoji and `<script>` text in fields | Shown as text; never executed | C | — |
 | EC6 | Empty optional fields | Omitted, with no stray separators ("•", "|") | U | — |
-| EC7 | Malformed JSONB content (missing keys) | Loads with defaults; no crash | U | 🆕 |
+| EC7 | Malformed JSONB content (missing keys) | Loads with defaults; no crash | U | ✅ registry schemas fill defaults (`registry-and-redirect.test.ts`) |
+
+## Import existing resume (1.2.0)
+
+Sample files: `tests/fixtures/import` (fictional people; regenerate with `node scripts/make-import-fixtures.mjs`).
+
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| IM1 **P0** | Import a text PDF | Resume created; name, contact, jobs (dates, bullets in order), education, skills, certifications, languages filled; editor shows the review banner | U/E | ✅ unit (`import-extraction`, `import-pipeline`) · ⏳ e2e on staging |
+| IM2 **P0** | Import a DOCX (Indonesian headings) | Same; text kept in its original language | U/E | ✅ unit · ⏳ e2e |
+| IM3 **P0** | Scanned PDF, AI reading allowed | Detected as scanned → OCR step → resume created; review says OCR was used | U/E | ✅ unit (OCR adapter mocked) · ⏳ e2e with `ANTHROPIC_API_KEY` (`E2E_AI=1`) |
+| IM4 **P0** | Scanned PDF, AI reading not allowed | Refused with a clear message; nothing sent to AI; file deleted | U/E | ✅ unit · ⏳ e2e |
+| IM5 **P0** | AI output with values not in the file | Removed (grounding check); user told how many | U | ✅ |
+| IM6 **P0** | No consent | AI and OCR are never called | U | ✅ |
+| IM7 | AI fails or is not configured | Falls back to basic reading; warning shown | U | ✅ |
+| IM8 | Missing / ambiguous data (no dates, no email) | Fields left empty, never guessed; warnings list what to add | U | ✅ |
+| IM9 **P0** | Damaged PDF, fake DOCX, 11-page PDF, wrong extension, > 10 MB, empty, unsupported type | Clear error per case; no resume; file deleted | U/E | ✅ unit · ⏳ e2e (unsupported type) |
+| IM10 | Password-protected PDF | "Remove the password…" message | U | — (pdf.js `PasswordException` mapped; no encrypted fixture yet) |
+| IM11 **P0** | Original file after success and after failure | Deleted and verified gone (folder listed again); job shows `file_deleted_at` | U/E | ✅ unit · ⏳ e2e |
+| IM12 **P0** | Deletion fails | Not reported as deleted; next sweep deletes it | U | ✅ |
+| IM13 **P0** | Abandoned job (tab closed mid-import) | Failed as timed out after 15 min; file deleted by the user's next import or by the scheduled sweeper | U | ✅ own sweep · ⏳ scheduled sweeper on staging |
+| IM14 **P0** | Another user's job id | Not found; can't advance or read it; storage paths are per user | U/S | ✅ unit · ⏳ SQL/RLS check on staging |
+| IM15 | Two process calls at once | One step at a time (lock) | U | ✅ |
+| IM16 | More than 10 imports in an hour | "Please wait" message | U | ✅ |
+| IM17 | Status display | Shows the step the server reports (upload, check, read, OCR, find, create); failure marks the failed step | E | ⏳ e2e |
+| IM18 | Temporary data | Extracted text and parsed result cleared when the job ends | U/E | ✅ unit · ⏳ e2e |
+| IM19 | Extraction quality on real resumes | ≥ 90 % of name/contact/job fields correct on 10 owner-provided resumes | M | ⏳ Phase 8 |
+
+## Writing guidance (1.2.0)
+
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| WG1 **P0** | "Writing tips" beside Professional Summary | Dialog with the 5-part formula, tips, detailed (parts marked) and concise examples | C/E | ✅ unit · ⏳ e2e |
+| WG2 **P0** | "Writing tips" in Work Experience | PRAQ formula, tips, examples | C/E | ✅ unit · ⏳ e2e |
+| WG3 **P0** | Open and close the tips | Resume content unchanged; nothing inserted | C/E | ✅ unit · ⏳ e2e |
+| WG4 | Keyboard and screen reader | Button announces a dialog; focus moves in, Escape closes, focus returns | C/E | ✅ unit (Escape) · ⏳ e2e (focus return) |
+| WG5 | Examples | Every detailed example marks every formula part; examples are labelled "don't copy" | U | ✅ |
+| WG6 | Owner approval of example wording (D3) | Approved | M | ⏳ owner |

@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import NewResumeDialog from './NewResumeDialog';
 import { Plus, MoreHorizontal, Pencil, Copy, Trash2, ExternalLink, Clock, AlertCircle } from 'lucide-react';
 
 interface ResumeItem {
@@ -53,6 +54,7 @@ export default function DashboardClient({ initialResumes }: DashboardClientProps
   const router = useRouter();
   const [resumes, setResumes] = useState(initialResumes);
   const [creating, setCreating] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [renameId, setRenameId] = useState<string | null>(null);
@@ -67,6 +69,7 @@ export default function DashboardClient({ initialResumes }: DashboardClientProps
     } else {
       setCreateError(result.error);
       setCreating(false);
+      setNewOpen(false);
     }
   };
 
@@ -107,7 +110,7 @@ export default function DashboardClient({ initialResumes }: DashboardClientProps
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {/* Create new card */}
         <button
-          onClick={handleCreate}
+          onClick={() => setNewOpen(true)}
           disabled={creating}
           className="group h-48 rounded-xl border-2 border-dashed border-border hover:border-primary/50 hover:bg-muted/30 transition-all flex flex-col items-center justify-center gap-3 text-muted-foreground hover:text-foreground disabled:opacity-60 disabled:cursor-not-allowed"
         >
@@ -191,6 +194,8 @@ export default function DashboardClient({ initialResumes }: DashboardClientProps
           </Card>
         ))}
       </div>
+
+      <NewResumeDialog open={newOpen} onOpenChange={setNewOpen} onCreateFromScratch={handleCreate} creating={creating} />
 
       {/* Delete dialog */}
       <Dialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>

@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     ".next-e2e/**",
     "test-results/**",
     "playwright-report/**",
+    // Deno code deployed to Supabase Edge Functions (own runtime and imports):
+    "supabase/functions/**",
   ]),
 ]);
 

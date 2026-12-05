@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { LinkButton } from '@/components/ui/link-button';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import {
@@ -48,10 +49,10 @@ export default function AppNav({ profile }: AppNavProps) {
       </Link>
 
       <div className="flex items-center gap-1">
-        {/* Base UI Button uses render prop instead of asChild */}
-        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/dashboard" />} className="text-sm">
+        {/* A real link styled as a button (F18) */}
+        <LinkButton href="/dashboard" variant="ghost" size="sm" className="text-sm">
           Dashboard
-        </Button>
+        </LinkButton>
       </div>
 
       <div className="ml-auto flex items-center gap-2">

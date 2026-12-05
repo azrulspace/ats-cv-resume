@@ -5,8 +5,8 @@ import { test, expect } from '@playwright/test';
 test('landing page shows the product and links to sign-in', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('actually get interviews');
-  // Found by text: button-styled links currently expose role="button" (finding F18).
-  await page.getByText('Start Building Free').click();
+  // Button-styled links are real links (finding F18 fixed).
+  await page.getByRole('link', { name: /Start Building Free/ }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
 

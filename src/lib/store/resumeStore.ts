@@ -2,11 +2,13 @@ import { create } from 'zustand';
 import type { Resume, ResumeSection, ResumeEntry, EntryContent, PageSize } from '@/types/resume';
 import type { ResumeFont } from '@/lib/fonts';
 
-type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 interface ResumeStore {
   resume: Resume | null;
   saveStatus: SaveStatus;
+  /** Bumped by "Retry" to save again right away. */
+  retryNonce: number;
   activeSectionId: string | null;
 
   setResume: (resume: Resume) => void;
@@ -14,6 +16,7 @@ interface ResumeStore {
   updatePageSize: (size: PageSize) => void;
   updateResumeFont: (font: ResumeFont) => void;
   setSaveStatus: (status: SaveStatus) => void;
+  requestRetry: () => void;
   setActiveSectionId: (id: string | null) => void;
 
   updateSection: (sectionId: string, updates: Partial<ResumeSection>) => void;
@@ -32,6 +35,7 @@ interface ResumeStore {
 export const useResumeStore = create<ResumeStore>((set) => ({
   resume: null,
   saveStatus: 'idle',
+  retryNonce: 0,
   activeSectionId: null,
 
   setResume: (resume) => set({ resume }),
@@ -52,6 +56,8 @@ export const useResumeStore = create<ResumeStore>((set) => ({
     })),
 
   setSaveStatus: (saveStatus) => set({ saveStatus }),
+
+  requestRetry: () => set((state) => ({ retryNonce: state.retryNonce + 1 })),
 
   setActiveSectionId: (activeSectionId) => set({ activeSectionId }),
 

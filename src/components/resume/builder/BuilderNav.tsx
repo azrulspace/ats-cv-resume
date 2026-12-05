@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { LinkButton } from '@/components/ui/link-button';
 import { useState, useEffect } from 'react';
 import { useResumeStore } from '@/lib/store/resumeStore';
 import { updateResumeTitle as saveResumeTitle } from '@/lib/supabase/resumeApi';
@@ -22,7 +22,7 @@ interface BuilderNavProps {
 }
 
 export default function BuilderNav({ resume }: BuilderNavProps) {
-  const { saveStatus, updateResumeTitle, updatePageSize, updateResumeFont } = useResumeStore();
+  const { saveStatus, updateResumeTitle, updatePageSize, updateResumeFont, requestRetry } = useResumeStore();
   const [title, setTitle] = useState(resume.title);
   const [syncedTitle, setSyncedTitle] = useState(resume.title);
   const [savedHidden, setSavedHidden] = useState(false);
@@ -72,9 +72,9 @@ export default function BuilderNav({ resume }: BuilderNavProps) {
 
   return (
     <div className="flex items-center gap-2 px-4 h-12 border-b border-border bg-background shrink-0">
-      <Button variant="ghost" size="icon-sm" nativeButton={false} render={<Link href="/dashboard" />}>
+      <LinkButton href="/dashboard" variant="ghost" size="icon-sm" aria-label="Back to dashboard">
         <ArrowLeftIcon className="size-4" />
-      </Button>
+      </LinkButton>
 
       <input
         type="text"
@@ -86,7 +86,7 @@ export default function BuilderNav({ resume }: BuilderNavProps) {
         aria-label="Resume title"
       />
 
-      <div className="flex-1 flex items-center justify-center gap-1 text-xs text-muted-foreground">
+      <div className="flex-1 flex items-center justify-center gap-1 text-xs text-muted-foreground" aria-live="polite" data-testid="save-status">
         {saveStatus === 'saving' && (
           <>
             <Loader2Icon className="size-3 animate-spin" />
@@ -100,10 +100,13 @@ export default function BuilderNav({ resume }: BuilderNavProps) {
           </>
         )}
         {saveStatus === 'error' && (
-          <>
-            <AlertCircleIcon className="size-3 text-destructive" />
-            <span className="text-destructive">Error saving</span>
-          </>
+          <span role="alert" className="flex items-center gap-1">
+            <AlertCircleIcon className="size-3 text-destructive" aria-hidden />
+            <span className="text-destructive">Not saved</span>
+            <Button variant="link" size="xs" className="h-auto px-1 text-destructive underline" onClick={requestRetry}>
+              Retry
+            </Button>
+          </span>
         )}
       </div>
 

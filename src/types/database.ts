@@ -90,6 +90,78 @@ export interface Database {
         };
         Relationships: [];
       };
+      import_jobs: {
+        Row: {
+          id: string;
+          user_id: string;
+          status: ImportJobStatus;
+          file_name: string;
+          file_type: 'pdf' | 'docx';
+          file_size: number;
+          file_path: string | null;
+          file_deleted_at: string | null;
+          ai_consent: boolean;
+          page_count: number | null;
+          used_ocr: boolean;
+          used_ai: boolean;
+          extracted_text: string | null;
+          result: Json | null;
+          warnings: Json;
+          error_code: string | null;
+          error_message: string | null;
+          resume_id: string | null;
+          locked_until: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          status?: ImportJobStatus;
+          file_name: string;
+          file_type: 'pdf' | 'docx';
+          file_size: number;
+          file_path?: string | null;
+          file_deleted_at?: string | null;
+          ai_consent?: boolean;
+          page_count?: number | null;
+          used_ocr?: boolean;
+          used_ai?: boolean;
+          extracted_text?: string | null;
+          result?: Json | null;
+          warnings?: Json;
+          error_code?: string | null;
+          error_message?: string | null;
+          resume_id?: string | null;
+          locked_until?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          status?: ImportJobStatus;
+          file_name?: string;
+          file_type?: 'pdf' | 'docx';
+          file_size?: number;
+          file_path?: string | null;
+          file_deleted_at?: string | null;
+          ai_consent?: boolean;
+          page_count?: number | null;
+          used_ocr?: boolean;
+          used_ai?: boolean;
+          extracted_text?: string | null;
+          result?: Json | null;
+          warnings?: Json;
+          error_code?: string | null;
+          error_message?: string | null;
+          resume_id?: string | null;
+          locked_until?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       resume_entries: {
         Row: {
           id: string;
@@ -121,7 +193,10 @@ export interface Database {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      create_resume_with_sections: {
+        Args: { p_title: string; p_sections: Json };
+        Returns: string;
+      };
     };
     Enums: {
       [_ in never]: never;
@@ -131,3 +206,6 @@ export interface Database {
     };
   };
 }
+
+export type ImportJobStatus =
+  | 'awaiting_upload' | 'validating' | 'extracting' | 'ocr' | 'analyzing' | 'creating' | 'completed' | 'failed';

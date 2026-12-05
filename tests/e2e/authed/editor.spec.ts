@@ -49,8 +49,8 @@ async function keyboardDrag(page: Page, handle: Locator, key: 'ArrowUp' | 'Arrow
   await page.waitForTimeout(250);
 }
 
-// The editor is in the DOM twice (desktop + hidden mobile layout, finding F19), so count visible cards only.
-const cards = (page: Page) => page.getByTestId('entry-card').filter({ visible: true });
+// One editor layout is rendered at a time (F19 fixed), so every card in the DOM is visible.
+const cards = (page: Page) => page.getByTestId('entry-card');
 const openExperience = async (page: Page) => {
   await page.getByRole('navigation', { name: 'Resume sections' }).getByRole('button', { name: 'Work Experience', exact: true }).click();
 };
@@ -61,10 +61,13 @@ const bulletValues = (scope: Locator) => scope.getByRole('textbox', { name: /^Bu
 test('create a resume from the dashboard (user session, no admin key)', async ({ page }) => {
   await page.goto('/dashboard');
   await page.getByText('Create New Resume').click();
+  await page.getByRole('dialog').getByRole('button', { name: /Start from scratch/ }).click();
   await expect(page).toHaveURL(/\/resume\/[0-9a-f-]{36}\/edit$/, { timeout: 30_000 });
   resumeId = page.url().split('/').at(-2)!;
   await expect(page.getByRole('button', { name: 'Reorder section Professional Summary' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reorder section Personal Information' })).toHaveCount(0);
+  // F19: the editor exists once, not twice.
+  await expect(page.getByRole('navigation', { name: 'Resume sections' })).toHaveCount(1);
 });
 
 test('add three jobs with bullets; typing is saved', async ({ page }) => {
