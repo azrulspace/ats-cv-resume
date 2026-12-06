@@ -305,7 +305,7 @@ The full details are in [CHANGELOG.md](CHANGELOG.md).
 
 | Version | Date | Highlights |
 |---|---|---|
-| **1.2.0** | release candidate | **Import** existing PDF/DOCX resumes (rule-based reader, optional Claude AI and OCR, never invents content, original files deleted). **Writing tips** for Summary and Work Experience. **Drag and drop** for sections, entries and bullets (mouse, touch, keyboard). **Autosave v2** (only changes, retry, offline state). **Paginated preview** that matches the PDF, 20/40/40 desktop layout. **Phone layout** for the builder. Security: no admin key, transactional creation, safe redirects. Faster editor loading and a code cleanup. |
+| **1.2.0** | 2026-12-06 | **Import** existing PDF/DOCX resumes (rule-based reader, optional Claude AI and OCR, never invents content, original files deleted). **Writing tips** for Summary and Work Experience. **Drag and drop** for sections, entries and bullets (mouse, touch, keyboard). **Autosave v2** (only changes, retry, offline state). **Paginated preview** that matches the PDF, 20/40/40 desktop layout. **Phone layout** for the builder. Security: no admin key, transactional creation, safe redirects. Faster editor loading and a code cleanup. |
 | 1.2.0-beta.1 | 2026-12-05 | Staging test build: import, writing tips, drag and drop, autosave v2, paginated preview. |
 | 1.2.0-alpha.1 | 2026-12-05 | Staging test build: test suites and CI, admin key removed, three-level drag and drop. |
 | **1.0.0** | 2026-12-04 | First public release: Google sign-in, dashboard (create, rename, duplicate, delete), builder with 14 section types, live preview, PDF and DOCX export, autosave, ATS checks, landing page. |

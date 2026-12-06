@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-06 (production)
+
 ### Planned — 1.2.0 (tag `v1.2.0-alpha.1` on `staging` = Phase 1 + Phase 3 part 1)
 Resume import (PDF/DOCX, OCR for scanned PDFs, AI-assisted extraction with temporary file storage), three-level drag and drop (sections, entries, bullets), and writing guidance for Summary and Work Experience. See [PLANS.md](docs/PLANS.md).
 
