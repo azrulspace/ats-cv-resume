@@ -7,7 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
-## 1.3.0 — Visual, UX & hierarchy overhaul (in testing)
+## [1.3.0] — 2026-12-06 (production) — Visual, UX & hierarchy overhaul
+
+Also ships 1.2.2 (design refresh and PDF layout refinement, below). No database changes since 1.2.0.
 
 ### Phase 1 — Foundation
 - Vercel-style tokens for light and dark: canvas, surface, surface-subtle (state only), border default/strong, text primary/secondary/tertiary, preview canvas, success/warning/danger. Components use tokens only.
