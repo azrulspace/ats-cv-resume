@@ -3,8 +3,6 @@
 import { useResumeStore } from '@/lib/store/resumeStore';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import WritingGuide from '../guidance/WritingGuide';
-import { SUMMARY_GUIDE } from '@/lib/guidance';
 import type { ResumeSection, SummaryContent } from '@/types/resume';
 
 const EMPTY: SummaryContent = { summary: '', highlights: [] };
@@ -19,10 +17,8 @@ export default function SummaryForm({ section }: { section: ResumeSection }) {
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <Label htmlFor="summary">Professional Summary</Label>
-        <WritingGuide guide={SUMMARY_GUIDE} />
-      </div>
+      {/* The section heading already says "Professional Summary": the label is for screen readers only. */}
+      <Label htmlFor="summary" className="sr-only">Professional Summary</Label>
       <Textarea
         id="summary"
         value={content.summary}

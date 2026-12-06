@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
   // E2E builds use their own folder so they never overwrite a normal build.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   cacheComponents: true,
+  // Development only: keep the Next.js badge away from the builder's "Add Section" button.
+  devIndicators: { position: "bottom-right" },
   partialPrefetching: true,
   turbopack: {
     rules: {

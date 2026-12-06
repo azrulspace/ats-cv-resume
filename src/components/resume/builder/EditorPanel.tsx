@@ -2,11 +2,13 @@
 
 import { useState } from 'react';
 import { useAtsValidation } from '@/hooks/useAtsValidation';
-import { calculateCompletion } from '@/lib/resumeHelpers';
-import { Progress } from '@/components/ui/progress';
-import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
+import { SECTION_DESCRIPTIONS } from '@/lib/resumeHelpers';
+import { SUMMARY_GUIDE, EXPERIENCE_GUIDE } from '@/lib/guidance';
+import { ChevronDownIcon, TriangleAlertIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ResumeSection, Resume } from '@/types/resume';
+import SectionHeader from './SectionHeader';
+import WritingGuide from '../guidance/WritingGuide';
 import PersonalInfoForm from '../forms/PersonalInfoForm';
 import SummaryForm from '../forms/SummaryForm';
 import ExperienceForm from '../forms/ExperienceForm';
@@ -27,19 +29,10 @@ interface EditorPanelProps {
   resume: Resume;
 }
 
+const GUIDES = { summary: SUMMARY_GUIDE, experience: EXPERIENCE_GUIDE } as const;
+
 export default function EditorPanel({ section, resume }: EditorPanelProps) {
-  const [showWarnings, setShowWarnings] = useState(false);
   const warnings = useAtsValidation(resume);
-  const score = calculateCompletion(resume);
-
-  const errors = warnings.filter(w => w.severity === 'error');
-  const warningItems = warnings.filter(w => w.severity === 'warning');
-  const infoItems = warnings.filter(w => w.severity === 'info');
-
-  const scoreColor =
-    score >= 80 ? 'text-success' :
-    score >= 50 ? 'text-warning' :
-    'text-destructive';
 
   const renderForm = () => {
     if (!section) return null;
@@ -62,66 +55,47 @@ export default function EditorPanel({ section, resume }: EditorPanelProps) {
     }
   };
 
+  if (!section) {
+    return <div className="py-16 text-center text-sm text-muted-foreground">Select a section to start editing.</div>;
+  }
+
+  const guide = GUIDES[section.section_type as keyof typeof GUIDES];
+  // The score lives in the header pill; here only this section's problems, and only if there are any.
+  const issues = warnings.filter(w => w.section === section.title && w.severity !== 'info');
+
   return (
     // @container: form rows switch to two columns by the editor's own width (phone, desktop column).
-    <div className="@container p-4 md:p-6 max-w-2xl mx-auto">
-      {/* Score + ATS warnings */}
-      <div className="mb-4 md:mb-6 rounded-xl border border-border bg-muted/40 p-3 md:p-4">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold text-foreground">Resume Score</span>
-          <span className={cn('text-sm font-bold tabular-nums', scoreColor)}>{score}%</span>
-        </div>
-        <Progress value={score} className="mb-2" />
-        {warnings.length > 0 ? (
-          <>
-            <button
-              onClick={() => setShowWarnings(v => !v)}
-              className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground hover:text-foreground transition-colors w-full"
-            >
-              {showWarnings ? <ChevronUpIcon className="size-3 shrink-0" /> : <ChevronDownIcon className="size-3 shrink-0" />}
-              <span className="flex items-center gap-1.5">
-                {errors.length > 0 && (
-                  <span className="text-destructive font-medium">{errors.length} error{errors.length > 1 ? 's' : ''}</span>
-                )}
-                {warningItems.length > 0 && (
-                  <span className="text-warning font-medium">{warningItems.length} warning{warningItems.length > 1 ? 's' : ''}</span>
-                )}
-                {infoItems.length > 0 && (
-                  <span className="text-status font-medium">{infoItems.length} tip{infoItems.length > 1 ? 's' : ''}</span>
-                )}
-              </span>
-            </button>
-            {showWarnings && (
-              <div className="mt-2 space-y-1 max-h-40 overflow-y-auto border-t border-border pt-2">
-                {warnings.map(w => (
-                  <div key={w.id} className="flex items-start gap-2 text-xs">
-                    <span className={cn(
-                      'shrink-0 mt-0.5',
-                      w.severity === 'error' ? 'text-destructive' :
-                      w.severity === 'warning' ? 'text-warning' : 'text-status'
-                    )}>
-                      {w.severity === 'error' ? '✕' : w.severity === 'warning' ? '⚠' : 'ℹ'}
-                    </span>
-                    <span className="text-muted-foreground leading-relaxed">{w.message}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </>
-        ) : (
-          <p className="text-xs text-success mt-1 font-medium">All ATS checks passed!</p>
-        )}
-      </div>
+    <div className="@container mx-auto max-w-2xl p-4 md:px-8 md:py-6">
+      <SectionHeader
+        title={section.title}
+        description={SECTION_DESCRIPTIONS[section.section_type]}
+        action={guide ? <WritingGuide guide={guide} /> : undefined}
+      />
+      {issues.length > 0 && <SectionIssues messages={issues.map(i => ({ id: i.id, text: i.message }))} />}
+      {renderForm()}
+    </div>
+  );
+}
 
-      {section ? (
-        <>
-          <h2 className="text-lg font-semibold mb-4 md:mb-6">{section.title}</h2>
-          {renderForm()}
-        </>
-      ) : (
-        <div className="py-16 text-center text-muted-foreground text-sm">
-          Select a section to start editing.
-        </div>
+function SectionIssues({ messages }: { messages: { id: string; text: string }[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mb-6 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-sm" role="status">
+      <button
+        type="button"
+        onClick={() => setOpen(v => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 text-left text-warning focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-sm"
+      >
+        <TriangleAlertIcon className="size-4 shrink-0" aria-hidden />
+        <span className="flex-1 font-medium">{messages.length} {messages.length === 1 ? 'issue' : 'issues'} in this section</span>
+        <span className="text-xs underline-offset-2 hover:underline">{open ? 'Hide' : 'Details'}</span>
+        <ChevronDownIcon className={cn('size-3.5 transition-transform', open && 'rotate-180')} aria-hidden />
+      </button>
+      {open && (
+        <ul className="mt-2 list-disc space-y-0.5 pl-9 text-muted-foreground">
+          {messages.map(m => <li key={m.id}>{m.text}</li>)}
+        </ul>
       )}
     </div>
   );
