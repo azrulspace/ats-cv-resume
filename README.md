@@ -92,7 +92,7 @@ Most companies screen CVs with an **Applicant Tracking System (ATS)** before a p
 ### Works on any screen
 | Screen | Layout |
 |---|---|
-| Desktop (≥ 768 px) | Three columns: sections 20 % · editor 40 % · preview 40 % |
+| Desktop (≥ 768 px) | Three columns: sections ~15 % · editor ~45 % · preview 40 % |
 | Phone (< 768 px) | One full-width view at a time, a bottom bar (Sections · Edit · Preview), a section switcher with Previous/Next, and large touch targets |
 
 ### Light and dark themes

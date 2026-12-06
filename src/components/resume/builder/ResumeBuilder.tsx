@@ -52,10 +52,10 @@ export default function ResumeBuilder({ initialResume, importReview }: ResumeBui
       <BuilderNav resume={resume} compact={!isDesktop} />
       {importReview && <ImportReviewBanner review={importReview} />}
       {isDesktop ? (
-        // Desktop columns: sections 20 %, editor 40 %, preview 40 %.
+        // Desktop columns: sections ~15 % (192-256 px), editor takes the rest (~45 %), preview 40 %.
         <div className="flex flex-1 overflow-hidden">
-          <SectionSidebar resume={resume} className="w-1/5 min-w-44 border-r border-border" />
-          <div className="w-2/5 min-w-0 overflow-y-auto border-r border-border">
+          <SectionSidebar resume={resume} className="w-[15%] min-w-48 max-w-64 border-r border-border" />
+          <div className="min-w-0 flex-1 overflow-y-auto border-r border-border">
             <EditorPanel section={activeSection ?? null} resume={resume} />
           </div>
           <div className="w-2/5 min-w-0 overflow-y-auto bg-muted/30">

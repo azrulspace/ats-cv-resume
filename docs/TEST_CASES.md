@@ -153,7 +153,7 @@ Steps and expected results: [STAGING_SETUP.md Part 8](STAGING_SETUP.md). Data: `
 | P3 | Hide a section | Removed from the preview | C | ✅ |
 | P4 | Reorder sections | Preview order matches | C | ✅ |
 | P5 | Content longer than one page | Preview shows separate A4/Letter sheets and "N pages"; no line cut at a page edge; headings move with the next line; same page count as the PDF | U/M | ✅ unit (break rules) · ✅ manual 2026-12-05 (3 pages preview = 3 pages PDF, 0 cut lines) |
-| P10 | Builder columns on desktop | Sections 20 % · Editor 40 % · Preview 40 %; preview fits the page to its column by default | M | ✅ 2026-12-05 (302 · 605 · 605 px at 1512 px) |
+| P10 | Builder columns on desktop | Sections ~15 % (192–256 px) · Editor ~45 % · Preview 40 %; preview fits the page to its column by default | M | ✅ 2026-12-05 (302 · 605 · 605 px at 1512 px) |
 | P6 | Zoom 30%–150% | Scales; no clipped content | C | ✅ |
 | P7 | Switch A4 ↔ US Letter | Page dimensions change | C | — |
 | P8 | Switch font | Preview and PDF use the same face | M | ❌ F8 |
@@ -214,7 +214,7 @@ Steps and expected results: [STAGING_SETUP.md Part 8](STAGING_SETUP.md). Data: `
 |---|---|---|---|---|
 | R1 | Editor on a phone | Full-width editor, section switcher + Sections sheet, Previous/Next, bottom bar Sections · Edit · Preview; no horizontal scroll | E | ✅ e2e `mobile.spec.ts` (Pixel 7) · ✅ manual 2026-12-06 at 320 px (iPhone SE) and 412 px |
 | R2 | Dashboard at 375 px | Cards stack | E | ✅ |
-| R3 | Editor at 1024 px | Three columns (20/40/40); form rows stack to one column inside the narrow editor (container query) | M | ✅ 2026-12-06 |
+| R3 | Editor at 1024 px | Three columns (sidebar 192–256 px · editor · preview 40 %); form rows stack to one column inside the narrow editor (container query) | M | ✅ 2026-12-06 |
 | R4 | Export on iOS Safari and Android Chrome | File downloads or opens | M | — |
 | R5 | Inputs on iOS | No zoom-on-focus (font ≥ 16 px) | E | ✅ measured 16 px on touch devices (title, inputs, bullets) · ⏳ real iPhone |
 | R6 | Touch reordering on a phone | Hold a handle in the Sections sheet or on a bullet and drag: order changes and is saved | E | ✅ e2e `mobile.spec.ts` (real touch events) |

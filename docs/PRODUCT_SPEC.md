@@ -120,7 +120,7 @@ Landing ──Get Started──▶ /login ──Google──▶ Google consent �
 
 | Breakpoint | Layout |
 |---|---|
-| ≥ 768 px | Sidebar 20 % · Editor 40 % · Preview 40 %. The preview fits the page to its column (zoom buttons override; reset returns to fit), shows one sheet per A4/Letter page and the page count. |
+| ≥ 768 px | Sidebar ~15 % (192–256 px) · Editor the rest (~45 %) · Preview 40 %. The preview fits the page to its column (zoom buttons override; reset returns to fit), shows one sheet per A4/Letter page and the page count. |
 | < 768 px | Phone layout, one full-width view at a time. **Top bar:** back, title, save icon, *Document settings* (font, page size in a bottom sheet), Export icon. **Edit view:** section switcher ("Work Experience 3/5", opens the *Sections* sheet) with ‹ › buttons, the form (rows stack to one column), and *Previous / Next: {section}* at the end (the last section offers *Preview resume*). **Sections sheet:** tap to edit, hold the handle to reorder, eye button to show/hide (always visible on touch), Add Section. **Bottom bar:** Sections · Edit · Preview; it hides while a field has focus so the keyboard leaves room. Touch targets ≥ 40 px, 16 px input text (no iOS zoom), bullets grow with their text. |
 
 ### Section navigation

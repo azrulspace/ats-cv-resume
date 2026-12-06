@@ -15,6 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Import dialog: **Try again** with the same file after a failure, and **Remove** a chosen file.
 
 ### Changed — 1.2.2
+- Desktop builder: the sections column is narrower (~15 %, 192–256 px) and the editor gets the extra width (~45 %); the preview stays at 40 %.
 - Status colors (score, warnings, save state) use theme tokens, readable in both themes.
 - Small-text colors darkened slightly from the reference values to reach 4.5:1 contrast.
 - The import dialog no longer promises deletion "within 1 hour" (that needs the scheduled sweeper, not yet deployed); it says the file is deleted when the import finishes.
