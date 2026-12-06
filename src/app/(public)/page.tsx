@@ -245,7 +245,7 @@ export default function LandingPage() {
           ))}
         </div>
         <div className="mx-auto flex max-w-[1448px] flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-6 text-xs text-muted-foreground sm:px-6">
-          <span>© 2026 Ordalincv</span>
+          <span>© 2026 Ordalincv created by <a href="https://azrulspace.com">azrulspace.com</a></span>
           <span className="flex items-center gap-2 font-mono text-status">
             <span className="size-1.5 rounded-full bg-status" aria-hidden /> Ordalincv v{pkg.version}
           </span>

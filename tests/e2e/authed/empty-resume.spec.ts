@@ -41,3 +41,23 @@ test('leaving an empty resume asks first and discards it; the theme switch works
     await session.supabase.from('resumes').delete().eq('id', id);
   }
 });
+
+test('a blank resume left without the Back button (browser back, closed tab) is not listed', async ({ page, context }) => {
+  const session = await signInTestUser();
+  await context.addCookies(session.cookies);
+  await page.goto('/dashboard');
+  await page.getByRole('heading', { name: 'Your resumes' }).waitFor();
+  const before = await page.getByTestId('resume-card').count();
+
+  await page.getByRole('button', { name: 'New resume', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Start from scratch/ }).click();
+  await expect(page).toHaveURL(/\/resume\/[0-9a-f-]{36}\/edit$/, { timeout: 30_000 });
+  const id = page.url().split('/').at(-2)!;
+  try {
+    await page.goto('/dashboard');
+    await expect(page.getByRole('heading', { name: 'Your resumes' })).toBeVisible();
+    await expect(page.getByTestId('resume-card')).toHaveCount(before);
+  } finally {
+    await session.supabase.from('resumes').delete().eq('id', id);
+  }
+});

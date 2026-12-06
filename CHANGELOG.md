@@ -13,6 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Login always shows Google's account chooser (`prompt=select_account`), also with a single signed-in account.
 - Dashboard: one way to create. The dashed card and the "New resume" button both open the same chooser (start blank or import a file); the card was creating a blank resume directly.
 - Leaving a resume that is still completely empty (no text anywhere, default title) asks first and discards it if confirmed, so the dashboard isn't filled with empty resumes.
+- Blank resumes nobody typed into are also hidden from the dashboard, and deleted after 24 hours, so leaving with the browser's Back button or closing the tab doesn't leave empty resumes behind.
 - The dashboard list refreshes after creating, deleting, duplicating or renaming, and when returning from the editor (it showed the old list until a reload).
 - ATS score on resume cards is a neutral chip with a status dot under the title (it overlapped the page edge and was hard to read in dark mode). The new-resume card has a surface background and a stronger border in both themes.
 
