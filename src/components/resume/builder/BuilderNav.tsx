@@ -1,6 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { deleteResumeAction } from '@/app/(auth)/dashboard/actions';
+import { isResumeEmpty } from '@/lib/resumeHelpers';
+import ThemeMenu from '@/components/theme/ThemeMenu';
 import { LinkButton } from '@/components/ui/link-button';
 import { useResumeStore } from '@/lib/store/resumeStore';
 import { updateResumeTitle as saveResumeTitle } from '@/lib/supabase/resumeApi';
@@ -9,6 +13,7 @@ import { downloadDocx } from '@/lib/export/docxExport';
 import { RESUME_FONT_OPTIONS } from '@/lib/fonts';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
@@ -34,12 +39,16 @@ interface BuilderNavProps {
 /**
  * Editor header. Left: back, inline-editable title, save status.
  * Right: ATS score, Document settings (font, paper), Export (the only primary action).
- * The app theme lives in the user menu and Settings, not here: it isn't a document setting.
+ * The theme switch is here too (an icon), so it can be changed without leaving the editor.
+ * Leaving a resume that is still completely empty asks first, and discards it if confirmed.
  */
 export default function BuilderNav({ resume, compact = false, previewToggle }: BuilderNavProps) {
   const { updateResumeTitle, updatePageSize, updateResumeFont } = useResumeStore();
   const [title, setTitle] = useState(resume.title);
   const [syncedTitle, setSyncedTitle] = useState(resume.title);
+  const router = useRouter();
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
 
   // Follow title changes made elsewhere (adjusting state during render, not in an effect).
   if (resume.title !== syncedTitle) {
@@ -56,9 +65,21 @@ export default function BuilderNav({ resume, compact = false, previewToggle }: B
     }
   };
 
+  const discardAndLeave = async () => {
+    setDiscarding(true);
+    await deleteResumeAction(resume.id);
+    router.push('/dashboard');
+  };
+
   return (
     <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-2 md:px-4">
-      <LinkButton href="/dashboard" variant="ghost" size={compact ? 'icon' : 'icon-sm'} aria-label="Back to dashboard">
+      <LinkButton
+        href="/dashboard"
+        variant="ghost"
+        size={compact ? 'icon' : 'icon-sm'}
+        aria-label="Back to dashboard"
+        onClick={e => { if (isResumeEmpty(resume)) { e.preventDefault(); setLeaveOpen(true); } }}
+      >
         <ArrowLeftIcon className="size-4" />
       </LinkButton>
 
@@ -117,6 +138,8 @@ export default function BuilderNav({ resume, compact = false, previewToggle }: B
           </PopoverContent>
         </Popover>
 
+        <ThemeMenu />
+
         <DropdownMenu>
           {compact ? (
             <DropdownMenuTrigger render={<Button size="icon" aria-label="Export" />}>
@@ -135,6 +158,23 @@ export default function BuilderNav({ resume, compact = false, previewToggle }: B
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      <Dialog open={leaveOpen} onOpenChange={open => { if (!discarding) setLeaveOpen(open); }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Leave this empty resume?</DialogTitle>
+            <DialogDescription>
+              Nothing has been filled in yet, so this resume won’t be kept. Add some details to keep it.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setLeaveOpen(false)} disabled={discarding}>Keep editing</Button>
+            <Button variant="destructive" onClick={discardAndLeave} disabled={discarding}>
+              {discarding ? 'Leaving…' : 'Discard and leave'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

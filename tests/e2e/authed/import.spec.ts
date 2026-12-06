@@ -24,7 +24,7 @@ test.beforeEach(async ({ context }) => {
 
 async function openImport(page: Page) {
   await page.goto('/dashboard');
-  await page.getByRole('button', { name: 'New resume' }).click();
+  await page.getByRole('button', { name: 'New resume', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: /Import existing resume/ }).click();
   await expect(page.getByRole('dialog', { name: 'Import existing resume' })).toBeVisible();
 }

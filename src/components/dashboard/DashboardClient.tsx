@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
@@ -25,7 +25,7 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: 'name', label: 'Name' },
   { value: 'created', label: 'Created' },
 ];
-const TONE = { success: 'bg-success/10 text-success', warning: 'bg-warning/10 text-warning', danger: 'bg-danger/10 text-danger' } as const;
+const DOT = { success: 'bg-success', warning: 'bg-warning', danger: 'bg-danger' } as const;
 
 interface DashboardClientProps {
   initialResumes: Resume[];
@@ -35,6 +35,15 @@ interface DashboardClientProps {
 export default function DashboardClient({ initialResumes, firstName }: DashboardClientProps) {
   const router = useRouter();
   const [resumes, setResumes] = useState(initialResumes);
+  const [syncedFrom, setSyncedFrom] = useState(initialResumes);
+  // New data from the server (after router.refresh) replaces the local list.
+  if (initialResumes !== syncedFrom) {
+    setSyncedFrom(initialResumes);
+    setResumes(initialResumes);
+  }
+  // The list may come from the client's cache (browser back button, returning from the editor):
+  // ask the server for the current one.
+  useEffect(() => { router.refresh(); }, [router]);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortKey>('edited');
   const [creating, setCreating] = useState(false);
@@ -146,14 +155,17 @@ export default function DashboardClient({ initialResumes, firstName }: Dashboard
           <li>
             <button
               type="button"
-              onClick={handleCreate}
+              onClick={() => setNewOpen(true)}
               disabled={creating}
-              className="group flex h-full min-h-72 w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border text-muted-foreground transition-colors hover:border-edge-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-60"
+              className="group flex h-full min-h-72 w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-edge-strong bg-card px-4 text-center text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-60"
             >
-              <span className="flex size-10 items-center justify-center rounded-full border border-border bg-card transition-colors group-hover:border-edge-strong">
+              <span className="flex size-10 items-center justify-center rounded-full border border-edge-strong bg-surface-subtle transition-colors group-hover:border-foreground/40">
                 <Plus className="size-4" aria-hidden />
               </span>
-              <span className="text-sm font-medium">{creating ? 'Creating…' : 'Blank resume'}</span>
+              <span>
+                <span className="block text-sm font-medium text-foreground">New resume</span>
+                <span className="mt-0.5 block text-xs text-text-tertiary">Start blank or import a file</span>
+              </span>
             </button>
           </li>
           {visible.map(resume => (
@@ -222,9 +234,6 @@ function ResumeCard({ resume, onRename, onDuplicate, onDelete }: {
         <div className="shadow-[0_0_0_1px_rgba(0,0,0,0.06),0_4px_12px_-4px_rgba(0,0,0,0.15)]">
           <DocumentThumbnail resume={resume} />
         </div>
-        <span className={cn('absolute right-2 top-2 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-semibold tabular-nums', TONE[scoreTone(score)])} aria-label={`ATS score ${score}%`}>
-          ATS {score}%
-        </span>
       </div>
       <div className="flex items-start gap-2 p-3">
         <div className="min-w-0 flex-1">
@@ -234,8 +243,15 @@ function ResumeCard({ resume, onRename, onDuplicate, onDelete }: {
           </Link>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
             Edited <time dateTime={resume.updated_at} suppressHydrationWarning>{formatDistanceToNow(new Date(resume.updated_at), { addSuffix: true })}</time>
-            {' · '}{resume.page_size === 'A4' ? 'A4' : 'US Letter'}
           </p>
+          {/* Neutral chip with a status dot: readable on both themes, and never covers the paper. */}
+          <div className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-2 py-0.5 font-medium tabular-nums text-foreground" aria-label={`ATS score ${score}%`}>
+              <span className={cn('size-1.5 rounded-full', DOT[scoreTone(score)])} aria-hidden />
+              ATS {score}%
+            </span>
+            <span>{resume.page_size === 'A4' ? 'A4' : 'US Letter'}</span>
+          </div>
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="relative -mr-1 shrink-0" aria-label={`More actions for ${resume.title}`} />}>

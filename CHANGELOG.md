@@ -7,6 +7,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [1.3.1] — 2026-12-06 (production) — Owner test fixes
+
+### Fixed
+- Login always shows Google's account chooser (`prompt=select_account`), also with a single signed-in account.
+- Dashboard: one way to create. The dashed card and the "New resume" button both open the same chooser (start blank or import a file); the card was creating a blank resume directly.
+- Leaving a resume that is still completely empty (no text anywhere, default title) asks first and discards it if confirmed, so the dashboard isn't filled with empty resumes.
+- The dashboard list refreshes after creating, deleting, duplicating or renaming, and when returning from the editor (it showed the old list until a reload).
+- ATS score on resume cards is a neutral chip with a status dot under the title (it overlapped the page edge and was hard to read in dark mode). The new-resume card has a surface background and a stronger border in both themes.
+
+### Changed
+- The theme switch is back in the editor header (icon menu: System, Light, Dark), so the theme can be changed without leaving the resume.
+
 ## [1.3.0] — 2026-12-06 (production) — Visual, UX & hierarchy overhaul
 
 Also ships 1.2.2 (design refresh and PDF layout refinement, below). No database changes since 1.2.0.

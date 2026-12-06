@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import type { SectionType, EntryContent } from '@/types/resume';
 import { createResumeWithSections, defaultSections, ensureProfile, type NewSection } from '@/lib/resumes/create';
@@ -14,7 +15,10 @@ export async function createResumeAction(): Promise<{ id: string } | { error: st
 
   await ensureProfile(db, user);
   // One transaction: a failure can't leave a resume with missing sections.
-  return createResumeWithSections(db, 'Untitled Resume', defaultSections());
+  const created = await createResumeWithSections(db, 'Untitled Resume', defaultSections());
+  // The dashboard list is rendered on the server: drop the client's cached copy.
+  if ('id' in created) revalidatePath('/dashboard');
+  return created;
 }
 
 export async function duplicateResumeAction(resumeId: string): Promise<{ id: string } | { error: string }> {
@@ -51,6 +55,7 @@ export async function duplicateResumeAction(resumeId: string): Promise<{ id: str
   await db.from('resumes')
     .update({ template_id: src.template_id, page_size: src.page_size, font: src.font })
     .eq('id', created.id);
+  revalidatePath('/dashboard');
   return created;
 }
 
@@ -64,6 +69,7 @@ export async function deleteResumeAction(resumeId: string): Promise<{ ok: boolea
   if (error) return { error: error.message };
   // Under RLS, 0 rows means "not found or not yours": report it instead of pretending it worked.
   if (!data?.length) return { error: 'Resume not found' };
+  revalidatePath('/dashboard');
   return { ok: true };
 }
 
@@ -82,5 +88,6 @@ export async function renameResumeAction(resumeId: string, title: string): Promi
 
   if (error) return { error: error.message };
   if (!data?.length) return { error: 'Resume not found' };
+  revalidatePath('/dashboard');
   return { ok: true };
 }

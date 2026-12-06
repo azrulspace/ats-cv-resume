@@ -118,3 +118,16 @@ export const SECTION_DESCRIPTIONS: Record<string, string> = {
   references: 'People who can vouch for your work, with their consent.',
   custom: 'Anything else that strengthens your application.',
 };
+
+function hasText(value: unknown): boolean {
+  if (typeof value === 'string') return value.trim().length > 0;
+  if (Array.isArray(value)) return value.some(hasText);
+  if (value && typeof value === 'object') return Object.values(value).some(hasText);
+  return false;
+}
+
+/** True while nothing has been typed anywhere: no text in any entry and the title is still the default. */
+export function isResumeEmpty(resume: Resume): boolean {
+  if (resume.title.trim() !== 'Untitled Resume') return false;
+  return !resume.sections.some(s => s.entries.some(e => hasText(e.content)));
+}

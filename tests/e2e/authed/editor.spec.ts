@@ -65,7 +65,7 @@ const bulletValues = (scope: Locator) => scope.getByRole('textbox', { name: /^Bu
 
 test('create a resume from the dashboard (user session, no admin key)', async ({ page }) => {
   await page.goto('/dashboard');
-  await page.getByRole('button', { name: 'New resume' }).click();
+  await page.getByRole('button', { name: 'New resume', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: /Start from scratch/ }).click();
   await expect(page).toHaveURL(/\/resume\/[0-9a-f-]{36}\/edit$/, { timeout: 30_000 });
   resumeId = page.url().split('/').at(-2)!;

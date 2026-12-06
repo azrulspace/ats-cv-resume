@@ -26,6 +26,8 @@ function LoginContent() {
       provider: 'google',
       options: {
         redirectTo: `${window.location.origin}/auth/callback`,
+        // Always show Google's account chooser, also when the browser has a single signed-in account.
+        queryParams: { prompt: 'select_account' },
       },
     });
 

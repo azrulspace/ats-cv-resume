@@ -6,7 +6,7 @@
 
 [**Open the app →**](https://ordalincv.vercel.app)
 
-![Version](https://img.shields.io/badge/version-1.3.0-171717)
+![Version](https://img.shields.io/badge/version-1.3.1-171717)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)
 ![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
@@ -318,6 +318,7 @@ The full details are in [CHANGELOG.md](CHANGELOG.md).
 
 | Version | Date | Highlights |
 |---|---|---|
+| **1.3.1** | 2026-12-06 | **Fixes from owner testing:** Google account chooser on every sign-in, one "New resume" chooser on the dashboard, empty resumes are not kept, dashboard list always fresh, clearer ATS chip and new-resume card, theme switch back in the editor. |
 | **1.3.0** | 2026-12-06 | **Visual and UX overhaul:** calmer editor header with an ATS score popover, section headers, entry cards with menus, lighter bullet editing, skill tags, writing tips in a side sheet, a real preview canvas, and a dashboard with real page thumbnails, search and sort. |
 | **1.2.2** | 2026-12-06 | **Layout refinement:** clearer PDF header, page breaks that keep headings and entries together, no hyphenation, GitHub and other links in the PDF, one spacing system for preview and PDF. **New look:** Ordalincv design system (Vercel-inspired, original artwork), **Light / Dark / System themes** with the CV paper always white, a redesigned landing page (illustrations, product demos, FAQ), new logo and name. Import: *Try again* and *Remove*. Accessibility: contrast and keyboard fixes. |
 | **1.2.0** | 2026-12-06 | **Import** existing PDF/DOCX resumes (rule-based reader, optional Claude AI and OCR, never invents content, original files deleted). **Writing tips** for Summary and Work Experience. **Drag and drop** for sections, entries and bullets (mouse, touch, keyboard). **Autosave v2** (only changes, retry, offline state). **Paginated preview** that matches the PDF, 20/40/40 desktop layout. **Phone layout** for the builder. Security: no admin key, transactional creation, safe redirects. Faster editor loading and a code cleanup. |
