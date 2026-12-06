@@ -4,10 +4,25 @@ import { test, expect } from '@playwright/test';
 
 test('landing page shows the product and links to sign-in', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('actually get interviews');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Build a CV that moves you forward');
   // Button-styled links are real links (finding F18 fixed).
-  await page.getByRole('link', { name: /Start Building Free/ }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Create your CV' }).first().click();
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test('landing page anchors exist and the theme switch keeps the choice after reload', async ({ page }) => {
+  await page.goto('/');
+  for (const id of ['product', 'how-it-works', 'features', 'faq', 'writing-tips']) {
+    await expect(page.locator(`#${id}`)).toHaveCount(1);
+  }
+  const toggle = page.getByRole('radiogroup', { name: 'Theme' }).first();
+  if (await toggle.isVisible()) {
+    await toggle.getByRole('radio', { name: 'Dark' }).click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await page.reload();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await expect(page.getByRole('radiogroup', { name: 'Theme' }).first().getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
+  }
 });
 
 test('login page offers Google sign-in and its logo links home', async ({ page }) => {

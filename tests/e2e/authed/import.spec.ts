@@ -100,6 +100,9 @@ test('a scanned PDF without AI reading is refused clearly and its file deleted',
   await importFile(page, 'resume-scanned.pdf');
   await expect(page.getByRole('alert')).toContainText(/scanned image|isn’t available/, { timeout: 60_000 });
   await expect(page.getByTestId('import-step-extracting')).toHaveAttribute('data-state', 'failed');
+  // Recovery: retry the same file or choose another.
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose another file' })).toBeVisible();
   const { data } = await session.supabase.from('import_jobs').select('*')
     .eq('file_name', 'resume-scanned.pdf').order('created_at', { ascending: false }).limit(1).single();
   expect(data!.status).toBe('failed');
@@ -122,6 +125,14 @@ test('unsupported files are rejected before upload', async ({ page }) => {
   await openImport(page);
   await page.getByTestId('import-file-input').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
   await expect(page.getByRole('alert')).toContainText('Upload a PDF or Word (.docx) file');
+  await expect(page.getByRole('button', { name: 'Import resume' })).toBeDisabled();
+});
+
+test('a chosen file can be removed before importing', async ({ page }) => {
+  await openImport(page);
+  await page.getByTestId('import-file-input').setInputFiles('tests/fixtures/import/resume-en.pdf');
+  await page.getByRole('button', { name: 'Remove resume-en.pdf' }).click();
+  await expect(page.getByText('Drop your resume here')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Import resume' })).toBeDisabled();
 });
 

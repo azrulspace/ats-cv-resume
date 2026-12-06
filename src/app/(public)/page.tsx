@@ -1,179 +1,300 @@
+import Link from 'next/link';
+import {
+  ArrowRightIcon, ChevronDownIcon, FileDownIcon, FileUpIcon, GripVerticalIcon, KeyboardIcon,
+  LayoutListIcon, MonitorSmartphoneIcon, MoonIcon, RulerIcon, SaveIcon, ShieldCheckIcon,
+} from 'lucide-react';
 import { LinkButton } from '@/components/ui/link-button';
-import { FileText, ArrowRight, Zap, Download, Eye, Shield, CheckCircle2 } from 'lucide-react';
+import Logo from '@/components/brand/Logo';
+import ThemeToggle from '@/components/theme/ThemeToggle';
+import { StructuredPage, FileLifecycle } from '@/components/landing/Illustrations';
+import { Dissolve, ImportDemo, ReorderDemo, WritingDemo } from '@/components/landing/Demos';
+import { cn } from '@/lib/utils';
+import pkg from '../../../package.json';
+
+// Copy: docs/version 1.2.2/02-LANDING-PAGE-CONTENT-V1.2.md, adjusted so every claim matches shipped behavior.
+
+const NAV = [
+  { href: '#product', label: 'Product' },
+  { href: '#how-it-works', label: 'How it works' },
+  { href: '#features', label: 'Features' },
+  { href: '#faq', label: 'FAQ' },
+];
+
+const capsule = 'h-10 rounded-full px-4 text-base font-medium';
+const chapterHeading = 'text-[32px] leading-[1.05] sm:text-[44px] lg:text-[56px] lg:leading-none font-[450] tracking-[-0.06em] text-balance';
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-background">
-      {/* Nav */}
-      <nav className="border-b border-border bg-background/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-2 font-semibold">
-            <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
-              <FileText className="w-4 h-4 text-primary-foreground" />
-            </div>
-            <span className="text-sm">ResumeATS</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <LinkButton href="/login" variant="ghost" size="sm">Sign in</LinkButton>
-            <LinkButton href="/login" size="sm">Get Started Free</LinkButton>
-          </div>
-        </div>
-      </nav>
+    <div className="min-h-dvh bg-background text-foreground">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:text-sm">
+        Skip to content
+      </a>
 
-      {/* Hero */}
-      <main>
-        <section className="max-w-5xl mx-auto px-4 pt-20 pb-16 text-center">
-          <div className="inline-flex items-center gap-2 bg-primary/10 text-primary text-xs font-semibold px-3 py-1.5 rounded-full mb-6 border border-primary/20">
-            <Zap className="w-3 h-3" />
-            <span>ATS-Optimized • Harvard Style • Free to Use</span>
+      <header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur supports-backdrop-filter:bg-background/70">
+        <nav aria-label="Main" className="mx-auto flex h-16 max-w-[1448px] items-center gap-6 px-4 sm:px-6">
+          <Link href="/" aria-label="Ordalincv home" className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Logo />
+          </Link>
+          <ul className="hidden items-center gap-1 md:flex">
+            {NAV.map(item => (
+              <li key={item.href}>
+                <a href={item.href} className="rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  {item.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle className="hidden sm:inline-flex" />
+            <LinkButton href="/login" variant="outline" className="h-8 rounded-md px-2.5 text-sm">Log in</LinkButton>
+            <LinkButton href="/login" className="h-8 rounded-md px-2.5 text-sm">Create your CV</LinkButton>
           </div>
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-foreground mb-5 leading-tight tracking-tight">
-            Build resumes that<br />
-            <span className="text-primary">actually get interviews</span>
-          </h1>
-          <p className="text-muted-foreground text-lg sm:text-xl mb-8 max-w-2xl mx-auto leading-relaxed">
-            Create professional, Harvard-style resumes with live ATS scoring, real-time preview, and one-click PDF export — all in your browser.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
-            <LinkButton href="/login" size="lg" className="gap-2 px-6">
-              Start Building Free
-              <ArrowRight className="w-4 h-4" />
-            </LinkButton>
-            <p className="text-xs text-muted-foreground">No account required · Google sign in · Takes 2 minutes</p>
+        </nav>
+      </header>
+
+      <main id="main">
+        {/* Hero: promise · paper object · utility rail */}
+        <section className="mx-auto grid max-w-[1448px] items-center gap-10 px-4 pb-16 pt-14 sm:px-6 lg:min-h-[760px] lg:grid-cols-[minmax(0,444px)_minmax(0,1fr)_220px] lg:gap-8 lg:py-0">
+          <div>
+            <p className="mb-5 text-sm text-muted-foreground">A clearer way to build your CV</p>
+            <h1 className="text-[44px] leading-none font-normal tracking-[-0.06em] text-balance sm:text-[56px] lg:text-[64px]">
+              Build a CV that moves you forward.
+            </h1>
+            <p className="mt-6 text-lg leading-7 text-muted-foreground">
+              Create a structured, professional CV from a blank page or bring in the experience you already have.
+              Edit every detail and keep your story in your hands.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <LinkButton href="/login" className={capsule}>Create your CV</LinkButton>
+              <LinkButton href="#how-it-works" variant="outline" className={cn(capsule, 'bg-card')}>Explore how it works</LinkButton>
+            </div>
           </div>
+
+          <div className="mx-auto w-full max-w-[420px] lg:max-w-[480px]">
+            <StructuredPage className="h-auto w-full" />
+          </div>
+
+          <ul className="grid gap-5 border-t border-border pt-6 text-base sm:grid-cols-3 lg:grid-cols-1 lg:border-t-0 lg:border-l lg:pl-6 lg:pt-0">
+            {['Start fresh or import an existing CV.', 'Shape every section around your experience.', 'Export a document ready for your next step.'].map((line, i) => (
+              <li key={line} className="flex gap-3">
+                <span className="font-mono text-xs leading-6 text-numbering">0{i + 1}</span>
+                <span>{line}</span>
+              </li>
+            ))}
+          </ul>
         </section>
 
-        {/* Resume preview mockup */}
-        <section className="max-w-5xl mx-auto px-4 pb-16">
-          <div className="relative rounded-2xl border border-border bg-muted/30 p-6 overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background/60 pointer-events-none z-10" />
-            <div className="flex gap-4 items-start">
-              {/* Sidebar mock */}
-              <div className="w-40 shrink-0 space-y-1 hidden sm:block">
-                {['Personal Info', 'Summary', 'Experience', 'Education', 'Projects', 'Skills'].map((s, i) => (
-                  <div key={s} className={`rounded-md px-2.5 py-1.5 text-xs font-medium ${i === 2 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>{s}</div>
-                ))}
-              </div>
-              {/* Editor mock */}
-              <div className="flex-1 space-y-3 min-w-0">
-                <div className="h-6 bg-muted rounded w-32" />
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="h-8 bg-muted rounded" />
-                  <div className="h-8 bg-muted rounded" />
-                </div>
-                <div className="h-8 bg-muted rounded" />
-                <div className="h-8 bg-muted rounded w-3/4" />
-                <div className="rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 p-2.5">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-xs font-semibold text-green-700 dark:text-green-400">Resume Score</span>
-                    <span className="text-sm font-bold text-green-600 dark:text-green-400">87%</span>
+        {/* Capability showcases: demonstration + proof rail, alternating */}
+        <div id="product" className="scroll-mt-20">
+          <Showcase
+            heading="Start with the experience you already have."
+            body="Bring an existing PDF or Word (.docx) file into your workspace, up to 10 MB and 10 pages. Or start with a blank CV and build it one section at a time."
+            points={['Import an existing document.', 'Review every imported detail in the editor.', 'Nothing is invented: what isn’t in your file stays empty.']}
+            demo={<ImportDemo />}
+          />
+          <Showcase
+            reverse
+            heading="Shape your experience, section by section."
+            body="Organize your professional summary, work history, education, skills and other details in a structure that is easy to review and edit."
+            points={['Reorder sections to fit your story.', 'Arrange entries within each section.', 'Refine bullet points without losing their context.']}
+            demo={<ReorderDemo />}
+          />
+          <Showcase
+            id="writing-tips"
+            heading="Know what to write next."
+            body="Focused writing tips beside Professional Summary and Work Experience help you say clearly what you did. They never write into your CV."
+            points={['Build a summary around identity, expertise and impact.', 'Describe work through problem, responsibility, action and result.', 'Keep every statement grounded in your real experience.']}
+            demo={<WritingDemo />}
+          />
+        </div>
+
+        {/* Workflow */}
+        <section id="how-it-works" className="scroll-mt-20 mx-auto max-w-[1448px] px-4 py-24 sm:px-6 lg:py-36">
+          <p className="mb-4 text-sm text-muted-foreground">A simple workflow</p>
+          <h2 className={chapterHeading}>From your experience to a finished CV.</h2>
+          <ol className="relative mt-14 grid gap-px overflow-hidden rounded-[2px] border border-panel-edge bg-panel-edge sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ['Choose your starting point', 'Start from blank or upload an existing PDF or DOCX.', FileUpIcon],
+              ['Review your information', 'Check imported details and correct anything that needs attention.', LayoutListIcon],
+              ['Make it yours', 'Edit content, organize sections and refine each bullet.', GripVerticalIcon],
+              ['Export your CV', 'Download a PDF or Word file and review the final result.', FileDownIcon],
+            ].map(([title, text, Icon], i) => {
+              const StepIcon = Icon as typeof FileUpIcon;
+              return (
+                <li key={title as string} className="flex flex-col gap-10 bg-background p-6">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs text-numbering">0{i + 1}</span>
+                    <StepIcon className="size-4 text-muted-foreground" aria-hidden />
                   </div>
-                  <div className="h-1.5 bg-green-200 dark:bg-green-800 rounded-full overflow-hidden">
-                    <div className="h-full bg-green-500 rounded-full w-[87%]" />
+                  <div>
+                    <h3 className="text-xl font-[450] tracking-[-0.03em]">{title as string}</h3>
+                    <p className="mt-2 text-sm leading-5 text-muted-foreground">{text as string}</p>
                   </div>
-                  <p className="text-xs text-green-600 dark:text-green-400 mt-1 font-medium">All ATS checks passed!</p>
-                </div>
-              </div>
-              {/* Preview mock */}
-              <div className="w-48 shrink-0 hidden lg:block">
-                <div className="bg-white rounded-lg shadow-md p-3 text-[6px] leading-tight font-mono text-gray-800 border border-gray-100">
-                  <div className="text-center mb-1.5">
-                    <div className="text-[9px] font-bold">JANE SMITH</div>
-                    <div className="text-gray-500">Senior Software Engineer</div>
-                    <div className="text-gray-400">jane@email.com • LinkedIn</div>
-                  </div>
-                  <div className="border-t border-gray-800 mb-1" />
-                  <div className="font-bold uppercase tracking-wide border-b border-gray-800 mb-0.5">Experience</div>
-                  <div className="flex justify-between font-semibold">
-                    <span>Lead Engineer</span><span className="text-gray-500">2021–Now</span>
-                  </div>
-                  <div className="text-gray-500 mb-0.5">Acme Corp, SF</div>
-                  <div>• Led team of 8 engineers</div>
-                  <div>• Reduced latency 40%</div>
-                  <div className="mt-1 font-bold uppercase tracking-wide border-b border-gray-800 mb-0.5">Skills</div>
-                  <div><b>Languages:</b> TypeScript, Go</div>
-                  <div><b>Tools:</b> React, Next.js</div>
-                </div>
-              </div>
-            </div>
-          </div>
+                </li>
+              );
+            })}
+          </ol>
         </section>
 
         {/* Features */}
-        <section className="max-w-5xl mx-auto px-4 pb-16">
-          <h2 className="text-2xl font-bold text-center mb-10">Everything you need to land the job</h2>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <section id="features" className="scroll-mt-20 mx-auto max-w-[1448px] px-4 pb-24 sm:px-6 lg:pb-36">
+          <div className="grid gap-6 lg:grid-cols-2 lg:items-end">
+            <h2 className={chapterHeading}>Everything a clear CV needs.</h2>
+            <p className="text-lg leading-7 text-muted-foreground lg:max-w-md lg:justify-self-end">
+              A single-column document that reads cleanly for people and applicant tracking systems, with the tools to keep it tidy.
+            </p>
+          </div>
+          <ul className="mt-12 grid gap-px overflow-hidden rounded-[2px] border border-panel-edge bg-panel-edge sm:grid-cols-2 lg:grid-cols-4">
             {[
-              {
-                icon: Shield,
-                title: 'Live ATS Score',
-                desc: 'Get instant feedback as you type. Know exactly what ATS systems see before you apply.',
-                color: 'text-green-600',
-              },
-              {
-                icon: Eye,
-                title: 'Live Preview',
-                desc: 'See your resume update in real time with accurate page layout and font rendering.',
-                color: 'text-blue-600',
-              },
-              {
-                icon: Download,
-                title: 'PDF & Word Export',
-                desc: 'Download pixel-perfect PDF or editable DOCX with one click. No watermarks.',
-                color: 'text-purple-600',
-              },
-              {
-                icon: FileText,
-                title: 'Harvard-Style Format',
-                desc: 'Single-column layout trusted by top employers, optimized for both humans and ATS.',
-                color: 'text-orange-600',
-              },
-              {
-                icon: Zap,
-                title: 'Autosave',
-                desc: 'Your work is saved automatically. Resume from any device, never lose progress.',
-                color: 'text-yellow-600',
-              },
-              {
-                icon: CheckCircle2,
-                title: '14 Section Types',
-                desc: 'Experience, education, skills, projects, certifications, languages, and more.',
-                color: 'text-teal-600',
-              },
-            ].map(f => (
-              <div key={f.title} className="bg-card border border-border rounded-xl p-5 hover:shadow-sm transition-shadow">
-                <f.icon className={`w-5 h-5 mb-3 ${f.color}`} />
-                <h3 className="font-semibold text-sm mb-1.5">{f.title}</h3>
-                <p className="text-muted-foreground text-xs leading-relaxed">{f.desc}</p>
-              </div>
+              [LayoutListIcon, '14 section types', 'From Personal Information to Publications, References and a custom section. Show or hide any of them.'],
+              [GripVerticalIcon, 'Drag and drop', 'Sections, entries and bullets, with a mouse, touch or the keyboard.'],
+              [SaveIcon, 'Autosave', 'Saves only what changed, retries on its own and tells you when something wasn’t saved.'],
+              [RulerIcon, 'Real pages', 'The preview splits into A4 or US Letter sheets with the same margins as the PDF.'],
+              [FileDownIcon, 'PDF and DOCX', 'Both files show the same sections, in the same order, as the preview.'],
+              [ShieldCheckIcon, 'Resume checks', 'A completion score with errors, warnings and tips as you type.'],
+              [MonitorSmartphoneIcon, 'Desktop and phone', 'Three columns on a computer; one full-width view with a bottom bar on a phone.'],
+              [MoonIcon, 'Light and dark', 'Choose a theme for the app. Your CV stays a white page either way.'],
+            ].map(([Icon, title, text]) => {
+              const FeatureIcon = Icon as typeof SaveIcon;
+              return (
+                <li key={title as string} className="bg-background p-6">
+                  <FeatureIcon className="size-4" aria-hidden />
+                  <h3 className="mt-6 text-base font-medium">{title as string}</h3>
+                  <p className="mt-1.5 text-sm leading-5 text-muted-foreground">{text as string}</p>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+            <KeyboardIcon className="size-3.5" aria-hidden /> Keyboard reordering: focus a handle, press Space, move with the arrow keys, press Space to drop.
+          </p>
+        </section>
+
+        {/* Trust: contained dark inset (claims verified: RLS, private bucket, verified deletion, AI opt-in) */}
+        <section className="mx-auto max-w-[1448px] px-4 sm:px-6">
+          <div className="grid gap-12 rounded-[2px] border border-[#2e2e2e] bg-[#0a0a0a] px-6 py-16 text-[#ededed] sm:px-12 lg:grid-cols-[1fr_1fr] lg:px-16 lg:py-28">
+            <div>
+              <p className="mb-4 text-sm text-[#a1a1a1]">Your information matters</p>
+              <h2 className="text-[40px] leading-none font-[450] tracking-[-0.06em] sm:text-[56px] lg:text-[64px]">Your CV stays yours.</h2>
+              <FileLifecycle className="mt-10 h-auto w-full max-w-[320px]" />
+            </div>
+            <ul className="space-y-10 self-center">
+              {[
+                ['Private to your account', 'Database rules let only your signed-in account open or change your CVs.'],
+                ['Temporary source files', 'An uploaded original is kept in private storage only while it is read. Then it is deleted, and the deletion is checked.'],
+                ['AI only when you ask', 'Basic reading runs on our server. Your file goes to an AI reader only if you tick “Use AI to read my resume”. CV content is never written to logs.'],
+                ['Clear processing states', 'The import shows the step it is really on, and says plainly when a file can’t be read.'],
+              ].map(([title, text]) => (
+                <li key={title}>
+                  <h3 className="text-lg font-[450] text-[#ededed]">{title}</h3>
+                  <p className="mt-2 text-base leading-6 text-[#a1a1a1]">{text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section id="faq" className="scroll-mt-20 mx-auto grid max-w-[1448px] gap-10 px-4 py-24 sm:px-6 lg:grid-cols-[1fr_2fr] lg:py-36">
+          <h2 className={chapterHeading}>Questions</h2>
+          <div className="divide-y divide-border border-y border-border">
+            {FAQ.map(([q, a], i) => (
+              <details key={q} open={i === 0} className="group">
+                <summary className="grid cursor-pointer list-none grid-cols-[2.5rem_1fr_auto] items-start gap-4 px-1 py-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                  <span className="font-mono text-sm leading-8 text-numbering">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="text-lg leading-8 sm:text-xl">{q}</span>
+                  <ChevronDownIcon className="mt-2 size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+                </summary>
+                <p className="pb-6 pl-[3.5rem] pr-8 text-base leading-6 text-muted-foreground">{a}</p>
+              </details>
             ))}
           </div>
         </section>
 
-        {/* CTA */}
-        <section className="max-w-5xl mx-auto px-4 pb-20">
-          <div className="bg-primary rounded-2xl px-8 py-12 text-center text-primary-foreground">
-            <h2 className="text-2xl sm:text-3xl font-bold mb-3">Ready to build your resume?</h2>
-            <p className="text-primary-foreground/80 mb-6 text-sm">Join thousands of job seekers building ATS-ready resumes.</p>
-            <LinkButton href="/login"
-              variant="secondary"
-              size="lg"
-              className="gap-2 font-semibold"
-            >
-              Get Started Free
-              <ArrowRight className="w-4 h-4" />
-            </LinkButton>
+        {/* Closing call */}
+        <section className="mx-auto max-w-[1448px] px-4 py-28 text-center sm:px-6 lg:py-[200px]">
+          <h2 className={cn(chapterHeading, 'mx-auto max-w-3xl')}>Make your next CV a clearer one.</h2>
+          <p className="mx-auto mt-6 max-w-md text-lg leading-7 text-muted-foreground">
+            Start with a blank page or bring your current CV. The next edit is yours.
+          </p>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <LinkButton href="/login" className={capsule}>Create your CV</LinkButton>
+            <LinkButton href="#main" variant="outline" className={cn(capsule, 'bg-card')}>Back to product</LinkButton>
           </div>
         </section>
       </main>
 
-      {/* Footer */}
       <footer className="border-t border-border">
-        <div className="max-w-6xl mx-auto px-4 h-12 flex items-center justify-between">
-          <span className="text-xs text-muted-foreground">© 2026 ResumeATS</span>
-          <span className="text-xs text-muted-foreground">Built for job seekers everywhere</span>
+        <div className="mx-auto grid max-w-[1448px] gap-10 px-4 py-14 sm:px-6 md:grid-cols-[2fr_1fr_1fr_1fr]">
+          <div>
+            <Logo />
+            <p className="mt-3 max-w-xs text-sm text-muted-foreground">Build a CV that moves you forward.</p>
+            <ThemeToggle className="mt-6 sm:hidden" />
+          </div>
+          {FOOTER.map(([group, links]) => (
+            <nav key={group} aria-label={group}>
+              <h2 className="text-sm font-medium">{group}</h2>
+              <ul className="mt-3 space-y-2">
+                {links.map(([label, href]) => (
+                  <li key={label}>
+                    <a href={href} className="text-sm text-muted-foreground transition-colors hover:text-foreground">{label}</a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+        </div>
+        <div className="mx-auto flex max-w-[1448px] flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-6 text-xs text-muted-foreground sm:px-6">
+          <span>© 2026 Ordalincv</span>
+          <span className="flex items-center gap-2 font-mono text-status">
+            <span className="size-1.5 rounded-full bg-status" aria-hidden /> Ordalincv v{pkg.version}
+          </span>
         </div>
       </footer>
     </div>
   );
 }
+
+function Showcase({ id, heading, body, points, demo, reverse = false }: {
+  id?: string; heading: string; body: string; points: string[]; demo: React.ReactNode; reverse?: boolean;
+}) {
+  return (
+    <section id={id} className="scroll-mt-20 mx-auto max-w-[1448px] px-4 py-20 sm:px-6 lg:py-28">
+      <h2 className={cn(chapterHeading, 'max-w-3xl')}>{heading}</h2>
+      <div className={cn('mt-11 grid items-center gap-10 lg:grid-cols-[minmax(0,2.75fr)_minmax(0,1fr)]', reverse && 'lg:grid-cols-[minmax(0,1fr)_minmax(0,2.75fr)]')}>
+        <div className={cn('relative rounded-[2px] border border-panel-edge bg-background p-4 sm:p-8', reverse && 'lg:order-2')}>
+          {demo}
+          <Dissolve />
+        </div>
+        <div className={cn(reverse && 'lg:order-1')}>
+          <p className="text-2xl leading-8 font-[450] tracking-[-0.04em]">{body}</p>
+          <ul className="mt-10 space-y-3">
+            {points.map(point => (
+              <li key={point} className="flex gap-2.5 text-sm leading-5">
+                <ArrowRightIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                {point}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const FAQ: [string, string][] = [
+  ['Can I start from a blank CV?', 'Yes. Choose “Start from scratch” to open an empty CV with the core sections ready to fill in.'],
+  ['Can I upload an existing CV?', 'Yes. Upload a PDF or Word (.docx) file of up to 10 MB and 10 pages. Ordalincv reads it and opens the result in the editor.'],
+  ['Can Ordalincv read a scanned PDF?', 'Only when AI reading is available and you tick “Use AI to read my resume”. Without it, the import tells you the scanned file can’t be read, and you can start from scratch instead.'],
+  ['Can I edit information after importing?', 'Yes. Imported information opens in the resume builder with a review note, so you can check and change every section.'],
+  ['Can I change the order of my CV sections?', 'Yes. You can reorder sections, entries within a section and bullet points within an entry, with a mouse, touch or the keyboard. Personal Information always stays first.'],
+  ['Will my CV preview turn dark when I use Dark Mode?', 'No. The app can be light or dark, while the CV preview stays a white paper page, and the PDF and DOCX files never change with the theme.'],
+  ['Does the system write achievements or metrics for me?', 'No. Import only copies what is in your file, and anything the AI returns that isn’t in the file is removed. Writing tips explain how to describe your real experience; they never insert text.'],
+  ['What happens to an uploaded original file?', 'It is stored privately while it is read, then deleted as soon as the import finishes, whether it succeeds or fails, and the deletion is checked. Only the CV details are kept.'],
+];
+
+const FOOTER: [string, [string, string][]][] = [
+  ['Product', [['Create your CV', '/login'], ['Import a CV', '#product'], ['Features', '#features']]],
+  ['Resources', [['How it works', '#how-it-works'], ['Writing tips', '#writing-tips'], ['FAQ', '#faq']]],
+  ['Account', [['Log in', '/login']]],
+];

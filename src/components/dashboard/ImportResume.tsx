@@ -182,9 +182,11 @@ export default function ImportResume({ onCancel }: { onCancel: () => void }) {
           )}
         </div>
         {phase === 'failed' && (
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={onCancel}>Back</Button>
-            <Button onClick={() => { setPhase('choose'); setFile(null); }}>Try another file</Button>
+            <Button variant="outline" onClick={() => { setPhase('choose'); setFile(null); }}>Choose another file</Button>
+            {/* A new job with the same file; the failed job created no resume, so nothing is duplicated. */}
+            {file && <Button onClick={start}>Try again</Button>}
           </div>
         )}
       </div>
@@ -201,13 +203,20 @@ export default function ImportResume({ onCancel }: { onCancel: () => void }) {
           dragOver ? 'border-primary bg-primary/5' : 'border-border')}
       >
         <FileUpIcon className="size-8 mx-auto text-muted-foreground mb-2" aria-hidden />
-        <p className="text-sm font-medium">{file ? file.name : 'Drop your resume here'}</p>
+        <p className="text-sm font-medium break-all" aria-live="polite">{file ? file.name : 'Drop your resume here'}</p>
         <p className="text-xs text-muted-foreground mt-1">
           {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : 'PDF or Word (.docx), up to 10 MB and 10 pages'}
         </p>
-        <Button variant="outline" size="sm" className="mt-3" onClick={() => inputRef.current?.click()}>
-          {file ? 'Choose another file' : 'Choose file'}
-        </Button>
+        <div className="mt-3 flex justify-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => inputRef.current?.click()}>
+            {file ? 'Choose another file' : 'Choose file'}
+          </Button>
+          {file && (
+            <Button variant="ghost" size="sm" onClick={() => setFile(null)} aria-label={`Remove ${file.name}`}>
+              Remove
+            </Button>
+          )}
+        </div>
         <input
           ref={inputRef}
           type="file"
@@ -235,7 +244,7 @@ export default function ImportResume({ onCancel }: { onCancel: () => void }) {
           {aiAvailable === false
             ? 'AI reading isn’t set up yet. Basic reading will be used; scanned PDFs can’t be read.'
             : 'If ticked, your resume’s text (or the file itself, if it’s a scanned PDF) is sent to Anthropic’s Claude to find your details. Anthropic doesn’t use it to train its models. If not ticked, we use basic reading only, and scanned PDFs can’t be read.'}
-          {' '}Your original file is stored privately and deleted as soon as the import finishes (always within 1 hour). Only the resume details are kept.
+          {' '}Your original file is stored privately and deleted as soon as the import finishes, whether it succeeds or fails. Only the resume details are kept.
         </p>
       </div>
 
