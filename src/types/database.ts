@@ -88,7 +88,15 @@ export interface Database {
           is_collapsed?: boolean;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'resume_sections_resume_id_fkey';
+            columns: ['resume_id'];
+            isOneToOne: false;
+            referencedRelation: 'resumes';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       import_jobs: {
         Row: {

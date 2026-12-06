@@ -1,64 +1,57 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
 import { createResumeAction, duplicateResumeAction, deleteResumeAction, renameResumeAction } from '@/app/(auth)/dashboard/actions';
+import { downloadPdf } from '@/lib/export/pdfExport';
+import { calculateCompletion } from '@/lib/resumeHelpers';
+import { scoreTone } from '@/components/resume/builder/AtsScore';
+import DocumentThumbnail from '@/components/resume/preview/DocumentThumbnail';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import NewResumeDialog from './NewResumeDialog';
-import { Plus, MoreHorizontal, Pencil, Copy, Trash2, ExternalLink, Clock, AlertCircle } from 'lucide-react';
+import { AlertCircle, Copy, Download, FileText, MoreHorizontal, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import type { Resume } from '@/types/resume';
 
-interface ResumeItem {
-  id: string;
-  title: string;
-  page_size: string;
-  created_at: string;
-  updated_at: string;
-}
+type SortKey = 'edited' | 'name' | 'created';
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: 'edited', label: 'Last edited' },
+  { value: 'name', label: 'Name' },
+  { value: 'created', label: 'Created' },
+];
+const TONE = { success: 'bg-success/10 text-success', warning: 'bg-warning/10 text-warning', danger: 'bg-danger/10 text-danger' } as const;
 
 interface DashboardClientProps {
-  initialResumes: ResumeItem[];
-  userId: string;
+  initialResumes: Resume[];
+  firstName: string | null;
 }
 
-function RelativeTime({ date }: { date: string }) {
-  // Server and browser clocks can differ by a few seconds, so the text may differ on hydration.
-  return (
-    <span className="text-xs text-muted-foreground flex items-center gap-1">
-      <Clock className="w-3 h-3" />
-      <time dateTime={date} suppressHydrationWarning>
-        {formatDistanceToNow(new Date(date), { addSuffix: true })}
-      </time>
-    </span>
-  );
-}
-
-export default function DashboardClient({ initialResumes }: DashboardClientProps) {
+export default function DashboardClient({ initialResumes, firstName }: DashboardClientProps) {
   const router = useRouter();
   const [resumes, setResumes] = useState(initialResumes);
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<SortKey>('edited');
   const [creating, setCreating] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Resume | null>(null);
   const [renameId, setRenameId] = useState<string | null>(null);
   const [renamingTitle, setRenamingTitle] = useState('');
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = q ? resumes.filter(r => r.title.toLowerCase().includes(q)) : resumes.slice();
+    return list.sort((a, b) =>
+      sort === 'name' ? a.title.localeCompare(b.title)
+      : sort === 'created' ? b.created_at.localeCompare(a.created_at)
+      : b.updated_at.localeCompare(a.updated_at));
+  }, [resumes, query, sort]);
 
   const handleCreate = async () => {
     setCreating(true);
@@ -74,157 +67,133 @@ export default function DashboardClient({ initialResumes }: DashboardClientProps
   };
 
   const handleDelete = async () => {
-    if (!deleteId) return;
-    const result = await deleteResumeAction(deleteId);
-    if ('ok' in result) {
-      setResumes(prev => prev.filter(r => r.id !== deleteId));
-    }
-    setDeleteId(null);
+    if (!deleteTarget) return;
+    const result = await deleteResumeAction(deleteTarget.id);
+    if ('ok' in result) setResumes(prev => prev.filter(r => r.id !== deleteTarget.id));
+    setDeleteTarget(null);
   };
 
   const handleDuplicate = async (resumeId: string) => {
     const result = await duplicateResumeAction(resumeId);
-    if ('id' in result) {
-      router.push(`/resume/${result.id}/edit`);
-    }
+    if ('id' in result) router.push(`/resume/${result.id}/edit`);
   };
 
   const handleRename = async () => {
     if (!renameId || !renamingTitle.trim()) return;
     const result = await renameResumeAction(renameId, renamingTitle.trim());
-    if ('ok' in result) {
-      setResumes(prev => prev.map(r => r.id === renameId ? { ...r, title: renamingTitle.trim() } : r));
-    }
+    if ('ok' in result) setResumes(prev => prev.map(r => (r.id === renameId ? { ...r, title: renamingTitle.trim() } : r)));
     setRenameId(null);
   };
 
   return (
     <>
+      {/* Page header */}
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          {firstName && <p className="mb-1 text-sm text-muted-foreground">Welcome back, {firstName}</p>}
+          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-[-0.02em]">
+            Your resumes
+            <span className="rounded-full border border-border bg-surface-subtle px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground" aria-label={`${resumes.length} resumes`}>
+              {resumes.length}
+            </span>
+          </h1>
+        </div>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          {resumes.length > 0 && (
+            <>
+              <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-text-tertiary" aria-hidden />
+                <Input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search resumes" aria-label="Search resumes" className="pl-8" />
+              </div>
+              <Select value={sort} onValueChange={v => setSort(v as SortKey)} items={SORT_OPTIONS}>
+                <SelectTrigger className="w-36" aria-label="Sort by">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SORT_OPTIONS.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </>
+          )}
+          <Button onClick={() => setNewOpen(true)} disabled={creating} className="gap-1.5">
+            <Plus className="size-4" /> New resume
+          </Button>
+        </div>
+      </div>
+
       {createError && (
-        <div className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          <AlertCircle className="w-4 h-4 shrink-0" />
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
+          <AlertCircle className="size-4 shrink-0" />
           <span>Failed to create resume: {createError}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {/* Create new card */}
-        <button
-          onClick={() => setNewOpen(true)}
-          disabled={creating}
-          className="group h-48 rounded-xl border-2 border-dashed border-border hover:border-primary/50 hover:bg-muted/30 transition-all flex flex-col items-center justify-center gap-3 text-muted-foreground hover:text-foreground disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          {creating ? (
-            <div className="w-8 h-8 border-2 border-current border-t-transparent rounded-full animate-spin" />
-          ) : (
-            <>
-              <div className="w-12 h-12 rounded-full bg-muted group-hover:bg-primary/10 flex items-center justify-center transition-colors">
-                <Plus className="w-6 h-6" />
-              </div>
-              <span className="text-sm font-medium">Create New Resume</span>
-            </>
-          )}
-        </button>
-
-        {/* Resume cards */}
-        {resumes.map(resume => (
-          <Card key={resume.id} className="group h-48 hover:shadow-md transition-shadow cursor-pointer relative overflow-hidden">
-            <CardContent className="p-0 h-full flex flex-col">
-              {/* Preview area */}
-              <div
-                className="flex-1 bg-muted/20 flex items-center justify-center cursor-pointer"
-                onClick={() => router.push(`/resume/${resume.id}/edit`)}
-              >
-                {/* Thumbnail of a paper page: white in every app theme, like the preview. */}
-                <div aria-hidden className="resume-paper w-20 h-28 rounded-[2px] shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_2px_6px_rgba(0,0,0,0.12)] flex flex-col items-start justify-start p-2 gap-1">
-                  <div className="w-full h-1.5 bg-[#171717]/30 rounded-sm" />
-                  <div className="w-3/4 h-1 bg-[#171717]/15 rounded-sm" />
-                  <div className="w-full h-px bg-[#171717]/25 mt-1" />
-                  <div className="w-full h-1 bg-[#171717]/15 rounded-sm" />
-                  <div className="w-5/6 h-1 bg-[#171717]/15 rounded-sm" />
-                  <div className="w-4/6 h-1 bg-[#171717]/15 rounded-sm" />
-                  <div className="w-full h-px bg-[#171717]/25 mt-1" />
-                  <div className="w-full h-1 bg-[#171717]/15 rounded-sm" />
-                  <div className="w-3/4 h-1 bg-[#171717]/15 rounded-sm" />
-                </div>
-              </div>
-
-              {/* Info area */}
-              <div className="px-3 py-2.5 border-t border-border flex items-center justify-between">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium truncate">{resume.title}</p>
-                  <div className="mt-0.5">
-                    <RelativeTime date={resume.updated_at} />
-                  </div>
-                </div>
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                        onClick={e => e.stopPropagation()}
-                      />
-                    }
-                  >
-                    <MoreHorizontal className="w-4 h-4" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => router.push(`/resume/${resume.id}/edit`)}>
-                      <ExternalLink className="w-4 h-4 mr-2" /> Open
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => { setRenameId(resume.id); setRenamingTitle(resume.title); }}>
-                      <Pencil className="w-4 h-4 mr-2" /> Rename
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleDuplicate(resume.id)}>
-                      <Copy className="w-4 h-4 mr-2" /> Duplicate
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      className="text-destructive"
-                      onClick={() => setDeleteId(resume.id)}
-                    >
-                      <Trash2 className="w-4 h-4 mr-2" /> Delete
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {resumes.length === 0 ? (
+        <div className="flex flex-col items-center rounded-xl border border-dashed border-border px-6 py-20 text-center">
+          <span className="mb-4 flex size-12 items-center justify-center rounded-xl border border-border bg-card">
+            <FileText className="size-5 text-muted-foreground" aria-hidden />
+          </span>
+          <h2 className="text-lg font-semibold">No resumes yet</h2>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">Start from a blank page or import the resume you already have.</p>
+          <Button onClick={() => setNewOpen(true)} className="mt-6 gap-1.5">
+            <Plus className="size-4" /> Create your first resume
+          </Button>
+        </div>
+      ) : visible.length === 0 ? (
+        <p className="py-16 text-center text-sm text-muted-foreground">No resumes match “{query}”.</p>
+      ) : (
+        <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]">
+          <li>
+            <button
+              type="button"
+              onClick={handleCreate}
+              disabled={creating}
+              className="group flex h-full min-h-72 w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border text-muted-foreground transition-colors hover:border-edge-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-60"
+            >
+              <span className="flex size-10 items-center justify-center rounded-full border border-border bg-card transition-colors group-hover:border-edge-strong">
+                <Plus className="size-4" aria-hidden />
+              </span>
+              <span className="text-sm font-medium">{creating ? 'Creating…' : 'Blank resume'}</span>
+            </button>
+          </li>
+          {visible.map(resume => (
+            <ResumeCard
+              key={resume.id}
+              resume={resume}
+              onRename={() => { setRenameId(resume.id); setRenamingTitle(resume.title); }}
+              onDuplicate={() => handleDuplicate(resume.id)}
+              onDelete={() => setDeleteTarget(resume)}
+            />
+          ))}
+        </ul>
+      )}
 
       <NewResumeDialog open={newOpen} onOpenChange={setNewOpen} onCreateFromScratch={handleCreate} creating={creating} />
 
-      {/* Delete dialog */}
-      <Dialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
-        <DialogContent>
+      <Dialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
+        <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Delete Resume</DialogTitle>
-            <DialogDescription>
-              This action cannot be undone. This will permanently delete your resume and all its content.
-            </DialogDescription>
+            <DialogTitle>Delete “{deleteTarget?.title}”?</DialogTitle>
+            <DialogDescription>The resume and all its content will be permanently deleted. This can’t be undone.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteId(null)}>Cancel</Button>
-            <Button variant="destructive" onClick={handleDelete}>Delete Resume</Button>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={handleDelete}>Delete resume</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Rename dialog */}
       <Dialog open={!!renameId} onOpenChange={() => setRenameId(null)}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Rename Resume</DialogTitle>
+            <DialogTitle>Rename resume</DialogTitle>
           </DialogHeader>
           <Input
             value={renamingTitle}
             onChange={e => setRenamingTitle(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleRename()}
             placeholder="Resume title"
+            aria-label="Resume title"
           />
           <DialogFooter>
             <Button variant="outline" onClick={() => setRenameId(null)}>Cancel</Button>
@@ -233,5 +202,54 @@ export default function DashboardClient({ initialResumes }: DashboardClientProps
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+function ResumeCard({ resume, onRename, onDuplicate, onDelete }: {
+  resume: Resume; onRename: () => void; onDuplicate: () => void; onDelete: () => void;
+}) {
+  const score = calculateCompletion(resume);
+  const href = `/resume/${resume.id}/edit`;
+  return (
+    <li
+      className={cn(
+        'group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-[border-color,transform] duration-150',
+        'hover:-translate-y-0.5 hover:border-edge-strong motion-reduce:transition-none motion-reduce:hover:translate-y-0',
+      )}
+      data-testid="resume-card"
+    >
+      <div className="relative border-b border-border bg-preview-canvas p-4">
+        <div className="shadow-[0_0_0_1px_rgba(0,0,0,0.06),0_4px_12px_-4px_rgba(0,0,0,0.15)]">
+          <DocumentThumbnail resume={resume} />
+        </div>
+        <span className={cn('absolute right-2 top-2 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-semibold tabular-nums', TONE[scoreTone(score)])} aria-label={`ATS score ${score}%`}>
+          ATS {score}%
+        </span>
+      </div>
+      <div className="flex items-start gap-2 p-3">
+        <div className="min-w-0 flex-1">
+          {/* The title is the card's link; it stretches over the whole card. */}
+          <Link href={href} className="block truncate text-sm font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring/50">
+            {resume.title}
+          </Link>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+            Edited <time dateTime={resume.updated_at} suppressHydrationWarning>{formatDistanceToNow(new Date(resume.updated_at), { addSuffix: true })}</time>
+            {' · '}{resume.page_size === 'A4' ? 'A4' : 'US Letter'}
+          </p>
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="relative -mr-1 shrink-0" aria-label={`More actions for ${resume.title}`} />}>
+            <MoreHorizontal className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuItem onClick={onRename}><Pencil className="size-4" /> Rename</DropdownMenuItem>
+            <DropdownMenuItem onClick={onDuplicate}><Copy className="size-4" /> Duplicate</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => downloadPdf(resume)}><Download className="size-4" /> Download PDF</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onClick={onDelete}><Trash2 className="size-4" /> Delete</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </li>
   );
 }

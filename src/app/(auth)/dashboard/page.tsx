@@ -4,7 +4,8 @@ import { connection } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import AppNav from '@/components/layout/AppNav';
 import DashboardClient from '@/components/dashboard/DashboardClient';
-import type { Profile } from '@/types/resume';
+import type { Profile, Resume, PageSize, SectionType, EntryContent } from '@/types/resume';
+import { DEFAULT_RESUME_FONT, type ResumeFont } from '@/lib/fonts';
 
 export default function DashboardPage() {
   return (
@@ -30,29 +31,34 @@ async function DashboardContent() {
 
   const profile = profileData as Profile | null;
 
-  const { data: resumes } = await supabase
+  // Every resume with its sections and entries in one query: the cards show the real first
+  // page and the ATS score.
+  const { data: rows } = await supabase
     .from('resumes')
-    .select('id, title, page_size, created_at, updated_at')
+    .select('*, resume_sections(*, resume_entries(*))')
     .eq('user_id', user.id)
-    .order('updated_at', { ascending: false });
+    .order('updated_at', { ascending: false })
+    .order('position', { referencedTable: 'resume_sections' })
+    .order('position', { referencedTable: 'resume_sections.resume_entries' });
+
+  const resumes: Resume[] = (rows ?? []).map(({ resume_sections, ...r }) => ({
+    ...r,
+    page_size: r.page_size as PageSize,
+    font: (r.font ?? DEFAULT_RESUME_FONT) as ResumeFont,
+    sections: resume_sections.map(({ resume_entries, ...s }) => ({
+      ...s,
+      section_type: s.section_type as SectionType,
+      entries: resume_entries.map(e => ({ ...e, entry_type: e.entry_type as SectionType, content: e.content as unknown as EntryContent })),
+    })),
+  }));
+
+  const firstName = profile?.full_name ? (profile.full_name as string).split(' ')[0] : null;
 
   return (
     <>
       <AppNav profile={profile} />
-      <main className="flex-1 max-w-6xl mx-auto w-full px-4 py-8">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-2xl font-semibold text-foreground">
-              {profile?.full_name ? `Welcome back, ${(profile.full_name as string).split(' ')[0]}` : 'My Resumes'}
-            </h1>
-            <p className="text-muted-foreground text-sm mt-1">
-              {resumes?.length === 0
-                ? "You haven't created any resumes yet."
-                : `${resumes?.length} resume${(resumes?.length ?? 0) > 1 ? 's' : ''}`}
-            </p>
-          </div>
-        </div>
-        <DashboardClient initialResumes={resumes ?? []} userId={user.id} />
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
+        <DashboardClient initialResumes={resumes} firstName={firstName} />
       </main>
     </>
   );
@@ -66,14 +72,14 @@ function DashboardSkeleton() {
         <div className="w-20 h-4 bg-muted rounded animate-pulse" />
         <div className="ml-auto w-8 h-8 rounded-full bg-muted animate-pulse" />
       </div>
-      <main className="flex-1 max-w-6xl mx-auto w-full px-4 py-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
         <div className="mb-8">
           <div className="h-8 w-56 bg-muted rounded animate-pulse mb-2" />
           <div className="h-4 w-24 bg-muted rounded animate-pulse" />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3].map(i => (
-            <div key={i} className="h-48 rounded-xl bg-muted animate-pulse" />
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]">
+          {[1, 2, 3, 4].map(i => (
+            <div key={i} className="aspect-[3/4] rounded-xl bg-muted animate-pulse" />
           ))}
         </div>
       </main>
