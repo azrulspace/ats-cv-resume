@@ -1,16 +1,17 @@
 # ResumeATS — Test Cases
 
-> Last updated: 2026-12-04
+> Last updated: 2026-12-06
 > Related: [PRODUCT_SPEC.md](PRODUCT_SPEC.md) · [PLANS.md](PLANS.md) · [DATA_MODEL.md](DATA_MODEL.md) · [STAGING_SETUP.md](STAGING_SETUP.md)
 >
 > All E, S and SQL tests run against **staging** (Vercel Preview or localhost), never production. Production checks are read-only.
 
-## Automated suites (Phase 1, 2026-12-04)
+## Automated suites (last full run 2026-12-06: 97 unit, 24 browser passed, 1 skipped)
 
 | Command | What runs | Result |
 |---|---|---|
-| `npm run test:e2e -- --project=signed-in` | Signed-in on staging. `editor.spec.ts`: create from scratch, add jobs and bullets, keyboard-reorder bullets/entries/sections, reload, preview + DOCX order, PDF downloads. `import.spec.ts`: import DOCX and text PDF through the real upload + pipeline, review banner, original file verified deleted, scanned PDF refused without AI (or read with OCR when `E2E_AI=1`), unsupported file rejected, writing tips. Needs `E2E_USER_EMAIL`/`E2E_USER_PASSWORD` and the 1.2.0 migration on staging; deletes the resumes it creates. | ⏳ runs after the staging migration |
-| `npm test` | Vitest: F1 regression (`entry-order`), RLS7 (`no-admin-key`), list helpers, three-level drag and drop by keyboard (`sortable-text-list`, `section-and-entry-dnd`), preview order, autosave v2 (`autosave-v2`), import parsing/extraction/grounding/mapping (`import-extraction`), import pipeline with status steps, OCR/AI adapters, failures and verified file deletion (`import-pipeline`), writing guidance (`writing-guidance`), section registry + safe sign-in redirect (`registry-and-redirect`) | ✅ 83/83 (2026-12-05) |
+| `npm run test:e2e -- --project=signed-in` | Signed-in on staging. `editor.spec.ts`: create from scratch, add jobs and bullets, keyboard-reorder bullets/entries/sections, reload, preview + DOCX order, PDF downloads. `import.spec.ts`: import DOCX and text PDF through the real upload + pipeline, review banner, original file verified deleted, scanned PDF refused without AI (or read with OCR when `E2E_AI=1`), unsupported file rejected, writing tips. Needs `E2E_USER_EMAIL`/`E2E_USER_PASSWORD` and the 1.2.0 migration on staging; deletes the resumes it creates. | ✅ 2026-12-06 (OCR test skipped without `E2E_AI=1`) |
+| `npm test` | Vitest: F1 regression (`entry-order`), RLS7 (`no-admin-key`), list helpers, three-level drag and drop by keyboard (`sortable-text-list`, `section-and-entry-dnd`), preview order, autosave v2 (`autosave-v2`), import parsing/extraction/grounding/mapping (`import-extraction`), import pipeline with status steps, OCR/AI adapters, failures and verified file deletion (`import-pipeline`), writing guidance (`writing-guidance`), section registry + safe sign-in redirect (`registry-and-redirect`) | ✅ 97/97 (2026-12-06) |
+| `npm run test:e2e -- --project=signed-in-mobile` | Signed-in builder on a phone (Pixel 7): `mobile.spec.ts` (R1, R6, R7) | ✅ |
 | `npm run test:e2e` | Playwright, desktop + mobile Chrome, local build against staging: `tests/e2e/smoke.spec.ts` (landing → login, login logo → home, login error message shown/hidden, `/dashboard` `/settings` `/resume/…/edit` redirect when signed out) | ✅ 14/14 |
 | `npm run lint` · `npm run typecheck` · `npm run build` | ESLint (0 problems), TypeScript, production build | ✅ |
 | CI | Same checks on every push and pull request; browser tests once `E2E_SUPABASE_URL` / `E2E_SUPABASE_PUBLISHABLE_KEY` repository variables exist | ⏳ first run after push |
@@ -125,6 +126,7 @@ Steps and expected results: [STAGING_SETUP.md Part 8](STAGING_SETUP.md). Data: `
 | DND13 | Entry drop is saved immediately (not after autosave) | Positions written on drop | U | ✅ (Phase 3) |
 | DND14 | After moving a bullet, typing edits that same bullet | Stable identity | U | ✅ (Phase 3) |
 | DND15 | Live preview order | Sections, entries, bullets in stored order | U | ✅ `preview-order.test.tsx` · PDF/DOCX use the same order (code review) |
+| DND16 | Bullet field | Grows with its text; Enter goes to the next bullet or adds one after the last; pasted line breaks become spaces | U | ✅ `sortable-text-list.test.tsx` (2026-12-06) |
 
 ## Autosave
 
@@ -210,11 +212,14 @@ Steps and expected results: [STAGING_SETUP.md Part 8](STAGING_SETUP.md). Data: `
 
 | ID | Test | Expected | Level | Status |
 |---|---|---|---|---|
-| R1 | Editor at 375 px | Tabs; section picker; no horizontal scroll | E | ❌ F15 (only one layout is mounted now, F19 fixed) |
+| R1 | Editor on a phone | Full-width editor, section switcher + Sections sheet, Previous/Next, bottom bar Sections · Edit · Preview; no horizontal scroll | E | ✅ e2e `mobile.spec.ts` (Pixel 7) · ✅ manual 2026-12-06 at 320 px (iPhone SE) and 412 px |
 | R2 | Dashboard at 375 px | Cards stack | E | ✅ |
-| R3 | Editor at 1024 px | Two panels + preview toggle | E | 🆕 |
+| R3 | Editor at 1024 px | Three columns (20/40/40); form rows stack to one column inside the narrow editor (container query) | M | ✅ 2026-12-06 |
 | R4 | Export on iOS Safari and Android Chrome | File downloads or opens | M | — |
-| R5 | Inputs on iOS | No zoom-on-focus (font ≥ 16 px) | M | — |
+| R5 | Inputs on iOS | No zoom-on-focus (font ≥ 16 px) | E | ✅ measured 16 px on touch devices (title, inputs, bullets) · ⏳ real iPhone |
+| R6 | Touch reordering on a phone | Hold a handle in the Sections sheet or on a bullet and drag: order changes and is saved | E | ✅ e2e `mobile.spec.ts` (real touch events) |
+| R7 | Typing on a phone | Bottom bar hides while a field has focus, returns after; edit saved | E | ✅ e2e `mobile.spec.ts` |
+| R8 | Document settings on a phone | Font and page size in a bottom sheet; triggers show labels ("Calibri", "US Letter") | M | ✅ 2026-12-06 |
 
 ## Edge cases
 

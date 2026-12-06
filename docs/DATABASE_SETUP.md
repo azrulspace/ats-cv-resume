@@ -17,18 +17,22 @@ Project refs aren't secret (they're part of the public URL), but keys and databa
 ```
 supabase/
   migrations/
-    20261204000000_baseline_v1_0.sql   schema the live app expects (staging only)
+    20261204000000_baseline_v1_0.sql   schema of version 1.0 (staging only)
+    20261205000000_v1_2_import_and_safe_create.sql   version 1.2.0 additions (staging, then production)
   seed/
     staging_seed.sql                   synthetic test data (staging only)
   tests/
     rls_isolation.sql                  ownership / RLS checks (staging only, always rolls back)
   introspection/
     schema_report.sql                  read-only catalog report (safe on production)
-supabase-migration.sql                 historical: what was run by hand on production
-supabase-grants-fix.sql                historical: grants added to production afterwards
+  functions/
+    import-sweeper/                    scheduled cleanup of leftover import files
+  legacy/
+    supabase-migration.sql             historical: what was run by hand on production
+    supabase-grants-fix.sql            historical: grants added to production afterwards
 ```
 
-The two root files stay for history. From now on, schema changes are **new files** in `supabase/migrations/`, named `YYYYMMDDHHMMSS_description.sql`, and never edits to an applied file.
+The two legacy files stay for history (they were in the repository root until 1.2.0; the baseline migration's header still names that old location). Never run them. From now on, schema changes are **new files** in `supabase/migrations/`, named `YYYYMMDDHHMMSS_description.sql`, and never edits to an applied file.
 
 ## 3. Staging: execution order
 
@@ -79,7 +83,7 @@ Confirmed on both: `anon` (signed-out) has `REFERENCES, SELECT, TRIGGER, TRUNCAT
 
 Any difference in `3_constraint`, `5_policy`, `6_trigger`, `7_function` or `8_grant` means production was changed by hand beyond the two root SQL files. **Don't change production to match.** Record the difference here, and add a new staging migration that reproduces production's actual state.
 
-Known history gap: production was built by running `supabase-migration.sql` and then `supabase-grants-fix.sql` by hand. Whether `supabase-migration.sql` was edited after it was run (for example, the `font` column or the profile INSERT policy) is unknown. The `font` column is confirmed present on production; the INSERT policy is unconfirmed.
+Known history gap: production was built by running `supabase/legacy/supabase-migration.sql` and then `supabase/legacy/supabase-grants-fix.sql` by hand. Whether `supabase-migration.sql` was edited after it was run (for example, the `font` column or the profile INSERT policy) is unknown. The `font` column is confirmed present on production; the INSERT policy is unconfirmed.
 
 ## 5. Production rules
 

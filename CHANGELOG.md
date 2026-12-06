@@ -8,7 +8,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Planned — 1.2.0 (tag `v1.2.0-alpha.1` on `staging` = Phase 1 + Phase 3 part 1)
-Resume import (PDF/DOCX, OCR for scanned PDFs, AI-assisted extraction with temporary file storage), three-level drag and drop (sections, entries, bullets), and writing guidance for Summary and Work Experience. See [PLANS.md](PLANS.md).
+Resume import (PDF/DOCX, OCR for scanned PDFs, AI-assisted extraction with temporary file storage), three-level drag and drop (sections, entries, bullets), and writing guidance for Summary and Work Experience. See [PLANS.md](docs/PLANS.md).
+
+### Added — phone layout for the builder (`feature/1.2-mobile-cleanup-readme`)
+- **The resume builder works on phones.** One full-width view at a time with a bottom bar (Sections · Edit · Preview) within thumb reach; it steps aside while you type so the keyboard leaves room.
+- A section switcher at the top of the editor ("Work Experience 3/5") with ‹ › buttons, and *Previous / Next: {section}* buttons at the end of each form, so a resume can be filled in order. The last section offers *Preview resume*.
+- A **Sections** sheet: tap to edit, hold the handle to reorder, show/hide, add a section.
+- **Document settings** sheet for font and page size; Export is an icon button.
+
+### Changed — phone layout and editor
+- Form rows switch between one and two columns by the editor's own width, so they also fit the narrow editor column on small laptops.
+- Touch screens get 40 px inputs and selects, larger drag handles and buttons, and 16 px text (iPhones no longer zoom in when a field is tapped). The show/hide button no longer depends on hover.
+- Bullet fields grow with their text, so a long bullet can be read and edited whole. Enter moves to the next bullet (or adds one after the last); pasted line breaks become spaces.
+- The editor loads every section and its entries in one database query instead of one per section (F14).
+
+### Fixed — builder
+- The font and page size pickers showed stored values ("calibri", "US_LETTER") instead of their names.
+- On phones the browser's address bar could hide the bottom of the builder (`h-dvh`).
+
+### Removed — code cleanup
+- Unused packages (`react-hook-form`, `@hookform/resolvers`, `clsx`, `tailwind-merge`), unused UI components (tabs, scroll area, separator, skeleton), the Next.js starter images, an unused profile query on the editor page, and dead helpers and types.
+- Planning and setup documents moved to [`docs/`](docs/); the two hand-run SQL files from version 1.0 moved to `supabase/legacy/` (history only).
 
 ### Added — 1.2.0 Import, writing tips, autosave v2 (`feature/1.2-import-guidance-autosave`)
 - **Import Existing Resume (PDF or DOCX).** "Create New Resume" now offers *Start from scratch* or *Import existing resume*. Files up to 10 MB and 10 pages go straight from the browser to private storage, are checked by their real content (not just the name), read, and turned into a new resume that opens in the editor with a review banner.
@@ -87,7 +107,7 @@ Resume import (PDF/DOCX, OCR for scanned PDFs, AI-assisted extraction with tempo
 - **Entry order is kept after reload (F1).** Autosave now saves each entry's position. New entries take the next free position, so deleting and adding no longer creates duplicate positions. Verified on staging 2026-12-04 (TEST_CASES ST1–ST4).
 
 ### Added — on `staging`
-- Isolated staging environment: separate Supabase project, Vercel Preview variables, version-controlled baseline schema, synthetic seed data, RLS isolation test and a read-only schema report ([STAGING_SETUP.md](STAGING_SETUP.md)).
+- Isolated staging environment: separate Supabase project, Vercel Preview variables, version-controlled baseline schema, synthetic seed data, RLS isolation test and a read-only schema report ([STAGING_SETUP.md](docs/STAGING_SETUP.md)).
 
 ## [1.0.0] — 2026-12-04 (production, `main` at `38f6f08`)
 

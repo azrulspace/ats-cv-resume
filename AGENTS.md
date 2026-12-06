@@ -22,12 +22,23 @@ Read before changing code. The source of truth for each topic:
 
 | Topic | Document |
 |---|---|
-| What the product does, UX behavior, scope | [PRODUCT_SPEC.md](PRODUCT_SPEC.md) |
-| Architecture, audit findings (F#), risks, phases | [PLANS.md](PLANS.md) |
-| Schema, RLS, RPCs, JSONB content, adding section types | [DATA_MODEL.md](DATA_MODEL.md) |
-| Test IDs and current pass/fail status | [TEST_CASES.md](TEST_CASES.md) |
+| What the product does, UX behavior, scope | [PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md) |
+| Architecture, audit findings (F#), risks, phases | [PLANS.md](docs/PLANS.md) |
+| Schema, RLS, RPCs, JSONB content, adding section types | [DATA_MODEL.md](docs/DATA_MODEL.md) |
+| Test IDs and current pass/fail status | [TEST_CASES.md](docs/TEST_CASES.md) |
 
-When a change alters behavior, schema or a test's status, update the matching document in the same commit.
+When a change alters behavior, schema or a test's status, update the matching document in the same commit. User-facing overview and version history: [README.md](README.md) and [CHANGELOG.md](CHANGELOG.md).
+
+## Repository layout
+
+| Path | What lives there |
+|---|---|
+| `src/app/` | Routes: `(public)` landing and login, `(auth)` dashboard, editor and settings, `api/imports` import pipeline, `auth/callback` |
+| `src/components/` | `dashboard/`, `resume/builder` (layout, sidebar, editor), `resume/forms` (one form per section), `resume/dnd`, `resume/preview`, `resume/guidance`, `ui/` (shadcn on Base UI) |
+| `src/lib/` | `sections/registry.ts` (Zod schemas), `supabase/` (clients, `resumeApi.ts`), `resumes/create.ts`, `import/` (parsers, reader, AI providers, pipeline), `export/` (PDF, DOCX), `store/` (Zustand) |
+| `supabase/` | `migrations/` (schema, applied in order), `functions/import-sweeper`, `seed/`, `tests/`, `introspection/`, `legacy/` (history, never run) |
+| `tests/` | `unit/` (Vitest), `e2e/` (Playwright; `authed/` needs a staging test user), `fixtures/` (fictional sample resumes) |
+| `docs/` | Product spec, plans, data model, test cases, setup guides |
 
 ## Working agreement
 
@@ -56,12 +67,12 @@ When a change alters behavior, schema or a test's status, update the matching do
 - No production migration without a verified full backup and explicit owner approval (DATABASE_SETUP §5–6).
 - New schema changes are new files in `supabase/migrations/`; never edit an applied migration.
 
-Setup and details: [STAGING_SETUP.md](STAGING_SETUP.md), [ENVIRONMENT_CONFIGURATION.md](ENVIRONMENT_CONFIGURATION.md), [DATABASE_SETUP.md](DATABASE_SETUP.md).
+Setup and details: [STAGING_SETUP.md](docs/STAGING_SETUP.md), [ENVIRONMENT_CONFIGURATION.md](docs/ENVIRONMENT_CONFIGURATION.md), [DATABASE_SETUP.md](docs/DATABASE_SETUP.md).
 
 ## Data rules
 
-- Never use the service-role key for user-initiated requests (target state; see F2). Never import `lib/supabase/admin.ts` from client code.
-- All resume reads and writes go through one repository module; components don't call `supabase.from()` directly (target state after Phase B).
+- The app never uses the service-role (admin) key: every request runs as the signed-in user, so RLS enforces ownership (F2). `tests/unit/no-admin-key.test.ts` fails if it comes back.
+- Browser-side resume reads and writes go through `src/lib/supabase/resumeApi.ts`; components never query tables directly (the only direct call is the import file upload to Storage in `ImportResume.tsx`).
 - Treat "0 rows affected" as an error: under RLS it means "not yours" or "not found".
 - Entry `content` is JSONB validated by the section's Zod schema in `src/lib/sections/registry.ts`. Don't add fields without updating it.
 - New resumes (from scratch, duplicate, import) are created with `createResumeWithSections()` (one transaction, RPC `create_resume_with_sections`).

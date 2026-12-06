@@ -11,7 +11,7 @@ Checked against the code on 2026-12-04: `grep process.env src`.
 
 | Variable | Read by | Public? | Value type in production |
 |---|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Browser client, server client, `proxy.ts`, auth callback, admin client | Yes (inlined into browser JS at **build** time) | `https://<ref>.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_URL` | Browser client, server client, `proxy.ts`, auth callback | Yes (inlined into browser JS at **build** time) | `https://<ref>.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser client, server client, `proxy.ts`, auth callback | Yes (inlined at build time) | **Publishable** key (`sb_publishable_…`) |
 | `SUPABASE_SERVICE_ROLE_KEY` | **No longer read by the app** from Phase 2 (`feature/1.2-safe-data-layer`). Production still uses it until that change reaches `main`; remove it from Vercel only after that. | **No, server secret** | **Secret** key (`sb_secret_…`); bypasses RLS |
 

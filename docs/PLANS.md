@@ -1,7 +1,7 @@
 # ResumeATS — Architecture & Implementation Plan
 
 > Last updated: 2026-12-04 · Status: **V1.0 live · V1.2.0 approved, Phase 1 (Foundation) in progress on `feature/1.2-foundation`** · Plan: §8
-> Related: [PRODUCT_SPEC.md](PRODUCT_SPEC.md) · [DATA_MODEL.md](DATA_MODEL.md) · [TEST_CASES.md](TEST_CASES.md) · [AGENTS.md](AGENTS.md)
+> Related: [PRODUCT_SPEC.md](PRODUCT_SPEC.md) · [DATA_MODEL.md](DATA_MODEL.md) · [TEST_CASES.md](TEST_CASES.md) · [AGENTS.md](../AGENTS.md)
 
 No phase starts until the owner approves it. The V1.2.0 plan in §8 is the active plan; it absorbs the V1.1 phases in §7.
 
@@ -28,7 +28,7 @@ Request interception uses `src/proxy.ts` (Next 16's replacement for `middleware.
 
 ### Supabase status
 
-Production is configured and live. URL, publishable key and secret key (stored under the names `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY`) are in `.env.local` and Vercel. The schema from `supabase-migration.sql` + `supabase-grants-fix.sql` was applied by hand, the Google provider is on, and the Site URL and redirect allow-list point to the production domain plus localhost. There's no generated-types script (`src/types/database.ts` was hand-maintained).
+Production is configured and live. URL, publishable key and secret key (stored under the names `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY`) are in `.env.local` and Vercel. The schema from `supabase/legacy/supabase-migration.sql` + `supabase-grants-fix.sql` was applied by hand, the Google provider is on, and the Site URL and redirect allow-list point to the production domain plus localhost. There's no generated-types script (`src/types/database.ts` was hand-maintained).
 
 **Staging (2026-12-04, being set up by the owner):** a separate project `ordalincv-staging` for Vercel Preview and local development. Version-controlled SQL now lives in `supabase/`: baseline migration, synthetic seed, RLS isolation test, read-only schema report. Production policies, triggers, indexes and grants are still unverified against the baseline until the schema reports are compared. See [STAGING_SETUP.md](STAGING_SETUP.md), [ENVIRONMENT_CONFIGURATION.md](ENVIRONMENT_CONFIGURATION.md) and [DATABASE_SETUP.md](DATABASE_SETUP.md).
 
@@ -157,8 +157,8 @@ lib/
 | F11 | Low | Drag and drop has no keyboard or touch sensor and no activation distance. | `SectionSidebar`, forms |
 | F12 | Low | The global store isn't reset between resumes. On open, the previous resume renders for one frame, and autosave can fire for it. | `ResumeBuilder.tsx` |
 | F13 | Low, **fixed in 1.2.0** (`safeNextPath`) | `/auth/callback` concatenates `next` without validation (`?next=@evil.com` makes `https://host@evil.com`, an open redirect). | `auth/callback/route.ts` |
-| F14 | Low | The editor load runs 1 + 1 + N queries. The load logic is duplicated in `edit/page.tsx` and `resumeApi.fetchResume`. `getEmptyContent` is duplicated in two files. | |
-| F15 | Low | The mobile Edit tab squeezes the 224 px sidebar beside the form. | `ResumeBuilder.tsx` |
+| F14 | Low, **fixed (1.2.0)** | The editor load ran 1 + 1 + N queries; the load logic and `getEmptyContent` were duplicated. Now one nested query (`resume_sections` with `resume_entries`), one load path, defaults from the section registry. | `edit/page.tsx` |
+| F15 | Low, **fixed (1.2.0)** | The mobile Edit tab squeezed the 224 px sidebar beside the form. Now a phone layout: full-width editor, section switcher with Previous/Next, Sections sheet, bottom bar, Document settings sheet, touch-sized controls. | `ResumeBuilder.tsx`, `BuilderNav.tsx` |
 | F16 | Low, **fixed in Phase 1** | ESLint reported 6 errors and 7 warnings (set-state-in-effect, a component created during render, unused code). Now 0. | login, dashboard, builder nav, certifications form |
 | F17 | Info, **mostly fixed in Phase 1** | No automated tests or CI. Now: Vitest unit tests, Playwright browser tests against staging, GitHub Actions CI. Remaining: README is still the template; Supabase CLI not linked. | |
 | F19 | Low, **fixed in 1.2.0** (one layout mounted, `useMediaQuery`) | The builder renders the whole editor twice (desktop and mobile layouts, one hidden by CSS), so forms and drag contexts exist twice in the page. | `ResumeBuilder.tsx` |

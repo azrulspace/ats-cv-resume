@@ -1,7 +1,7 @@
 # ResumeATS — Data Model
 
 > Last updated: 2026-12-04
-> Current schema: `supabase/migrations/20261204000000_baseline_v1_0.sql` (reproduces production as applied from `supabase-migration.sql` + `supabase-grants-fix.sql`; see DATABASE_SETUP §4 for what's verified). Target schema: §5 (V1.1, **not applied, pending approval**; will be developed and tested on staging first).
+> Current schema: `supabase/migrations/20261204000000_baseline_v1_0.sql` (reproduces production as applied from `supabase/legacy/supabase-migration.sql` + `supabase-grants-fix.sql`; see DATABASE_SETUP §4 for what's verified). Target schema: §5 (V1.1, **not applied, pending approval**; will be developed and tested on staging first).
 > Related: [PRODUCT_SPEC.md](PRODUCT_SPEC.md) · [PLANS.md](PLANS.md)
 
 ## 1. Shape

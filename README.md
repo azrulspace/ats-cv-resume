@@ -1,36 +1,338 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+<div align="center">
 
-## Getting Started
+# ResumeATS · ordalincv
 
-First, run the development server:
+**Build clean, ATS-friendly resumes in your browser. Start from scratch or import the resume you already have.**
+
+[**Open the app →**](https://ordalincv.vercel.app)
+
+![Version](https://img.shields.io/badge/version-1.2.0-0f172a)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)
+![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-3ecf8e?logo=supabase&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4-38bdf8?logo=tailwindcss&logoColor=white)
+
+![The resume builder: sections, editor and live preview](docs/images/builder-desktop.png)
+
+</div>
+
+---
+
+## Contents
+
+- [What it does](#what-it-does)
+- [Screenshots](#screenshots)
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Scripts](#scripts)
+- [Testing](#testing)
+- [Project structure](#project-structure)
+- [Environments and releases](#environments-and-releases)
+- [Privacy and security](#privacy-and-security)
+- [Version history](#version-history)
+- [Known limitations and roadmap](#known-limitations-and-roadmap)
+- [Documentation](#documentation)
+
+---
+
+## What it does
+
+Most companies screen resumes with an **Applicant Tracking System (ATS)** before a person reads them. Fancy layouts with columns, icons, tables and images often come out scrambled. ResumeATS produces a single-column, Harvard-style document that ATS software reads correctly and recruiters can scan quickly.
+
+1. **Sign in with Google.**
+2. **Create a resume:** start from scratch, or import an existing PDF or Word file.
+3. **Fill in the sections.** A live preview shows the real A4 or US Letter pages, and the resume score lists what's missing.
+4. **Download** a PDF or DOCX file.
+
+## Screenshots
+
+| Landing page | Import an existing resume |
+|---|---|
+| ![Landing page](docs/images/landing.png) | ![Import dialog: PDF or Word up to 10 MB](docs/images/import-dialog.png) |
+
+**On a phone:** a full-width editor, a Sections sheet and the page preview.
+
+<p align="center">
+  <img src="docs/images/phone-edit.png" width="240" alt="Phone: editing Work Experience, with a section switcher and a bottom bar" />
+  &nbsp;
+  <img src="docs/images/phone-sections.png" width="240" alt="Phone: Sections sheet with drag handles and show/hide buttons" />
+  &nbsp;
+  <img src="docs/images/phone-preview.png" width="240" alt="Phone: preview of the resume page" />
+</p>
+
+## Features
+
+### Create
+| | |
+|---|---|
+| **Start from scratch** | A new resume with the core sections, ready to fill in. |
+| **Import PDF or DOCX** | Upload a file up to 10 MB and 10 pages. The app reads it, fills the editor and shows what to review. It never invents content: empty fields mean the information wasn't in the file. |
+| **AI reading (optional)** | With your consent, Claude reads the file more accurately and can read scanned PDFs (OCR). It's off by default and needs a server key. |
+
+### Edit
+- **14 section types:** Personal Information, Professional Summary, Work Experience, Education, Projects, Skills, Certifications, Awards, Volunteer, Leadership, Publications, Languages, References and Custom.
+- **Drag and drop on three levels** (sections, entries and bullet points) with a mouse, touch (hold the handle) or the keyboard (Space, then the arrow keys). Personal Information always stays first.
+- **Show or hide** any section without deleting it.
+- **Writing tips** for the Professional Summary and Work Experience, with formulas and examples. They are read-only: nothing is inserted into your resume.
+- **Resume score and ATS checks**, with errors, warnings and tips as you type.
+- **Autosave:** saves only what changed, retries on its own, shows "Not saved · Retry" when offline, and saves before you leave the page.
+
+### Preview and export
+- **Real pages:** the preview splits content into A4 or US Letter sheets ("Page 2 of 3") using the same sizes and margins as the PDF. Lines are never cut at a page edge.
+- **Fonts:** Calibri, Arial, Helvetica, Georgia and Times New Roman.
+- **PDF and DOCX export.** The preview, PDF and DOCX show the same sections in the same order.
+
+### Works on any screen
+| Screen | Layout |
+|---|---|
+| Desktop (≥ 768 px) | Three columns: sections 20 % · editor 40 % · preview 40 % |
+| Phone (< 768 px) | One full-width view at a time, a bottom bar (Sections · Edit · Preview), a section switcher with Previous/Next, and large touch targets |
+
+## How it works
+
+### Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI["Next.js pages<br/>(React 19, Zustand store)"]
+    EXP["PDF / DOCX export<br/>(@react-pdf, docx)"]
+  end
+  subgraph Vercel["Vercel (Next.js server)"]
+    PROXY["proxy.ts<br/>session refresh"]
+    API["/api/imports<br/>import pipeline"]
+  end
+  subgraph Supabase
+    AUTH["Auth<br/>(Google)"]
+    DB[("Postgres<br/>Row Level Security")]
+    ST[("Storage<br/>private 'resume-imports'")]
+    SW["Edge Function<br/>import-sweeper"]
+  end
+  AI["Claude API<br/>(optional, with consent)"]
+
+  UI -- "signed-in user's session" --> DB
+  UI --> AUTH
+  UI -- "upload original" --> ST
+  UI --> API
+  API --> ST
+  API --> DB
+  API -. "only if the user ticks AI" .-> AI
+  SW -- "deletes leftovers after 60 min" --> ST
+  UI --> EXP
+```
+
+Every database request runs as the signed-in user, so Row Level Security makes sure users only ever see and change their own resumes. The app has no admin key.
+
+### Importing a resume
+
+```mermaid
+flowchart TD
+  A[Choose a PDF or DOCX] --> B[Upload to private storage]
+  B --> C[Check the real file type, size and page count]
+  C --> D{Text in the file?}
+  D -- yes --> E[Extract text and layout]
+  D -- "no, scanned" --> F{AI allowed and set up?}
+  F -- yes --> G[OCR with Claude]
+  F -- no --> X[Stop with a clear message]
+  G --> E
+  E --> H[Find sections: rule-based reader,<br/>or Claude when allowed]
+  H --> I[Grounding check: drop anything not in the file]
+  I --> J[Create the resume in one transaction]
+  J --> K[Delete the original file and verify it's gone]
+  K --> L[Open the editor with a review banner]
+```
+
+The screen shows the step the server is actually on. If anything fails, the original file is still deleted.
+
+## Tech stack
+
+| Area | Technology |
+|---|---|
+| Framework | [Next.js 16](https://nextjs.org) (App Router, Turbopack, Cache Components), [React 19](https://react.dev), TypeScript |
+| UI | [Tailwind CSS 4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on [Base UI](https://base-ui.com), [lucide](https://lucide.dev) icons, Geist font |
+| State and validation | [Zustand](https://zustand.docs.pmnd.rs), [Zod 4](https://zod.dev) |
+| Drag and drop | [dnd-kit](https://dndkit.com) |
+| Backend | [Supabase](https://supabase.com): Postgres with RLS, Auth (Google), Storage, Edge Functions |
+| Import | [unpdf](https://github.com/unjs/unpdf) (PDF), [mammoth](https://github.com/mwilliamson/mammoth.js) (DOCX), [Anthropic SDK](https://docs.anthropic.com) (optional AI and OCR) |
+| Export | [@react-pdf/renderer](https://react-pdf.org), [docx](https://docx.js.org) |
+| Tests | [Vitest](https://vitest.dev) + Testing Library, [Playwright](https://playwright.dev) |
+| Hosting and CI | [Vercel](https://vercel.com), GitHub Actions |
+
+## Getting started
+
+### Requirements
+- Node.js 20 or newer, and npm
+- A Supabase project for development. **Use a staging project, never production.**
+- Optional: an Anthropic API key for AI reading and OCR during import
+
+### 1. Install
+
+```bash
+git clone https://github.com/azrulspace/ats-cv-resume.git
+cd ats-cv-resume
+npm install
+```
+
+### 2. Set up the database
+
+In the Supabase dashboard of your **staging** project, open **SQL Editor** and run these files in order:
+
+1. `supabase/migrations/20261204000000_baseline_v1_0.sql`
+2. `supabase/migrations/20261205000000_v1_2_import_and_safe_create.sql`
+
+Then turn on Google sign-in and add `http://localhost:3000/auth/callback` to the redirect URLs. The full guide is [docs/STAGING_SETUP.md](docs/STAGING_SETUP.md).
+
+### 3. Add environment variables
+
+Create `.env.local` in the project folder:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=https://<your-staging-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<staging publishable key>
+# Optional: AI reading and OCR for imports
+ANTHROPIC_API_KEY=<your key>
+```
+
+`.env*` files are git-ignored. Never commit keys. All variables are explained in [docs/ENVIRONMENT_CONFIGURATION.md](docs/ENVIRONMENT_CONFIGURATION.md).
+
+### 4. Run
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). Use `localhost` rather than `127.0.0.1` so Google sign-in returns to the right address.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm run build` / `npm start` | Make a production build and run it |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript, without output |
+| `npm test` | Unit and component tests (Vitest) |
+| `npm run test:e2e` | Browser tests (Playwright) on desktop and phone, against the staging database |
 
-## Learn More
+## Testing
 
-To learn more about Next.js, take a look at the following resources:
+- **Unit and component tests** (`tests/unit`) cover entry order, drag and drop on all three levels, autosave, preview order and page breaks, import parsing and grounding, the import pipeline, the section registry and safe redirects. One test fails if the admin key is ever used again.
+- **Browser tests** (`tests/e2e`) build the app into `.next-e2e` and run it against the staging database. They refuse to run against production. Signed-in tests need a staging test user in `.env.e2e.local`:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+  ```bash
+  E2E_SUPABASE_URL=...            # staging
+  E2E_SUPABASE_PUBLISHABLE_KEY=...
+  E2E_USER_EMAIL=...              # staging test user
+  E2E_USER_PASSWORD=...
+  ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+  They cover the editor (create, edit, reorder, reload, export), import (DOCX and PDF, file deletion verified), writing tips, and the phone builder (Pixel 7, real touch events).
+- **CI** (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests and the build on every push and pull request.
 
-## Deploy on Vercel
+Every test case and its current status is listed in [docs/TEST_CASES.md](docs/TEST_CASES.md).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Project structure
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```text
+.
+├── src/
+│   ├── app/                  Routes
+│   │   ├── (public)/         Landing page, login
+│   │   ├── (auth)/           Dashboard, resume editor, settings (signed in)
+│   │   ├── api/imports/      Import pipeline (create job, process, status)
+│   │   └── auth/callback/    Google sign-in callback
+│   ├── components/
+│   │   ├── dashboard/        Resume list, new-resume and import dialogs
+│   │   ├── resume/
+│   │   │   ├── builder/      Builder layout (desktop + phone), sidebar, editor
+│   │   │   ├── forms/        One form per section type
+│   │   │   ├── dnd/          Sortable lists (sections, entries, bullets)
+│   │   │   ├── preview/      Paginated live preview
+│   │   │   └── guidance/     Writing tips
+│   │   └── ui/               shadcn components on Base UI
+│   ├── hooks/                Autosave, ATS checks, media query
+│   ├── lib/
+│   │   ├── sections/         Section registry with Zod schemas
+│   │   ├── supabase/         Browser/server clients, resume API
+│   │   ├── resumes/          Transactional resume creation
+│   │   ├── import/           Parsers, rule-based reader, AI providers, pipeline
+│   │   ├── export/           PDF and DOCX
+│   │   └── store/            Zustand store
+│   ├── types/                Resume and database types
+│   └── proxy.ts              Session refresh and route protection
+├── supabase/
+│   ├── migrations/           Database schema, applied in order
+│   ├── functions/            import-sweeper (scheduled cleanup)
+│   ├── seed/ tests/ introspection/   Staging-only data, RLS tests, read-only schema report
+│   └── legacy/               SQL from version 1.0 (history, never run)
+├── tests/                    unit/, e2e/, fixtures/ (fictional sample resumes)
+├── docs/                     Product spec, plans, data model, test cases, setup guides, images
+├── AGENTS.md                 Rules for AI coding agents working on this repo
+└── CHANGELOG.md              Detailed change log
+```
+
+## Environments and releases
+
+| Environment | URL | Branch | Database |
+|---|---|---|---|
+| Production | [ordalincv.vercel.app](https://ordalincv.vercel.app) | `main` | Production Supabase project |
+| Staging | Vercel preview of `staging` | `staging` | Separate staging Supabase project |
+| Local | http://localhost:3000 | any | Staging Supabase project |
+
+```mermaid
+flowchart LR
+  F["feature/*"] -- "lint · types · tests · build · e2e" --> S["staging<br/>tag v1.2.0-beta.N"]
+  S -- "owner tests the preview" --> A{Approved?}
+  A -- yes --> M["main<br/>tag v1.2.0"]
+  M --> P[Production deploy]
+```
+
+Database changes are new files in `supabase/migrations/`. They're applied on staging first, and on production only after a verified full backup ([docs/DATABASE_SETUP.md](docs/DATABASE_SETUP.md)).
+
+## Privacy and security
+
+- **Your data is yours:** Row Level Security on every table and on storage folders. Requests always run as the signed-in user.
+- **Imported files are temporary:** originals go to a private bucket and are deleted, with the deletion verified, as soon as the import ends. A scheduled job removes anything left after 60 minutes. Only the resume details are kept.
+- **AI only with consent:** resume content goes to the AI provider only when you tick "Use AI to read my resume". Resume content is never written to logs.
+- **No secrets in the browser:** the Anthropic key is server-only. The app doesn't use the Supabase admin key.
+
+## Version history
+
+The full details are in [CHANGELOG.md](CHANGELOG.md).
+
+| Version | Date | Highlights |
+|---|---|---|
+| **1.2.0** | release candidate | **Import** existing PDF/DOCX resumes (rule-based reader, optional Claude AI and OCR, never invents content, original files deleted). **Writing tips** for Summary and Work Experience. **Drag and drop** for sections, entries and bullets (mouse, touch, keyboard). **Autosave v2** (only changes, retry, offline state). **Paginated preview** that matches the PDF, 20/40/40 desktop layout. **Phone layout** for the builder. Security: no admin key, transactional creation, safe redirects. Faster editor loading and a code cleanup. |
+| 1.2.0-beta.1 | 2026-12-05 | Staging test build: import, writing tips, drag and drop, autosave v2, paginated preview. |
+| 1.2.0-alpha.1 | 2026-12-05 | Staging test build: test suites and CI, admin key removed, three-level drag and drop. |
+| **1.0.0** | 2026-12-04 | First public release: Google sign-in, dashboard (create, rename, duplicate, delete), builder with 14 section types, live preview, PDF and DOCX export, autosave, ATS checks, landing page. |
+
+## Known limitations and roadmap
+
+- **PDF page breaks:** the preview keeps headings with their first line, but the PDF doesn't have these rules yet.
+- **PDF links:** the PDF leaves out the GitHub link and "Other links" that the preview shows.
+- **PDF font:** the PDF uses built-in Helvetica or Times, so its page count can differ slightly from the preview.
+- **AI reading and OCR** need `ANTHROPIC_API_KEY` on the server. Without it, scanned PDFs are refused with a clear message.
+- Planned: deleting and renaming sections, multiple custom sections, undo for deletes, more templates.
+
+## Documentation
+
+| Document | What's inside |
+|---|---|
+| [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md) | What the product does, UX behavior and scope |
+| [docs/PLANS.md](docs/PLANS.md) | Architecture, audit findings, risks, phases |
+| [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | Schema, RLS, RPCs, section content, adding a section type |
+| [docs/TEST_CASES.md](docs/TEST_CASES.md) | Every test case and its status |
+| [docs/STAGING_SETUP.md](docs/STAGING_SETUP.md) | Set up the staging Supabase project and Vercel preview |
+| [docs/ENVIRONMENT_CONFIGURATION.md](docs/ENVIRONMENT_CONFIGURATION.md) | Environment variables per environment |
+| [docs/DATABASE_SETUP.md](docs/DATABASE_SETUP.md) | Migrations, backups, production rules |
+| [AGENTS.md](AGENTS.md) | Working rules for AI coding agents |
+
+---
+
+<div align="center">
+<sub>Built with Next.js and Supabase · © 2026 ResumeATS</sub>
+</div>
