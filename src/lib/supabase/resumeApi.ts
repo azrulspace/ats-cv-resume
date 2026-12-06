@@ -87,12 +87,6 @@ export async function addSection(resumeId: string, sectionType: SectionType, tit
   return { ...data, section_type: data.section_type as SectionType, entries: [] };
 }
 
-export async function deleteSection(sectionId: string) {
-  const supabase = createClient();
-  const { error } = await supabase.from('resume_sections').delete().eq('id', sectionId);
-  return !error;
-}
-
 export async function savePageSize(resumeId: string, pageSize: string) {
   const supabase = createClient();
   const { data, error } = await supabase

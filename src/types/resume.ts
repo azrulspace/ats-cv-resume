@@ -17,13 +17,6 @@ export type SectionType =
   | 'custom';
 
 export type PageSize = 'A4' | 'US_LETTER';
-export type EmploymentType = 'Full-time' | 'Part-time' | 'Contract' | 'Freelance' | 'Internship' | 'Other';
-export type LanguageProficiency =
-  | 'Native / Bilingual'
-  | 'Full Professional Proficiency'
-  | 'Professional Working Proficiency'
-  | 'Limited Working Proficiency'
-  | 'Elementary Proficiency';
 
 export interface PersonalInfoContent {
   full_name: string;
@@ -214,14 +207,6 @@ export interface Resume {
   updated_at: string;
 }
 
-export interface ResumeListItem {
-  id: string;
-  title: string;
-  page_size: PageSize;
-  created_at: string;
-  updated_at: string;
-  completion_score: number;
-}
 
 export interface Profile {
   id: string;

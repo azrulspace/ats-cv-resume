@@ -1,8 +1,6 @@
 /** Import limits (decision D5). */
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_PAGES = 10;
-/** Original files are deleted when processing ends; the sweeper removes any left after this. */
-export const ORIGINAL_MAX_AGE_MINUTES = 60;
 /** A job that hasn't progressed for this long is treated as abandoned. */
 export const STALE_JOB_MINUTES = 15;
 /** Per-user limit, to protect the AI budget. */

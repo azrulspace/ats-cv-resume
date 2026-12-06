@@ -24,31 +24,24 @@ export default async function ResumeEditPage({
   const { data: resumeData } = await supabase.from('resumes').select('*').eq('id', id).single();
   if (!resumeData || resumeData.user_id !== user.id) redirect('/dashboard');
 
+  // One query for every section and its entries (was 1 + N), in position order.
   const { data: sectionsData } = await supabase
     .from('resume_sections')
-    .select('*')
+    .select('*, resume_entries(*)')
     .eq('resume_id', id)
-    .order('position');
+    .order('position')
+    .order('position', { referencedTable: 'resume_entries' })
+    .order('created_at', { referencedTable: 'resume_entries' });
 
-  const sections: ResumeSection[] = await Promise.all(
-    (sectionsData || []).map(async (section) => {
-      const { data: entries } = await supabase
-        .from('resume_entries')
-        .select('*')
-        .eq('section_id', section.id)
-        .order('position')
-        .order('created_at');
-      return {
-        ...section,
-        section_type: section.section_type as SectionType,
-        entries: (entries || []).map(e => ({
-          ...e,
-          entry_type: e.entry_type as SectionType,
-          content: e.content as unknown as EntryContent,
-        })),
-      };
-    })
-  );
+  const sections: ResumeSection[] = (sectionsData ?? []).map(({ resume_entries, ...section }) => ({
+    ...section,
+    section_type: section.section_type as SectionType,
+    entries: resume_entries.map(e => ({
+      ...e,
+      entry_type: e.entry_type as SectionType,
+      content: e.content as unknown as EntryContent,
+    })),
+  }));
 
   const resume: Resume = {
     ...resumeData,

@@ -43,6 +43,9 @@ const overflowing = (page: Page) => page.evaluate(() => {
 
 /** Hold-and-drag with real touch events (the touch sensor waits 200 ms). */
 async function touchDrag(page: Page, from: Locator, to: Locator) {
+  // Touch events land where the finger is, so both handles must be on screen first.
+  await to.scrollIntoViewIfNeeded();
+  await from.scrollIntoViewIfNeeded();
   const cdp = await page.context().newCDPSession(page);
   const send = (type: string, x = 0, y = 0) =>
     cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });

@@ -186,7 +186,15 @@ export interface Database {
           position?: number;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'resume_entries_section_id_fkey';
+            columns: ['section_id'];
+            isOneToOne: false;
+            referencedRelation: 'resume_sections';
+            referencedColumns: ['id'];
+          },
+        ];
       };
     };
     Views: {
