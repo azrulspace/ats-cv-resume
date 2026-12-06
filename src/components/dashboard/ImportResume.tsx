@@ -163,7 +163,7 @@ export default function ImportResume({ onCancel }: { onCancel: () => void }) {
               <li key={s} className="flex items-center gap-2 text-sm" data-testid={`import-step-${s}`}
                 data-state={isFailed ? 'failed' : done ? 'done' : isActive ? 'active' : 'pending'}>
                 {isFailed ? <XCircleIcon className="size-4 text-destructive" aria-hidden /> :
-                  done ? <CheckCircle2Icon className="size-4 text-green-600" aria-hidden /> :
+                  done ? <CheckCircle2Icon className="size-4 text-success" aria-hidden /> :
                   isActive ? <Loader2Icon className="size-4 animate-spin text-primary" aria-hidden /> :
                   <CircleIcon className="size-4 text-muted-foreground/50" aria-hidden />}
                 <span className={cn(!done && !isActive && 'text-muted-foreground')}>{STEP_LABELS[s]}</span>

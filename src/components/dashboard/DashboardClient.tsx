@@ -135,16 +135,17 @@ export default function DashboardClient({ initialResumes }: DashboardClientProps
                 className="flex-1 bg-muted/20 flex items-center justify-center cursor-pointer"
                 onClick={() => router.push(`/resume/${resume.id}/edit`)}
               >
-                <div className="w-20 h-28 bg-background border border-border/50 rounded-sm shadow-sm flex flex-col items-start justify-start p-2 gap-1 opacity-70">
-                  <div className="w-full h-1.5 bg-foreground/20 rounded-sm" />
-                  <div className="w-3/4 h-1 bg-foreground/10 rounded-sm" />
-                  <div className="w-full h-px bg-border mt-1" />
-                  <div className="w-full h-1 bg-foreground/10 rounded-sm" />
-                  <div className="w-5/6 h-1 bg-foreground/10 rounded-sm" />
-                  <div className="w-4/6 h-1 bg-foreground/10 rounded-sm" />
-                  <div className="w-full h-px bg-border mt-1" />
-                  <div className="w-full h-1 bg-foreground/10 rounded-sm" />
-                  <div className="w-3/4 h-1 bg-foreground/10 rounded-sm" />
+                {/* Thumbnail of a paper page: white in every app theme, like the preview. */}
+                <div aria-hidden className="resume-paper w-20 h-28 rounded-[2px] shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_2px_6px_rgba(0,0,0,0.12)] flex flex-col items-start justify-start p-2 gap-1">
+                  <div className="w-full h-1.5 bg-[#171717]/30 rounded-sm" />
+                  <div className="w-3/4 h-1 bg-[#171717]/15 rounded-sm" />
+                  <div className="w-full h-px bg-[#171717]/25 mt-1" />
+                  <div className="w-full h-1 bg-[#171717]/15 rounded-sm" />
+                  <div className="w-5/6 h-1 bg-[#171717]/15 rounded-sm" />
+                  <div className="w-4/6 h-1 bg-[#171717]/15 rounded-sm" />
+                  <div className="w-full h-px bg-[#171717]/25 mt-1" />
+                  <div className="w-full h-1 bg-[#171717]/15 rounded-sm" />
+                  <div className="w-3/4 h-1 bg-[#171717]/15 rounded-sm" />
                 </div>
               </div>
 

@@ -13,7 +13,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { FileText, Settings, LogOut, ChevronDown } from 'lucide-react';
+import { Settings, LogOut, ChevronDown } from 'lucide-react';
+import Logo from '@/components/brand/Logo';
+import ThemeToggle from '@/components/theme/ThemeToggle';
 import type { Profile } from '@/types/resume';
 
 interface AppNavProps {
@@ -40,12 +42,9 @@ export default function AppNav({ profile }: AppNavProps) {
     .toUpperCase() ?? '?';
 
   return (
-    <nav className="h-14 border-b border-border bg-background flex items-center px-4 gap-4 shrink-0">
-      <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-foreground mr-4">
-        <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
-          <FileText className="w-4 h-4 text-primary-foreground" />
-        </div>
-        <span className="text-sm">ResumeATS</span>
+    <nav className="h-14 border-b border-border bg-background/80 backdrop-blur supports-backdrop-filter:bg-background/70 flex items-center px-4 gap-3 shrink-0 sticky top-0 z-40">
+      <Link href="/dashboard" aria-label="Ordalincv dashboard" className="mr-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Logo />
       </Link>
 
       <div className="flex items-center gap-1">
@@ -56,6 +55,7 @@ export default function AppNav({ profile }: AppNavProps) {
       </div>
 
       <div className="ml-auto flex items-center gap-2">
+        <ThemeToggle className="hidden sm:inline-flex" />
         <DropdownMenu>
           <DropdownMenuTrigger render={
             <Button variant="ghost" size="sm" className="flex items-center gap-2 h-8 px-2" />

@@ -129,6 +129,8 @@ export default function DocumentRenderer({ resume, onPageCount }: { resume: Resu
           <div key={i}>
             <div
               data-testid="resume-page"
+              className="resume-paper"
+              data-paper-theme="light"
               style={{
                 width: `${page.width}px`,
                 height: `${page.height}px`,
@@ -140,6 +142,7 @@ export default function DocumentRenderer({ resume, onPageCount }: { resume: Resu
                 fontSize: '10pt',
                 lineHeight: 1.4,
                 color: '#000',
+                colorScheme: 'light',
                 overflow: 'hidden',
               }}
             >
@@ -152,7 +155,8 @@ export default function DocumentRenderer({ resume, onPageCount }: { resume: Resu
               </div>
             </div>
             {pageCount > 1 && (
-              <div aria-hidden style={{ textAlign: 'center', fontSize: '12px', color: '#71717a', marginTop: '6px', fontFamily: 'system-ui, sans-serif' }}>
+              // App chrome, not paper: follows the theme.
+              <div aria-hidden className="mt-1.5 text-center text-xs text-muted-foreground">
                 Page {i + 1} of {pageCount}
               </div>
             )}

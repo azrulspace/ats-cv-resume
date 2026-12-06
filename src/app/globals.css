@@ -5,6 +5,18 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-graphite: var(--graphite);
+  --color-numbering: var(--numbering);
+  --color-edge: var(--edge);
+  --color-panel-edge: var(--panel-edge);
+  --color-blueprint-light: var(--blueprint-light);
+  --color-blueprint-deep: var(--blueprint-deep);
+  --color-status: var(--status);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -49,72 +61,95 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  /* Ordalincv design tokens (docs/version 1.2.2/03-DESIGN-SYSTEM-IMPLEMENTATION.md).
+     Brand tokens first, then the semantic names the components use. */
+  --canvas: #fafafa;
+  --surface: #ffffff;
+  --ink: #171717;
+  --graphite: #4d4d4d;
+  --numbering: #8f8f8f;
+  --edge: #ebebeb;
+  --panel-edge: #e6e6e6;
+  --blueprint-light: #52aeff;
+  --blueprint-deep: #0072f5;
+  --status: #0070f3;
+  --success: #18794e;
+  --warning: #946200;
+
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: #ffffff;
+  --secondary: #f2f2f2;
+  --secondary-foreground: var(--ink);
+  --muted: #f2f2f2;
+  /* Between graphite (#4d4d4d) and numbering gray: readable (5.7:1 on the canvas) yet clearly
+     quieter than real input values, which also use it as placeholder color. */
+  --muted-foreground: #666666;
+  --accent: #f0f0f0;
+  --accent-foreground: var(--ink);
+  --destructive: #b42318;
+  --border: var(--edge);
+  --input: #dedede;
+  --ring: var(--blueprint-deep);
+  --chart-1: #d4d4d4;
+  --chart-2: #8f8f8f;
+  --chart-3: #666666;
+  --chart-4: #4d4d4d;
+  --chart-5: #171717;
+  --radius: 0.5rem;
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--ink);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f0f0f0;
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--edge);
+  --sidebar-ring: var(--blueprint-deep);
 }
 
+/* Ordalincv dark adaptation (not measured from the reference; see the design doc §4). */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --canvas: #0a0a0a;
+  --surface: #111111;
+  --ink: #ededed;
+  --graphite: #a1a1a1;
+  --numbering: #777777;
+  --edge: #2a2a2a;
+  --panel-edge: #303030;
+  --blueprint-deep: #1683f8;
+  --status: #52aeff;
+  --success: #56c596;
+  --warning: #f2c66d;
+
+  --popover: #171717;
+  --primary-foreground: #0a0a0a;
+  --secondary: #1f1f1f;
+  --muted: #1c1c1c;
+  --muted-foreground: #a1a1a1;
+  --accent: #1f1f1f;
+  --destructive: #ff7b72;
+  --input: #3a3a3a;
+  --ring: var(--blueprint-light);
+  --chart-1: #303030;
+  --chart-5: #ededed;
+  --sidebar-primary-foreground: #0a0a0a;
+  --sidebar-accent: #1f1f1f;
+  --sidebar-ring: var(--blueprint-light);
+}
+
+/* The resume is a sheet of paper: white with dark text in every app theme (hard rule, design doc §9).
+   Nothing inside inherits the app's colors, dark color-scheme, filters or blend modes. */
+.resume-paper {
+  color-scheme: light;
+  background: #ffffff;
+  color: #171717;
+  filter: none;
+  mix-blend-mode: normal;
 }
 
 @layer base {
@@ -126,5 +161,17 @@
   }
   html {
     @apply font-sans;
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }

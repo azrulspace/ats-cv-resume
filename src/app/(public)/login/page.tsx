@@ -6,7 +6,9 @@ import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { FileText, AlertCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
+import { LogoMark } from '@/components/brand/Logo';
+import ThemeToggle from '@/components/theme/ThemeToggle';
 
 function LoginContent() {
   const [loading, setLoading] = useState(false);
@@ -34,23 +36,24 @@ function LoginContent() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
+    <div className="relative min-h-dvh flex items-center justify-center bg-background">
+      <ThemeToggle className="absolute right-4 top-4" />
       <div className="w-full max-w-md px-6">
         <div className="text-center mb-8">
           <Link
             href="/"
             aria-label="Back to home page"
-            className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary mb-4 transition-opacity hover:opacity-80"
+            className="inline-flex items-center justify-center mb-5 rounded-lg transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <FileText className="w-7 h-7 text-primary-foreground" />
+            <LogoMark className="size-12" />
           </Link>
-          <h1 className="text-2xl font-semibold text-foreground">Welcome to ResumeATS</h1>
+          <h1 className="text-3xl font-normal tracking-[-0.04em] text-foreground">Sign in to Ordalincv</h1>
           <p className="text-muted-foreground mt-2 text-sm">
-            Build professional, ATS-ready resumes that get you noticed.
+            Build a CV from a blank page or import the one you already have.
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
+        <div className="bg-card border border-border rounded-xl p-6 shadow-[0_0_0_1px_rgba(0,0,0,0.02),0_8px_16px_-4px_rgba(0,0,0,0.04)]">
           {error && (
             <Alert variant="destructive" className="mb-4">
               <AlertCircle className="h-4 w-4" />
@@ -82,13 +85,10 @@ function LoginContent() {
             )}
           </Button>
 
-          <p className="text-center text-xs text-muted-foreground mt-4">
-            By signing in, you agree to our Terms of Service and Privacy Policy.
-          </p>
         </div>
 
         <p className="text-center text-xs text-muted-foreground mt-6">
-          Your resume data is private and only accessible to you.
+          Your CV is private: only your account can open it.
         </p>
       </div>
     </div>

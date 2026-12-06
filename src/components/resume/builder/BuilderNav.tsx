@@ -17,6 +17,7 @@ import { calculateCompletion } from '@/lib/resumeHelpers';
 import { cn } from '@/lib/utils';
 import type { Resume, PageSize } from '@/types/resume';
 import type { ResumeFont } from '@/lib/fonts';
+import ThemeToggle from '@/components/theme/ThemeToggle';
 
 const PAGE_SIZE_OPTIONS: { value: PageSize; label: string }[] = [
   { value: 'A4', label: 'A4' },
@@ -74,9 +75,9 @@ export default function BuilderNav({ resume, compact = false }: BuilderNavProps)
 
   const atsScore = calculateCompletion(resume);
   const atsColor =
-    atsScore >= 80 ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
-    atsScore >= 50 ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' :
-    'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400';
+    atsScore >= 80 ? 'bg-success/10 text-success' :
+    atsScore >= 50 ? 'bg-warning/10 text-warning' :
+    'bg-destructive/10 text-destructive';
 
   return (
     <div className="flex items-center gap-1 md:gap-2 px-2 md:px-4 h-12 border-b border-border bg-background shrink-0">
@@ -107,8 +108,8 @@ export default function BuilderNav({ resume, compact = false }: BuilderNavProps)
         )}
         {showSaved && (
           <>
-            <CheckIcon className="size-3 text-green-500" />
-            <span className={cn('text-green-600', compact && 'sr-only')}>Saved</span>
+            <CheckIcon className="size-3 text-success" />
+            <span className={cn('text-success', compact && 'sr-only')}>Saved</span>
           </>
         )}
         {saveStatus === 'error' && (
@@ -131,7 +132,7 @@ export default function BuilderNav({ resume, compact = false }: BuilderNavProps)
             <SheetContent side="bottom" className="pb-[max(1rem,env(safe-area-inset-bottom))]">
               <SheetHeader>
                 <SheetTitle>Document settings</SheetTitle>
-                <SheetDescription>Applies to the preview, PDF and DOCX.</SheetDescription>
+                <SheetDescription>Font and page size apply to the preview, PDF and DOCX.</SheetDescription>
               </SheetHeader>
               <div className="grid gap-4 px-4">
                 <div className="grid gap-1.5">
@@ -142,6 +143,11 @@ export default function BuilderNav({ resume, compact = false }: BuilderNavProps)
                   <Label htmlFor="resume-page-size">Page size</Label>
                   <PageSizeSelect id="resume-page-size" value={resume.page_size} onChange={updatePageSize} className="w-full" />
                 </div>
+                <div className="grid gap-1.5 border-t border-border pt-4">
+                  <span className="text-sm font-medium">App theme</span>
+                  <ThemeToggle showLabels className="w-fit" />
+                  <p className="text-xs text-muted-foreground">The resume stays a white page in every theme.</p>
+                </div>
               </div>
             </SheetContent>
           </Sheet>
@@ -149,6 +155,7 @@ export default function BuilderNav({ resume, compact = false }: BuilderNavProps)
           <>
             <FontSelect value={resume.font} onChange={updateResumeFont} className="w-32" size="sm" />
             <PageSizeSelect value={resume.page_size} onChange={updatePageSize} className="w-24" size="sm" />
+            <ThemeToggle className="hidden lg:inline-flex" />
           </>
         )}
 

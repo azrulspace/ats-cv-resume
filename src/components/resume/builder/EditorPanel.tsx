@@ -37,9 +37,9 @@ export default function EditorPanel({ section, resume }: EditorPanelProps) {
   const infoItems = warnings.filter(w => w.severity === 'info');
 
   const scoreColor =
-    score >= 80 ? 'text-green-600 dark:text-green-400' :
-    score >= 50 ? 'text-amber-600 dark:text-amber-400' :
-    'text-red-500 dark:text-red-400';
+    score >= 80 ? 'text-success' :
+    score >= 50 ? 'text-warning' :
+    'text-destructive';
 
   const renderForm = () => {
     if (!section) return null;
@@ -81,13 +81,13 @@ export default function EditorPanel({ section, resume }: EditorPanelProps) {
               {showWarnings ? <ChevronUpIcon className="size-3 shrink-0" /> : <ChevronDownIcon className="size-3 shrink-0" />}
               <span className="flex items-center gap-1.5">
                 {errors.length > 0 && (
-                  <span className="text-red-500 font-medium">{errors.length} error{errors.length > 1 ? 's' : ''}</span>
+                  <span className="text-destructive font-medium">{errors.length} error{errors.length > 1 ? 's' : ''}</span>
                 )}
                 {warningItems.length > 0 && (
-                  <span className="text-amber-600 font-medium">{warningItems.length} warning{warningItems.length > 1 ? 's' : ''}</span>
+                  <span className="text-warning font-medium">{warningItems.length} warning{warningItems.length > 1 ? 's' : ''}</span>
                 )}
                 {infoItems.length > 0 && (
-                  <span className="text-blue-500 font-medium">{infoItems.length} tip{infoItems.length > 1 ? 's' : ''}</span>
+                  <span className="text-status font-medium">{infoItems.length} tip{infoItems.length > 1 ? 's' : ''}</span>
                 )}
               </span>
             </button>
@@ -97,8 +97,8 @@ export default function EditorPanel({ section, resume }: EditorPanelProps) {
                   <div key={w.id} className="flex items-start gap-2 text-xs">
                     <span className={cn(
                       'shrink-0 mt-0.5',
-                      w.severity === 'error' ? 'text-red-500' :
-                      w.severity === 'warning' ? 'text-amber-600' : 'text-blue-500'
+                      w.severity === 'error' ? 'text-destructive' :
+                      w.severity === 'warning' ? 'text-warning' : 'text-status'
                     )}>
                       {w.severity === 'error' ? '✕' : w.severity === 'warning' ? '⚠' : 'ℹ'}
                     </span>
@@ -109,7 +109,7 @@ export default function EditorPanel({ section, resume }: EditorPanelProps) {
             )}
           </>
         ) : (
-          <p className="text-xs text-green-600 dark:text-green-400 mt-1 font-medium">All ATS checks passed!</p>
+          <p className="text-xs text-success mt-1 font-medium">All ATS checks passed!</p>
         )}
       </div>
 

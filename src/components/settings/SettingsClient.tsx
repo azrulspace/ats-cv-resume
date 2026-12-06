@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { LogOut, User } from 'lucide-react';
 import type { Profile } from '@/types/resume';
+import ThemeToggle from '@/components/theme/ThemeToggle';
 
 export default function SettingsClient({ profile }: { profile: Profile | null }) {
   const [loading, setLoading] = useState(false);
@@ -47,6 +48,18 @@ export default function SettingsClient({ profile }: { profile: Profile | null })
               Signed in with Google
             </p>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Appearance</CardTitle>
+          <CardDescription>
+            Theme of the app on this device. Your resume always stays a white sheet of paper, and PDF and DOCX files don&apos;t change.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ThemeToggle showLabels />
         </CardContent>
       </Card>
 
