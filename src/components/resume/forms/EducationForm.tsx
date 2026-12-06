@@ -50,7 +50,7 @@ function EducationEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionI
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Institution *</Label>
           <Input value={content.institution} onChange={e => update('institution', e.target.value)} placeholder="MIT" className="mt-1" />
@@ -60,7 +60,7 @@ function EducationEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionI
           <Input value={content.degree} onChange={e => update('degree', e.target.value)} placeholder="Bachelor of Science" className="mt-1" />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Field of Study</Label>
           <Input value={content.field} onChange={e => update('field', e.target.value)} placeholder="Computer Science" className="mt-1" />
@@ -70,7 +70,7 @@ function EducationEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionI
           <Input value={content.location} onChange={e => update('location', e.target.value)} placeholder="Cambridge, MA" className="mt-1" />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Start Year</Label>
           <Select value={content.start_year} onValueChange={v => update('start_year', v)}>

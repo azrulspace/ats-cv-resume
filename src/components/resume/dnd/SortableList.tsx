@@ -109,7 +109,8 @@ export function DragHandle({ handleProps, label, className }: { handleProps: Dra
       {...handleProps}
       aria-label={label}
       className={cn(
-        'shrink-0 cursor-grab touch-none rounded-sm p-0.5 text-muted-foreground hover:text-foreground active:cursor-grabbing',
+        // Touch: a 32px target instead of 20px.
+        'shrink-0 cursor-grab touch-none rounded-sm p-0.5 pointer-coarse:p-2 text-muted-foreground hover:text-foreground active:cursor-grabbing',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         className,
       )}

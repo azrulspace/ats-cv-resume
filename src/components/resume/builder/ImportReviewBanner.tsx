@@ -28,7 +28,7 @@ export default function ImportReviewBanner({ review }: { review: ImportReview })
     <section
       aria-label="Imported resume review"
       data-testid="import-review"
-      className="mx-4 mt-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm shrink-0"
+      className="mx-2 md:mx-4 mt-2 md:mt-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm shrink-0"
     >
       <div className="flex items-start gap-3">
         <FileCheck2Icon className="size-5 text-primary shrink-0 mt-0.5" aria-hidden />
@@ -41,7 +41,7 @@ export default function ImportReviewBanner({ review }: { review: ImportReview })
             {review.fileDeleted ? ' Your original file has been deleted.' : ' Your original file will be deleted within 1 hour.'}
           </p>
           {review.warnings.length > 0 && (
-            <ul className="mt-2 list-disc pl-5 space-y-0.5 text-xs">
+            <ul className="mt-2 max-h-24 md:max-h-none overflow-y-auto list-disc pl-5 space-y-0.5 text-xs">
               {review.warnings.map(w => <li key={w}>{w}</li>)}
             </ul>
           )}

@@ -47,7 +47,7 @@ function LanguageEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId
   const update = (field: keyof LanguageContent, value: string) => updateEntry(sectionId, entry.id, { ...content, [field]: value });
 
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
       <div>
         <Label>Language *</Label>
         <Input value={content.language} onChange={e => update('language', e.target.value)} placeholder="English" className="mt-1" />

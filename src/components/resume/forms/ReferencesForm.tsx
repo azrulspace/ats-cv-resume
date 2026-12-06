@@ -39,7 +39,7 @@ function ReferenceEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionI
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Full Name *</Label>
           <Input value={content.full_name} onChange={e => update('full_name', e.target.value)} placeholder="Jane Smith" className="mt-1" />
@@ -53,7 +53,7 @@ function ReferenceEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionI
         <Label>Organization</Label>
         <Input value={content.organization} onChange={e => update('organization', e.target.value)} placeholder="Acme Corp" className="mt-1" />
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Email</Label>
           <Input type="email" value={content.email} onChange={e => update('email', e.target.value)} placeholder="jane@example.com" className="mt-1" />

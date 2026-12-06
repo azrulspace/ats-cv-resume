@@ -31,8 +31,9 @@ export default defineConfig({
   projects: [
     { name: 'desktop-chrome', testIgnore: 'authed/**', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile-chrome', testIgnore: 'authed/**', use: { ...devices['Pixel 7'] } },
-    // Signed-in editor tests (desktop layout only); skipped without a staging test user.
-    { name: 'signed-in', testMatch: 'authed/**/*.spec.ts', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    // Signed-in tests; skipped without a staging test user. mobile.spec.ts runs on a phone, the rest on desktop.
+    { name: 'signed-in', testMatch: 'authed/**/*.spec.ts', testIgnore: 'authed/mobile.spec.ts', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    { name: 'signed-in-mobile', testMatch: 'authed/mobile.spec.ts', use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
     command: `npm run build && npx next start -p ${PORT}`,

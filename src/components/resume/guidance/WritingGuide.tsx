@@ -41,7 +41,7 @@ export default function WritingGuide({ guide }: { guide: Guide }) {
         <LightbulbIcon className="size-3 mr-1" aria-hidden /> Writing tips
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl max-h-[85dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{guide.title}</DialogTitle>
             <DialogDescription>{guide.intro}</DialogDescription>

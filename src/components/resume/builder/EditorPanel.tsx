@@ -63,9 +63,10 @@ export default function EditorPanel({ section, resume }: EditorPanelProps) {
   };
 
   return (
-    <div className="p-6 max-w-2xl mx-auto">
+    // @container: form rows switch to two columns by the editor's own width (phone, desktop column).
+    <div className="@container p-4 md:p-6 max-w-2xl mx-auto">
       {/* Score + ATS warnings */}
-      <div className="mb-6 rounded-xl border border-border bg-muted/40 p-4">
+      <div className="mb-4 md:mb-6 rounded-xl border border-border bg-muted/40 p-3 md:p-4">
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-semibold text-foreground">Resume Score</span>
           <span className={cn('text-sm font-bold tabular-nums', scoreColor)}>{score}%</span>
@@ -114,12 +115,12 @@ export default function EditorPanel({ section, resume }: EditorPanelProps) {
 
       {section ? (
         <>
-          <h2 className="text-lg font-semibold mb-6">{section.title}</h2>
+          <h2 className="text-lg font-semibold mb-4 md:mb-6">{section.title}</h2>
           {renderForm()}
         </>
       ) : (
         <div className="py-16 text-center text-muted-foreground text-sm">
-          Select a section from the sidebar to start editing.
+          Select a section to start editing.
         </div>
       )}
     </div>

@@ -11,7 +11,22 @@ import { cn } from '@/lib/utils';
 
 const isPinned = (s: ResumeSection) => s.section_type === 'personal_info';
 
-export default function SectionSidebar({ resume, className = 'w-56' }: { resume: Resume; className?: string }) {
+/**
+ * The list of sections: select, reorder, show/hide, add.
+ * Desktop: the left column. Phone: the content of the "Sections" sheet (`onSelected` closes it).
+ */
+export default function SectionSidebar({
+  resume,
+  className = 'w-56 border-r border-border',
+  showHeading = true,
+  onSelected,
+}: {
+  resume: Resume;
+  className?: string;
+  /** False when the container already has a "Sections" title (the phone sheet). */
+  showHeading?: boolean;
+  onSelected?: () => void;
+}) {
   const { activeSectionId, setActiveSectionId, reorderSections, updateSection, setSaveStatus } = useResumeStore();
 
   const move = async (from: number, to: number) => {
@@ -27,8 +42,8 @@ export default function SectionSidebar({ resume, className = 'w-56' }: { resume:
   const describe = (id: string) => `section ${resume.sections.find(s => s.id === id)?.title ?? ''}`;
 
   return (
-    <div className={cn(className, 'shrink-0 flex flex-col border-r border-border bg-background overflow-y-auto')}>
-      <div className="p-3 font-medium text-xs text-muted-foreground uppercase tracking-wide">Sections</div>
+    <div className={cn('shrink-0 flex flex-col bg-background overflow-y-auto', className)}>
+      {showHeading && <div className="p-3 font-medium text-xs text-muted-foreground uppercase tracking-wide">Sections</div>}
       <SortableList ids={resume.sections.map(s => s.id)} onMove={move} describe={describe}>
         <nav aria-label="Resume sections" className="flex flex-col px-2 gap-0.5">
           {resume.sections.map(section => (
@@ -36,7 +51,7 @@ export default function SectionSidebar({ resume, className = 'w-56' }: { resume:
               key={section.id}
               section={section}
               isActive={activeSectionId === section.id}
-              onSelect={() => setActiveSectionId(section.id)}
+              onSelect={() => { setActiveSectionId(section.id); onSelected?.(); }}
               onToggleVisible={() => updateSection(section.id, { is_visible: !section.is_visible })}
             />
           ))}
@@ -69,13 +84,13 @@ function SortableSectionItem({
       style={style}
       data-testid="section-item"
       className={cn(
-        'group flex items-center gap-1 rounded-md px-1.5 py-1 text-sm transition-colors',
+        'group flex items-center gap-1 rounded-md px-1.5 py-1 text-sm transition-colors pointer-coarse:py-1.5',
         isActive ? 'bg-accent text-accent-foreground' : 'hover:bg-muted text-foreground',
         isDragging && 'opacity-60 shadow',
       )}
     >
       {locked ? (
-        <span className="shrink-0 p-0.5 text-muted-foreground" title="Always first" aria-hidden="true">
+        <span className="shrink-0 p-0.5 pointer-coarse:p-2 text-muted-foreground" title="Always first" aria-hidden="true">
           <LockIcon className="size-3.5" />
         </span>
       ) : (
@@ -85,7 +100,7 @@ function SortableSectionItem({
         type="button"
         onClick={onSelect}
         aria-current={isActive ? 'true' : undefined}
-        className="flex-1 truncate text-left text-xs py-0.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex-1 truncate text-left text-xs py-0.5 pointer-coarse:py-2 pointer-coarse:text-sm rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {section.title}
       </button>
@@ -94,13 +109,16 @@ function SortableSectionItem({
           type="button"
           onClick={onToggleVisible}
           className={cn(
-            'shrink-0 rounded-sm opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            !section.is_visible && 'opacity-100',
+            // Touch screens have no hover, so the button is always shown there.
+            'shrink-0 rounded-sm pointer-coarse:p-2 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            !section.is_visible && 'pointer-fine:opacity-100',
           )}
           aria-label={section.is_visible ? `Hide ${section.title} from the resume` : `Show ${section.title} on the resume`}
           aria-pressed={!section.is_visible}
         >
-          {section.is_visible ? <EyeIcon className="size-3.5 text-muted-foreground" /> : <EyeOffIcon className="size-3.5 text-muted-foreground" />}
+          {section.is_visible
+            ? <EyeIcon className="size-3.5 pointer-coarse:size-4 text-muted-foreground" />
+            : <EyeOffIcon className="size-3.5 pointer-coarse:size-4 text-muted-foreground" />}
         </button>
       )}
     </div>

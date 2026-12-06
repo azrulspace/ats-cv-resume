@@ -64,7 +64,7 @@ function ProjectEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId:
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Project Name *</Label>
           <Input value={content.name} onChange={e => update('name', e.target.value)} placeholder="My Awesome App" className="mt-1" />
@@ -74,7 +74,7 @@ function ProjectEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId:
           <Input value={content.role} onChange={e => update('role', e.target.value)} placeholder="Lead Developer" className="mt-1" />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Client (optional)</Label>
           <Input value={content.client} onChange={e => update('client', e.target.value)} placeholder="Client name" className="mt-1" />
@@ -84,7 +84,7 @@ function ProjectEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId:
           <Input value={content.url} onChange={e => update('url', e.target.value)} placeholder="https://..." className="mt-1" />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Start Date</Label>
           <div className="flex gap-2 mt-1">

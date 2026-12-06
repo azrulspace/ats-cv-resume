@@ -40,7 +40,7 @@ function CustomEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId: 
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Heading</Label>
           <Input value={content.heading} onChange={e => update('heading', e.target.value)} placeholder="Main heading" className="mt-1" />

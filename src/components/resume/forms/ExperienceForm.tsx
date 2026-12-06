@@ -59,7 +59,7 @@ function ExperienceEntryForm({ entry, sectionId }: { entry: ResumeEntry; section
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Job Title *</Label>
           <Input value={content.job_title} onChange={e => update('job_title', e.target.value)} placeholder="Software Engineer" className="mt-1" />
@@ -69,7 +69,7 @@ function ExperienceEntryForm({ entry, sectionId }: { entry: ResumeEntry; section
           <Input value={content.company} onChange={e => update('company', e.target.value)} placeholder="Acme Corp" className="mt-1" />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Employment Type</Label>
           <Select value={content.employment_type} onValueChange={v => update('employment_type', v)}>
@@ -86,7 +86,7 @@ function ExperienceEntryForm({ entry, sectionId }: { entry: ResumeEntry; section
           <Input value={content.location} onChange={e => update('location', e.target.value)} placeholder="San Francisco, CA" className="mt-1" />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Start Date</Label>
           <div className="flex gap-2 mt-1">

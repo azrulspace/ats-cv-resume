@@ -1,14 +1,15 @@
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-
-export const instant = false;
 import ResumeBuilder from '@/components/resume/builder/ResumeBuilder';
 import type { ImportReview } from '@/components/resume/builder/ImportReviewBanner';
 import { getJob } from '@/lib/import/pipeline';
-import type { Resume, ResumeSection, SectionType, EntryContent, PageSize, Profile } from '@/types/resume';
+import type { Resume, ResumeSection, SectionType, EntryContent, PageSize } from '@/types/resume';
 import { DEFAULT_RESUME_FONT } from '@/lib/fonts';
 import type { ResumeFont } from '@/lib/fonts';
+
+// Always fresh, user-specific data: no instant (prerendered) navigation for this page.
+export const instant = false;
 
 export default async function ResumeEditPage({
   params, searchParams,
@@ -19,9 +20,6 @@ export default async function ResumeEditPage({
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
-
-  const { data: profileData } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  const profile = profileData as Profile | null;
 
   const { data: resumeData } = await supabase.from('resumes').select('*').eq('id', id).single();
   if (!resumeData || resumeData.user_id !== user.id) redirect('/dashboard');
@@ -69,8 +67,9 @@ export default async function ResumeEditPage({
   }
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-background">
-      <ResumeBuilder initialResume={resume} profile={profile} importReview={importReview} />
+    // h-dvh: on phones the browser's address bar is not counted, so the bottom bar stays visible.
+    <div className="flex flex-col h-dvh overflow-hidden bg-background">
+      <ResumeBuilder initialResume={resume} importReview={importReview} />
     </div>
   );
 }

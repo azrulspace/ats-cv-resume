@@ -45,7 +45,7 @@ function LeadershipEntryForm({ entry, sectionId }: { entry: ResumeEntry; section
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Organization *</Label>
           <Input value={content.organization} onChange={e => update('organization', e.target.value)} placeholder="Student Government" className="mt-1" />
@@ -55,7 +55,7 @@ function LeadershipEntryForm({ entry, sectionId }: { entry: ResumeEntry; section
           <Input value={content.position} onChange={e => update('position', e.target.value)} placeholder="President" className="mt-1" />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Start Date</Label>
           <div className="flex gap-2 mt-1">

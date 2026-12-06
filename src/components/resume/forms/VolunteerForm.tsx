@@ -48,7 +48,7 @@ function VolunteerEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionI
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Organization *</Label>
           <Input value={content.organization} onChange={e => update('organization', e.target.value)} placeholder="Red Cross" className="mt-1" />
@@ -62,7 +62,7 @@ function VolunteerEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionI
         <Label>Location</Label>
         <Input value={content.location} onChange={e => update('location', e.target.value)} placeholder="City, Country" className="mt-1" />
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Start Date</Label>
           <div className="flex gap-2 mt-1">

@@ -44,7 +44,7 @@ function PublicationEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectio
         <Label>Title *</Label>
         <Input value={content.title} onChange={e => update('title', e.target.value)} placeholder="Publication title" className="mt-1" />
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Publisher / Journal</Label>
           <Input value={content.publisher} onChange={e => update('publisher', e.target.value)} placeholder="Nature, IEEE..." className="mt-1" />

@@ -72,7 +72,7 @@ function CertEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId: st
         <Label>Certification Name *</Label>
         <Input value={content.name} onChange={e => update('name', e.target.value)} placeholder="AWS Solutions Architect" className="mt-1" />
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <div>
           <Label>Issuing Organization</Label>
           <Input value={content.issuer} onChange={e => update('issuer', e.target.value)} placeholder="Amazon Web Services" className="mt-1" />
@@ -82,7 +82,7 @@ function CertEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId: st
           <Input value={content.credential_id} onChange={e => update('credential_id', e.target.value)} placeholder="ABC-123" className="mt-1" />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
         <DatePicker label="Issue Date" content={content} update={update} monthField="issue_month" yearField="issue_year" />
         <DatePicker label="Expiry Date (optional)" content={content} update={update} monthField="expiry_month" yearField="expiry_year" />
       </div>

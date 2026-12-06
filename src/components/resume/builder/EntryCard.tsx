@@ -35,7 +35,7 @@ export default function EntryCard({ entry, sectionId, label, canDrag, children }
       className={cn('border border-border rounded-lg bg-background overflow-hidden', isDragging && 'opacity-60 shadow-lg')}
       data-testid="entry-card"
     >
-      <div className="flex items-center gap-1 px-3 py-2 bg-muted/40">
+      <div className="flex items-center gap-1 px-2 md:px-3 py-1.5 md:py-2 bg-muted/40">
         {canDrag && <DragHandle handleProps={handleProps} label={`Reorder ${name}`} />}
         <span className="flex-1 text-sm font-medium truncate cursor-pointer" onClick={() => setExpanded(v => !v)}>
           {name}
@@ -43,6 +43,7 @@ export default function EntryCard({ entry, sectionId, label, canDrag, children }
         <Button
           variant="ghost"
           size="icon-sm"
+          className="pointer-coarse:size-9"
           onClick={() => setExpanded(v => !v)}
           aria-label={expanded ? `Collapse ${name}` : `Expand ${name}`}
           aria-expanded={expanded}
@@ -53,13 +54,13 @@ export default function EntryCard({ entry, sectionId, label, canDrag, children }
           variant="ghost"
           size="icon-sm"
           onClick={handleDelete}
-          className="text-muted-foreground hover:text-destructive"
+          className="text-muted-foreground hover:text-destructive pointer-coarse:size-9"
           aria-label={`Delete ${name}`}
         >
           <Trash2Icon className="size-4" />
         </Button>
       </div>
-      <div className={cn('px-4 py-4', !expanded && 'hidden')}>{children}</div>
+      <div className={cn('p-3 md:p-4', !expanded && 'hidden')}>{children}</div>
     </div>
   );
 }
