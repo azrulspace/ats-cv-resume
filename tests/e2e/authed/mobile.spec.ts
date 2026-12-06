@@ -105,7 +105,7 @@ test('phone builder: fits the screen, switches sections, saves typing and touch 
   // Touch reordering of sections in the sheet (Personal Information stays first).
   await views.getByRole('button', { name: 'Sections' }).click();
   await touchDrag(page, sheet.getByRole('button', { name: 'Reorder section Skills' }), sheet.getByRole('button', { name: 'Reorder section Professional Summary' }));
-  await expect(sheet.getByTestId('section-item')).toHaveText(['Personal Information', 'Skills', 'Professional Summary', 'Work Experience']);
+  await expect(sheet.getByTestId('section-item')).toHaveText([/Personal Information$/, /Skills$/, /Professional Summary$/, /Work Experience\d*$/]);
   await page.keyboard.press('Escape');
 
   // Preview: full-width pages with a page count, and it shows the edit.

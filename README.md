@@ -6,7 +6,7 @@
 
 [**Open the app →**](https://ordalincv.vercel.app)
 
-![Version](https://img.shields.io/badge/version-1.2.2-171717)
+![Version](https://img.shields.io/badge/version-1.3.0-171717)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)
 ![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
@@ -318,7 +318,8 @@ The full details are in [CHANGELOG.md](CHANGELOG.md).
 
 | Version | Date | Highlights |
 |---|---|---|
-| **1.2.2** | in testing | **New look:** Ordalincv design system (Vercel-inspired, original artwork), **Light / Dark / System themes** with the CV paper always white, a redesigned landing page (illustrations, product demos, FAQ), new logo and name. Import: *Try again* and *Remove*. Accessibility: contrast and keyboard fixes. |
+| **1.3.0** | in testing | **Visual and UX overhaul:** calmer editor header with an ATS score popover, section headers, entry cards with menus, lighter bullet editing, skill tags, writing tips in a side sheet, a real preview canvas, and a dashboard with real page thumbnails, search and sort. |
+| **1.2.2** | 2026-12-06 (staging) | **Layout refinement:** clearer PDF header, page breaks that keep headings and entries together, no hyphenation, GitHub and other links in the PDF, one spacing system for preview and PDF. **New look:** Ordalincv design system (Vercel-inspired, original artwork), **Light / Dark / System themes** with the CV paper always white, a redesigned landing page (illustrations, product demos, FAQ), new logo and name. Import: *Try again* and *Remove*. Accessibility: contrast and keyboard fixes. |
 | **1.2.0** | 2026-12-06 | **Import** existing PDF/DOCX resumes (rule-based reader, optional Claude AI and OCR, never invents content, original files deleted). **Writing tips** for Summary and Work Experience. **Drag and drop** for sections, entries and bullets (mouse, touch, keyboard). **Autosave v2** (only changes, retry, offline state). **Paginated preview** that matches the PDF, 20/40/40 desktop layout. **Phone layout** for the builder. Security: no admin key, transactional creation, safe redirects. Faster editor loading and a code cleanup. |
 | 1.2.0-beta.1 | 2026-12-05 | Staging test build: import, writing tips, drag and drop, autosave v2, paginated preview. |
 | 1.2.0-alpha.1 | 2026-12-05 | Staging test build: test suites and CI, admin key removed, three-level drag and drop. |
@@ -326,8 +327,6 @@ The full details are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Known limitations and roadmap
 
-- **PDF page breaks:** the preview keeps headings with their first line, but the PDF doesn't have these rules yet.
-- **PDF links:** the PDF leaves out the GitHub link and "Other links" that the preview shows.
 - **PDF font:** the PDF uses built-in Helvetica or Times, so its page count can differ slightly from the preview.
 - **AI reading and OCR** need `ANTHROPIC_API_KEY` on the server. Without it, scanned PDFs are refused with a clear message.
 - **Scheduled cleanup** of leftover import files (`supabase/functions/import-sweeper`) isn't deployed yet; files are still deleted at the end of every import.

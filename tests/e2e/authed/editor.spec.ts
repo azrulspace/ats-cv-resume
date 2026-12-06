@@ -56,11 +56,16 @@ const openExperience = async (page: Page) => {
 };
 const cardTitles = (page: Page) => cards(page).getByPlaceholder('Software Engineer').evaluateAll(els => els.map(e => (e as HTMLInputElement).value));
 const card = (page: Page, index: number) => cards(page).nth(index);
+/** Opens a collapsed entry card (the list is an accordion). */
+const expand = async (scope: Locator) => {
+  const toggle = scope.getByRole('button', { name: /^Expand / });
+  if (await toggle.count()) await toggle.click();
+};
 const bulletValues = (scope: Locator) => scope.getByRole('textbox', { name: /^Bullet \d+$/ }).evaluateAll(els => els.map(e => (e as HTMLInputElement).value));
 
 test('create a resume from the dashboard (user session, no admin key)', async ({ page }) => {
   await page.goto('/dashboard');
-  await page.getByText('Create New Resume').click();
+  await page.getByRole('button', { name: 'New resume' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /Start from scratch/ }).click();
   await expect(page).toHaveURL(/\/resume\/[0-9a-f-]{36}\/edit$/, { timeout: 30_000 });
   resumeId = page.url().split('/').at(-2)!;
@@ -78,7 +83,9 @@ test('add three jobs with bullets; typing is saved', async ({ page }) => {
     await expect(cards(page)).toHaveCount(i + 1);
     await card(page, i).getByPlaceholder('Software Engineer').fill(title);
   }
+  // Accordion: adding JobC collapsed JobA, so open it again.
   const first = card(page, 0);
+  await expand(first);
   await first.getByRole('textbox', { name: 'Bullet 1' }).fill('alpha');
   for (const [i, text] of ['bravo', 'charlie'].entries()) {
     await first.getByRole('button', { name: 'Add', exact: true }).click();
@@ -92,6 +99,7 @@ test('reorder bullets, entries and sections; all survive a reload', async ({ pag
   await page.goto(`/resume/${resumeId}/edit`);
   await openExperience(page);
 
+  await expand(card(page, 0));
   await keyboardDrag(page, card(page, 0).getByRole('button', { name: 'Reorder bullet 3' }), 'ArrowUp', 2);
   expect(await bulletValues(card(page, 0))).toEqual(['charlie', 'alpha', 'bravo']);
 
@@ -107,6 +115,7 @@ test('reorder bullets, entries and sections; all survive a reload', async ({ pag
   await page.reload();
   await openExperience(page);
   expect(await cardTitles(page)).toEqual(['JobC', 'JobA', 'JobB']);
+  await expand(card(page, 1));
   expect(await bulletValues(card(page, 1))).toEqual(['charlie', 'alpha', 'bravo']);
   expect((await stored()).sections[0]).toBe('personal_info');
 });

@@ -7,6 +7,46 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## 1.3.0 — Visual, UX & hierarchy overhaul (in testing)
+
+### Phase 1 — Foundation
+- Vercel-style tokens for light and dark: canvas, surface, surface-subtle (state only), border default/strong, text primary/secondary/tertiary, preview canvas, success/warning/danger. Components use tokens only.
+- Field typography: labels 13px medium secondary, input text 14px (16px on phones, so iOS doesn't zoom), tertiary placeholders; inputs get a strong border on hover.
+
+### Phase 2 — Editor shell
+- Header in two zones: back, inline-editable title and save status on the left; ATS score pill, Document popover (font, paper size) and Export (the only primary button) on the right. The theme switch left the editor.
+- The Resume Score card is gone from every section. The ATS pill opens a popover with the score and the checks; a check links to its section. A section shows an inline alert only when it has issues.
+- One section header for every section: title, one-line description, Writing tips in the same place. Redundant labels hidden visually.
+- Sidebar: aligned icon slot (filled check, empty circle, lock), drag handle on hover or focus, item counts, active rail, sticky Add Section. The Next.js dev badge moved to the bottom right (development only).
+
+### Phase 3 — Form patterns
+- Entry cards: one surface with a border; collapsed header shows the title and a meta line (company · place · dates · bullets); overflow menu with Duplicate, Move up, Move down and Delete (with confirmation). Accordion: one card open, a new entry opens with its first field focused.
+- Bullets read like text until hovered or focused; Enter adds a bullet below, Backspace in an empty bullet removes it; Add bullet below the list; empty state.
+- Skills: inline-editable category title and a single tag field with chips inside.
+- Personal Information grouped into Identity, Contact and Links, with icons and a gentle link-format hint. Summary shows words and sentences against the ideal 2–4 sentences, 40–90 words (UI only).
+- "Present" replaces the disabled end-date pickers for current roles; example placeholders start with "e.g.".
+
+### Phase 4 — Writing tips
+- A side sheet from the right instead of a modal: no blur, non-modal, so the form stays visible and editable. Numbered formula steps, Do / Don't cards, examples by persona (Fresh graduate, Mid level, Senior, Career switcher) with Annotated / Concise; highlights also carry the step number.
+
+### Phase 5 — Preview
+- Preview canvas so the sheet reads as paper; two-layer paper shadow; "Page N of M" under every page; toolbar with zoom, percentage (click to reset) and Fit width; a gentle warning above two pages. Between 768 and 1280 px the preview hides behind a Preview toggle.
+
+### Phase 6 — Dashboard
+- Header: logo only; Theme (System / Light / Dark) in the user menu.
+- "Your resumes" with a count, search, sort (Last edited, Name, Created) and a primary New resume button.
+- A4 cards with the real first page as thumbnail, "Edited … · A4", an ATS badge, and a menu with Rename, Duplicate, Download PDF and Delete (with confirmation). Blank resume card, responsive auto-fill grid, empty state, gentle hover lift (respects reduced motion).
+
+### Phase 7 — QA
+- Light and dark checked on every screen; browser tests updated for the new patterns (accordion, theme in the user menu, New resume).
+
+### Changed — 1.2.2 Layout Refinement (PDF export and preview)
+- **Header:** the name, professional title and contact details are now three clearly separated levels (name-to-title baseline 21 pt, was 10 pt). Cause: the page's 1.4 line height became a fixed 14 pt line box in React-PDF and was inherited by the 18 pt name. Every text level now sets its own line height.
+- **Contact line** shows GitHub and other links, as the preview always did. When it doesn't fit on one line, personal details and links get a line each.
+- **Page breaks:** a section heading stays with its first entry; an entry title stays with its company line and first bullet; a bullet is never split; the last two bullets of an entry stay together. This fills pages more evenly (the reference resume's page 3 no longer ends with a large gap).
+- **No hyphenation:** words wrap whole ("development", not "develop-ment").
+- **One spacing system** (`src/lib/export/documentLayout.ts`) used by both the PDF and the preview: 13 pt between sections, 6 pt under headings, 8 pt between entries, 2.5 pt between bullets, 1.35 line height.
+
 ### Added — 1.2.2 design refresh (`feature/1.2.2-design-refresh`)
 - **Light, Dark and System themes** for the whole app (landing, login, dashboard, settings, builder). Switch from the top bar, the phone builder's settings sheet or *Settings → Appearance*. The choice is stored on the device and applied before the first paint (no flash); switching never reloads the page or loses edits.
 - **The resume is always paper:** preview pages and dashboard thumbnails stay white with dark text and a light color scheme in every theme. PDF and DOCX exports don't depend on the theme.

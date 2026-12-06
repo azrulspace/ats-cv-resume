@@ -33,27 +33,30 @@ const paper = (page: Page) => page.getByTestId('resume-page').first().evaluate(e
 });
 const WHITE_PAPER = { background: 'rgb(255, 255, 255)', color: 'rgb(0, 0, 0)', scheme: 'light' };
 
-test('the resume paper stays white in dark mode, after a live switch and after a reload', async ({ page }) => {
+test('the resume paper stays white in dark mode (theme from the user menu), after a reload, and in thumbnails', async ({ page }) => {
   await page.goto(`/resume/${resumeId}/edit`);
   await expect(page.getByTestId('resume-page').first()).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('html')).not.toHaveClass(/dark/);
   expect(await paper(page)).toEqual(WHITE_PAPER);
 
-  await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Dark' }).click();
-  await expect(page.locator('html')).toHaveClass(/dark/);
-  expect(await paper(page)).toEqual(WHITE_PAPER);
-  // The chrome around the paper did change.
-  const chrome = await page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor);
-  expect(chrome).toBe('rgb(10, 10, 10)');
-
-  await page.reload();
-  await expect(page.locator('html')).toHaveClass(/dark/);
-  await expect(page.getByTestId('resume-page').first()).toBeVisible();
-  expect(await paper(page)).toEqual(WHITE_PAPER);
-
-  // Dashboard thumbnails are paper too.
+  // The theme lives in the account menu on the dashboard (not in the editor toolbar).
   await page.goto('/dashboard');
+  await page.locator('nav button[aria-haspopup]').last().click();
+  await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  // Dashboard thumbnails are paper too.
   const thumb = page.locator('.resume-paper').first();
   await expect(thumb).toBeVisible();
   expect(await thumb.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
+
+  await page.goto(`/resume/${resumeId}/edit`);
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await expect(page.getByTestId('resume-page').first()).toBeVisible();
+  expect(await paper(page)).toEqual(WHITE_PAPER);
+  // The chrome around the paper did change.
+  expect(await page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 0, 0)');
+
+  await page.reload();
+  await expect(page.getByTestId('resume-page').first()).toBeVisible();
+  expect(await paper(page)).toEqual(WHITE_PAPER);
 });
