@@ -22,6 +22,7 @@ import type {
 } from '@/types/resume';
 import { getResumeFontCSS } from '@/lib/fonts';
 import { getPersonalInfo, getVisibleSections, formatDateRange } from '@/lib/resumeHelpers';
+import { DOC, contactLines } from '@/lib/export/documentLayout';
 
 /**
  * Page sizes in CSS pixels (96 per inch). All type and spacing below is in points, the same
@@ -135,12 +136,13 @@ export default function DocumentRenderer({ resume, onPageCount }: { resume: Resu
                 width: `${page.width}px`,
                 height: `${page.height}px`,
                 background: 'white',
-                boxShadow: '0 2px 12px rgba(0,0,0,0.18)',
+                // Two layers: a crisp edge and a soft lift, so the sheet reads as paper on the light canvas too.
+                boxShadow: '0 0 0 1px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.08), 0 12px 32px -8px rgba(0,0,0,0.18)',
                 padding: `${MARGIN_PX}px`,
                 boxSizing: 'border-box',
                 fontFamily,
                 fontSize: '10pt',
-                lineHeight: 1.4,
+                lineHeight: DOC.body.lineHeight,
                 color: '#000',
                 colorScheme: 'light',
                 overflow: 'hidden',
@@ -154,9 +156,9 @@ export default function DocumentRenderer({ resume, onPageCount }: { resume: Resu
                 </div>
               </div>
             </div>
-            {pageCount > 1 && (
+            {(
               // App chrome, not paper: follows the theme.
-              <div aria-hidden className="mt-1.5 text-center text-xs text-muted-foreground">
+              <div aria-hidden className="mt-2 text-center text-xs text-text-tertiary">
                 Page {i + 1} of {pageCount}
               </div>
             )}
@@ -167,18 +169,10 @@ export default function DocumentRenderer({ resume, onPageCount }: { resume: Resu
   );
 }
 
-function DocumentBody({ resume }: { resume: Resume }) {
+export function DocumentBody({ resume }: { resume: Resume }) {
   const pi = getPersonalInfo(resume);
   const visibleSections = getVisibleSections(resume);
-  const contactParts: string[] = [
-    pi?.city && pi?.country ? `${pi.city}, ${pi.country}` : (pi?.city || pi?.country || ''),
-    pi?.email || '',
-    pi?.phone || '',
-    pi?.linkedin_url || '',
-    pi?.portfolio_url || '',
-    pi?.github_url || '',
-    ...((pi?.other_links || []).map(l => l.label)),
-  ].filter(Boolean);
+  const contact = contactLines(pi);
 
   return (
     <>
@@ -186,25 +180,25 @@ function DocumentBody({ resume }: { resume: Resume }) {
       {pi && (
         <div data-block="block" style={{ textAlign: 'center' }}>
           {pi.full_name && (
-            <div style={{ fontSize: '18pt', fontWeight: 'bold', marginBottom: '2pt', lineHeight: 1.3 }}>
+            <div style={{ fontSize: `${DOC.name.size}pt`, fontWeight: 'bold', marginBottom: `${DOC.name.gapAfter}pt`, lineHeight: DOC.name.lineHeight }}>
               {pi.full_name}
             </div>
           )}
           {pi.professional_title && (
-            <div style={{ fontSize: '11pt', color: '#555', marginBottom: '3pt' }}>
+            <div style={{ fontSize: `${DOC.title.size}pt`, color: '#555', marginBottom: `${DOC.title.gapAfter}pt`, lineHeight: DOC.title.lineHeight }}>
               {pi.professional_title}
             </div>
           )}
-          {contactParts.length > 0 && (
-            <div style={{ fontSize: '9pt', color: '#444', marginBottom: '6pt' }}>
-              {contactParts.join(' • ')}
+          {contact.length > 0 && (
+            <div style={{ fontSize: `${DOC.contact.size}pt`, color: '#444', marginBottom: `${DOC.contact.gapAfter}pt`, lineHeight: DOC.contact.lineHeight }}>
+              {contact.map(line => <div key={line}>{line}</div>)}
             </div>
           )}
         </div>
       )}
 
       {/* Divider */}
-      <div style={{ borderTop: '1.5pt solid #000', marginBottom: '8pt' }} />
+      <div style={{ borderTop: `${DOC.rule.width}pt solid #000`, marginBottom: `${DOC.rule.gapAfter}pt` }} />
 
       {/* Body sections */}
       {visibleSections
@@ -224,10 +218,10 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
         fontSize: '10pt',
         fontWeight: 'bold',
         textTransform: 'uppercase',
-        letterSpacing: '1pt',
-        borderBottom: '0.75pt solid #000',
-        paddingBottom: '1pt',
-        marginBottom: '4pt',
+        letterSpacing: `${DOC.heading.letterSpacing}pt`,
+        borderBottom: `${DOC.heading.ruleWidth}pt solid #000`,
+        paddingBottom: `${DOC.heading.paddingBottom}pt`,
+        marginBottom: `${DOC.heading.gapAfter}pt`,
       }}
     >
       {children}
@@ -248,7 +242,7 @@ function EntryHeader({ left, right }: { left: React.ReactNode; right?: string })
 
 function SubLine({ children }: { children: React.ReactNode }) {
   return (
-    <div data-block="keep" style={{ fontSize: '10pt', color: '#555', fontStyle: 'italic', marginBottom: '2pt' }}>
+    <div data-block="keep" style={{ fontSize: '10pt', color: '#555', fontStyle: 'italic', marginTop: `${DOC.subtitle.gapBefore}pt`, marginBottom: `${DOC.subtitle.gapAfter}pt` }}>
       {children}
     </div>
   );
@@ -256,16 +250,16 @@ function SubLine({ children }: { children: React.ReactNode }) {
 
 /** A line of body text that can start a new page. */
 function Line({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
-  return <div data-block="block" style={{ fontSize: '10pt', marginBottom: '2pt', ...style }}>{children}</div>;
+  return <div data-block="block" style={{ fontSize: '10pt', marginBottom: `${DOC.body.gapAfter}pt`, ...style }}>{children}</div>;
 }
 
 function BulletList({ items }: { items: string[] }) {
   const filtered = (items || []).filter(Boolean);
   if (filtered.length === 0) return null;
   return (
-    <ul style={{ margin: 0, paddingLeft: '18pt', listStyleType: 'disc' }}>
+    <ul style={{ margin: 0, paddingLeft: `${DOC.bullet.indent + DOC.bullet.markerWidth}pt`, listStyleType: 'disc' }}>
       {filtered.map((b, i) => (
-        <li key={i} data-block="block" style={{ fontSize: '10pt', marginBottom: '1pt' }}>{b}</li>
+        <li key={i} data-block="block" style={{ fontSize: '10pt', marginBottom: `${DOC.bullet.gapAfter}pt` }}>{b}</li>
       ))}
     </ul>
   );
@@ -278,7 +272,7 @@ function SectionRenderer({ section }: { section: ResumeSection }) {
     const content = section.entries[0]?.content as SummaryContent | undefined;
     if (!content?.summary) return null;
     return (
-      <div style={{ marginBottom: '8pt' }}>
+      <div style={{ marginBottom: `${DOC.section.gapAfter}pt` }}>
         <SectionHeading>{section.title}</SectionHeading>
         <Line>{content.summary}</Line>
       </div>
@@ -290,7 +284,7 @@ function SectionRenderer({ section }: { section: ResumeSection }) {
     const categories = content?.categories || [];
     if (categories.length === 0) return null;
     return (
-      <div style={{ marginBottom: '8pt' }}>
+      <div style={{ marginBottom: `${DOC.section.gapAfter}pt` }}>
         <SectionHeading>{section.title}</SectionHeading>
         {categories
           .slice()
@@ -309,7 +303,7 @@ function SectionRenderer({ section }: { section: ResumeSection }) {
     const entries = section.entries;
     if (entries.length === 0) return null;
     return (
-      <div style={{ marginBottom: '8pt' }}>
+      <div style={{ marginBottom: `${DOC.section.gapAfter}pt` }}>
         <SectionHeading>{section.title}</SectionHeading>
         {/* One language per line, like the PDF. */}
         {entries.map(entry => {
@@ -327,10 +321,12 @@ function SectionRenderer({ section }: { section: ResumeSection }) {
   if (section.entries.length === 0) return null;
 
   return (
-    <div style={{ marginBottom: '8pt' }}>
+    <div style={{ marginBottom: `${DOC.section.gapAfter}pt` }}>
       <SectionHeading>{section.title}</SectionHeading>
-      {section.entries.map(entry => (
-        <EntryRenderer key={entry.id} entry={entry} sectionType={type} />
+      {section.entries.map((entry, i) => (
+        <div key={entry.id} style={{ marginTop: i === 0 ? 0 : `${DOC.entry.gapBefore}pt` }}>
+          <EntryRenderer entry={entry} sectionType={type} />
+        </div>
       ))}
     </div>
   );
@@ -344,7 +340,7 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
       const titleParts = [c.job_title, c.employment_type].filter(Boolean).join(', ');
       const subParts = [c.company, c.location].filter(Boolean).join(' | ');
       return (
-        <div style={{ marginBottom: '5pt' }}>
+        <div>
           <EntryHeader left={titleParts || <em>Untitled</em>} right={dateStr} />
           {subParts && <SubLine>{subParts}</SubLine>}
           <BulletList items={c.bullets} />
@@ -358,7 +354,7 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
       const dateStr = formatDateRange('', c.start_year, '', c.end_year, false);
       const subParts = [c.institution, c.location].filter(Boolean).join(', ');
       return (
-        <div style={{ marginBottom: '5pt' }}>
+        <div>
           <EntryHeader left={degreeStr || <em>Degree</em>} right={dateStr} />
           {subParts && <SubLine>{subParts}</SubLine>}
           {c.gpa && <Line>GPA: {c.gpa}</Line>}
@@ -374,7 +370,7 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
       const headerLeft = [c.name, c.role].filter(Boolean).join(' | ');
       const subParts = [c.client, c.url].filter(Boolean).join(' | ');
       return (
-        <div style={{ marginBottom: '5pt' }}>
+        <div>
           <EntryHeader left={headerLeft || <em>Project</em>} right={dateStr} />
           {subParts && <SubLine>{subParts}</SubLine>}
           {c.description && <Line>{c.description}</Line>}
@@ -395,7 +391,7 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
       const dateStr = expiryDate ? `${issueDate} – ${expiryDate}` : issueDate;
       const subParts = [c.issuer, c.credential_id ? `ID: ${c.credential_id}` : ''].filter(Boolean).join(' · ');
       return (
-        <div style={{ marginBottom: '5pt' }}>
+        <div>
           <EntryHeader left={c.name || <em>Certification</em>} right={dateStr} />
           {subParts && <SubLine>{subParts}</SubLine>}
         </div>
@@ -406,7 +402,7 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
       const c = entry.content as AwardContent;
       const headerLeft = [c.name, c.issuer].filter(Boolean).join(' | ');
       return (
-        <div style={{ marginBottom: '5pt' }}>
+        <div>
           <EntryHeader left={headerLeft || <em>Award</em>} right={c.date} />
           {c.description && <Line>{c.description}</Line>}
         </div>
@@ -418,7 +414,7 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
       const dateStr = formatDateRange(c.start_month, c.start_year, c.end_month, c.end_year, c.is_current);
       const headerLeft = [c.role, c.organization].filter(Boolean).join(' — ');
       return (
-        <div style={{ marginBottom: '5pt' }}>
+        <div>
           <EntryHeader left={headerLeft || <em>Volunteer</em>} right={dateStr} />
           {c.location && <SubLine>{c.location}</SubLine>}
           <BulletList items={c.bullets} />
@@ -431,7 +427,7 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
       const dateStr = formatDateRange(c.start_month, c.start_year, c.end_month, c.end_year, false);
       const headerLeft = [c.position, c.organization].filter(Boolean).join(' — ');
       return (
-        <div style={{ marginBottom: '5pt' }}>
+        <div>
           <EntryHeader left={headerLeft || <em>Leadership</em>} right={dateStr} />
           {c.description && <Line>{c.description}</Line>}
         </div>
@@ -441,7 +437,7 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
     case 'publications': {
       const c = entry.content as PublicationContent;
       return (
-        <div style={{ marginBottom: '5pt' }}>
+        <div>
           <EntryHeader left={c.title || <em>Publication</em>} right={c.date} />
           {c.publisher && <SubLine>{c.publisher}</SubLine>}
           {c.description && <Line>{c.description}</Line>}
@@ -459,7 +455,7 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
       const nameTitle = [c.full_name, [c.position, c.organization].filter(Boolean).join(', ')].filter(Boolean).join(' — ');
       const contact = [c.email, c.phone].filter(Boolean).join(' | ');
       return (
-        <div style={{ marginBottom: '5pt' }}>
+        <div>
           <div data-block="keep" style={{ fontWeight: 'bold', fontSize: '10pt' }}>{nameTitle || <em>Reference</em>}</div>
           {contact && <SubLine>{contact}</SubLine>}
           {c.relationship && <Line style={{ fontSize: '9pt', color: '#555' }}>{c.relationship}</Line>}
@@ -471,7 +467,7 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
       const c = entry.content as CustomEntryContent;
       const headerLeft = [c.heading, c.subheading].filter(Boolean).join(' | ');
       return (
-        <div style={{ marginBottom: '5pt' }}>
+        <div>
           <EntryHeader left={headerLeft || <em>Entry</em>} right={c.date_range} />
           {c.description && <Line>{c.description}</Line>}
         </div>

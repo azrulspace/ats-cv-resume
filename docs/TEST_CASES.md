@@ -257,6 +257,11 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 | IM16 | More than 10 imports in an hour | "Please wait" message | U | ✅ |
 | IM17 | Status display | Shows the step the server reports (upload, check, read, OCR, find, create); failure marks the failed step | E | ✅ e2e (staging DB, 2026-12-05) |
 | IM18 | Temporary data | Extracted text and parsed result cleared when the job ends | U/E | ✅ unit · ✅ e2e (staging DB, 2026-12-05) |
+| PDF1 | PDF header spacing | Name → title baseline ≥ 19 pt; title → contact ≥ 15 pt | U | ✅ `pdf-layout.test.ts` |
+| PDF2 | PDF words | No hyphenated line breaks; all text extractable; nothing lost (9 jobs × 6 bullets) | U | ✅ `pdf-layout.test.ts` · owner's reference resume: identical word list except 4 de-hyphenated words and the added GitHub link (2026-12-06) |
+| PDF3 | PDF page breaks | No page ends with a section heading or an entry title; short resume = 1 page | U | ✅ `pdf-layout.test.ts` |
+| PDF4 | Contact lines | One line when it fits, else details / links; no line starts with "•"; GitHub and other links included | U | ✅ `pdf-layout.test.ts` |
+| PDF5 | Preview matches PDF | Same header, same page count and breaks (reference: 4 pages, page 1 ends at the same bullet), paper white in dark mode | M | ✅ 2026-12-06 |
 | IM20 | Two-column PDF (right-aligned dates/cities, drawn bullets, combined heading, projects inside one job) | Company/city separated, bullets kept as items, client projects stay in their job, volunteer section recognised, "Name by Issuer" split | U | ✅ |
 | IM21 | Import database update missing | "Import isn't set up on this server yet" instead of a generic error; only the error code is logged | U | ✅ |
 | IM19 | Extraction quality on real resumes | ≥ 90 % of name/contact/job fields correct on 10 owner-provided resumes | M | ⏳ Phase 8 |

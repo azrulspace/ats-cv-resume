@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Document, Page, Text, View, StyleSheet, Link } from '@react-pdf/renderer';
+import { Document, Page, Text, View, StyleSheet, Link, Font } from '@react-pdf/renderer';
 import { pdf } from '@react-pdf/renderer';
 import type {
   Resume,
@@ -24,6 +24,10 @@ import type {
 } from '@/types/resume';
 import { getResumePdfFont } from '@/lib/fonts';
 import { getPersonalInfo, getVisibleSections, formatDateRange } from '@/lib/resumeHelpers';
+import { DOC, contactLines } from './documentLayout';
+
+// Never split words with hyphens ("develop-ment"): wrap whole words, as the preview does.
+Font.registerHyphenationCallback(word => [word]);
 
 type PdfFont = 'Helvetica' | 'Times-Roman';
 
@@ -38,54 +42,57 @@ function makeStyles(fontFamily: PdfFont) {
   const bold = getFontBold(fontFamily);
   const italic = getFontItalic(fontFamily);
 
+  const lh = (size: number, factor: number) => ({ fontSize: size, lineHeight: factor });
   return StyleSheet.create({
     page: {
-      paddingTop: 54,
-      paddingBottom: 54,
-      paddingHorizontal: 54,
+      paddingTop: DOC.margin,
+      paddingBottom: DOC.margin,
+      paddingHorizontal: DOC.margin,
       fontFamily: fontFamily,
-      fontSize: 10,
-      lineHeight: 1.4,
+      ...lh(DOC.body.size, DOC.body.lineHeight),
       color: '#000000',
     },
     name: {
-      fontSize: 18,
+      ...lh(DOC.name.size, DOC.name.lineHeight),
       fontFamily: bold,
       textAlign: 'center',
-      marginBottom: 2,
+      marginBottom: DOC.name.gapAfter,
     },
     jobTitle: {
-      fontSize: 11,
+      ...lh(DOC.title.size, DOC.title.lineHeight),
       textAlign: 'center',
       color: '#555555',
-      marginBottom: 3,
+      marginBottom: DOC.title.gapAfter,
     },
     contact: {
-      fontSize: 9,
+      ...lh(DOC.contact.size, DOC.contact.lineHeight),
       textAlign: 'center',
       color: '#444444',
-      marginBottom: 6,
+      marginBottom: DOC.contact.gapAfter,
     },
     hr: {
-      borderTopWidth: 1.5,
+      borderTopWidth: DOC.rule.width,
       borderTopColor: '#000000',
-      marginBottom: 8,
+      marginBottom: DOC.rule.gapAfter,
     },
     sectionWrapper: {
-      marginBottom: 8,
+      marginBottom: DOC.section.gapAfter,
     },
     sectionHeading: {
-      fontSize: 10,
+      ...lh(DOC.heading.size, DOC.body.lineHeight),
       fontFamily: bold,
       textTransform: 'uppercase',
-      letterSpacing: 1,
-      borderBottomWidth: 0.75,
+      letterSpacing: DOC.heading.letterSpacing,
+      borderBottomWidth: DOC.heading.ruleWidth,
       borderBottomColor: '#000000',
-      paddingBottom: 1,
-      marginBottom: 4,
+      paddingBottom: DOC.heading.paddingBottom,
+      marginBottom: DOC.heading.gapAfter,
     },
     entryWrapper: {
-      marginBottom: 5,
+      marginTop: DOC.entry.gapBefore,
+    },
+    firstEntry: {
+      marginTop: 0,
     },
     entryRow: {
       flexDirection: 'row',
@@ -93,63 +100,95 @@ function makeStyles(fontFamily: PdfFont) {
       alignItems: 'flex-end',
     },
     entryTitle: {
+      ...lh(DOC.entryTitle.size, DOC.entryTitle.lineHeight),
       fontFamily: bold,
-      fontSize: 10,
       flex: 1,
+      paddingRight: 8,
     },
     entryDate: {
-      fontSize: 9,
+      ...lh(DOC.date.size, DOC.entryTitle.lineHeight),
       color: '#444444',
       flexShrink: 0,
     },
     entrySubtitle: {
+      ...lh(DOC.subtitle.size, DOC.subtitle.lineHeight),
       fontFamily: italic,
-      fontSize: 10,
       color: '#555555',
-      marginBottom: 2,
+      marginTop: DOC.subtitle.gapBefore,
+      marginBottom: DOC.subtitle.gapAfter,
     },
     bodyText: {
-      fontSize: 10,
-      marginBottom: 2,
+      ...lh(DOC.body.size, DOC.body.lineHeight),
+      marginBottom: DOC.body.gapAfter,
     },
     bulletRow: {
       flexDirection: 'row',
-      marginBottom: 1,
-      paddingLeft: 8,
+      marginBottom: DOC.bullet.gapAfter,
+      paddingLeft: DOC.bullet.indent,
     },
     bulletDot: {
-      width: 10,
-      fontSize: 10,
+      width: DOC.bullet.markerWidth,
+      ...lh(DOC.body.size, DOC.body.lineHeight),
     },
     bulletText: {
       flex: 1,
-      fontSize: 10,
+      ...lh(DOC.body.size, DOC.body.lineHeight),
     },
     skillRow: {
-      fontSize: 10,
-      marginBottom: 2,
+      ...lh(DOC.body.size, DOC.body.lineHeight),
+      marginBottom: DOC.body.gapAfter,
     },
     langRow: {
-      fontSize: 10,
-      marginBottom: 2,
+      ...lh(DOC.body.size, DOC.body.lineHeight),
+      marginBottom: DOC.body.gapAfter,
+    },
+    link: {
+      ...lh(DOC.link.size, DOC.body.lineHeight),
+      color: '#1a56db',
     },
   });
 }
 
 type Styles = ReturnType<typeof makeStyles>;
 
-function PdfBulletList({ items, styles }: { items: string[]; styles: Styles }) {
-  const filtered = (items || []).filter(Boolean);
-  if (filtered.length === 0) return null;
+function PdfBullet({ text, styles }: { text: string; styles: Styles }) {
+  // One bullet never splits across pages; wrapped lines align with the text, not the marker.
   return (
-    <>
-      {filtered.map((item, i) => (
-        <View key={i} style={styles.bulletRow}>
-          <Text style={styles.bulletDot}>•</Text>
-          <Text style={styles.bulletText}>{item}</Text>
+    <View style={styles.bulletRow} wrap={false}>
+      <Text style={styles.bulletDot}>•</Text>
+      <Text style={styles.bulletText}>{text}</Text>
+    </View>
+  );
+}
+
+/**
+ * One entry with page-break rules:
+ * - the section heading (first entry only), the entry header and its first bullet stay together;
+ * - the last two bullets stay together, so a single bullet never starts a page on its own;
+ * - any other bullet can start a new page, but is never split.
+ */
+function PdfEntry({ styles, isFirst, heading, head, bullets = [], tail }: {
+  styles: Styles; isFirst: boolean; heading?: React.ReactNode; head: React.ReactNode; bullets?: string[]; tail?: React.ReactNode;
+}) {
+  const items = bullets.filter(Boolean);
+  const [firstBullet, ...rest] = items;
+  const lastTwo = rest.length >= 2 ? rest.slice(-2) : [];
+  const middle = rest.length >= 2 ? rest.slice(0, -2) : rest;
+  return (
+    <View style={isFirst ? [styles.entryWrapper, styles.firstEntry] : styles.entryWrapper}>
+      <View wrap={false}>
+        {heading}
+        {head}
+        {firstBullet ? <PdfBullet text={firstBullet} styles={styles} /> : null}
+      </View>
+      {middle.map((b, i) => <PdfBullet key={i} text={b} styles={styles} />)}
+      {lastTwo.length > 0 ? (
+        <View wrap={false}>
+          {lastTwo.map((b, i) => <PdfBullet key={i} text={b} styles={styles} />)}
         </View>
-      ))}
-    </>
+      ) : null}
+      {tail}
+    </View>
   );
 }
 
@@ -162,18 +201,28 @@ function PdfEntryHeader({ left, right, styles }: { left: string; right?: string;
   );
 }
 
+/** Lines that keep the heading with their first line (summary, skills, languages). */
+function PdfLineSection({ title, lines, styles }: { title: string; lines: React.ReactNode[]; styles: Styles }) {
+  const [first, ...rest] = lines;
+  return (
+    <View style={styles.sectionWrapper}>
+      <View wrap={false}>
+        <Text style={styles.sectionHeading}>{title}</Text>
+        {first}
+      </View>
+      {rest.map((line, i) => <View key={i} wrap={false}>{line}</View>)}
+    </View>
+  );
+}
+
 function PdfSectionRenderer({ section, styles }: { section: ResumeSection; styles: Styles }) {
   const type = section.section_type;
+  const bold = getFontBold(styles.page.fontFamily as PdfFont);
 
   if (type === 'summary') {
     const content = section.entries[0]?.content as SummaryContent | undefined;
     if (!content?.summary) return null;
-    return (
-      <View style={styles.sectionWrapper}>
-        <Text style={styles.sectionHeading}>{section.title}</Text>
-        <Text style={styles.bodyText}>{content.summary}</Text>
-      </View>
-    );
+    return <PdfLineSection title={section.title} styles={styles} lines={[<Text key="s" style={styles.bodyText}>{content.summary}</Text>]} />;
   }
 
   if (type === 'skills') {
@@ -181,43 +230,44 @@ function PdfSectionRenderer({ section, styles }: { section: ResumeSection; style
     const categories = (content?.categories || []).slice().sort((a, b) => a.position - b.position);
     if (categories.length === 0) return null;
     return (
-      <View style={styles.sectionWrapper}>
-        <Text style={styles.sectionHeading}>{section.title}</Text>
-        {categories.map(cat => (
-          <Text key={cat.id} style={styles.skillRow}>
-            <Text style={{ fontFamily: getFontBold(styles.page.fontFamily as PdfFont) }}>{cat.name}: </Text>
-            {cat.skills.join(', ')}
-          </Text>
-        ))}
-      </View>
+      <PdfLineSection title={section.title} styles={styles} lines={categories.map(cat => (
+        <Text key={cat.id} style={styles.skillRow}>
+          <Text style={{ fontFamily: bold }}>{cat.name}: </Text>
+          {cat.skills.join(', ')}
+        </Text>
+      ))} />
     );
   }
 
   if (type === 'languages') {
     if (section.entries.length === 0) return null;
     return (
-      <View style={styles.sectionWrapper}>
-        <Text style={styles.sectionHeading}>{section.title}</Text>
-        {section.entries.map(entry => {
-          const c = entry.content as LanguageContent;
-          return (
-            <Text key={entry.id} style={styles.langRow}>
-              <Text style={{ fontFamily: getFontBold(styles.page.fontFamily as PdfFont) }}>{c.language}</Text>
-              {c.proficiency ? `: ${c.proficiency}` : ''}
-            </Text>
-          );
-        })}
-      </View>
+      <PdfLineSection title={section.title} styles={styles} lines={section.entries.map(entry => {
+        const c = entry.content as LanguageContent;
+        return (
+          <Text key={entry.id} style={styles.langRow}>
+            <Text style={{ fontFamily: bold }}>{c.language}</Text>
+            {c.proficiency ? `: ${c.proficiency}` : ''}
+          </Text>
+        );
+      })} />
     );
   }
 
   if (section.entries.length === 0) return null;
 
+  const heading = <Text style={styles.sectionHeading}>{section.title}</Text>;
   return (
     <View style={styles.sectionWrapper}>
-      <Text style={styles.sectionHeading}>{section.title}</Text>
-      {section.entries.map(entry => (
-        <PdfEntryRenderer key={entry.id} entry={entry} sectionType={type} styles={styles} />
+      {section.entries.map((entry, i) => (
+        <PdfEntryRenderer
+          key={entry.id}
+          entry={entry}
+          sectionType={type}
+          styles={styles}
+          isFirst={i === 0}
+          heading={i === 0 ? heading : undefined}
+        />
       ))}
     </View>
   );
@@ -227,11 +277,16 @@ function PdfEntryRenderer({
   entry,
   sectionType,
   styles,
+  isFirst,
+  heading,
 }: {
   entry: ResumeEntry;
   sectionType: SectionType;
   styles: Styles;
+  isFirst: boolean;
+  heading?: React.ReactNode;
 }) {
+  const base = { styles, isFirst, heading };
   switch (sectionType) {
     case 'experience': {
       const c = entry.content as ExperienceContent;
@@ -239,11 +294,10 @@ function PdfEntryRenderer({
       const titleParts = [c.job_title, c.employment_type].filter(Boolean).join(', ');
       const subParts = [c.company, c.location].filter(Boolean).join(' | ');
       return (
-        <View style={styles.entryWrapper}>
+        <PdfEntry {...base} bullets={c.bullets} head={<>
           <PdfEntryHeader left={titleParts || 'Untitled'} right={dateStr} styles={styles} />
           {subParts ? <Text style={styles.entrySubtitle}>{subParts}</Text> : null}
-          <PdfBulletList items={c.bullets} styles={styles} />
-        </View>
+        </>} />
       );
     }
 
@@ -253,13 +307,11 @@ function PdfEntryRenderer({
       const dateStr = formatDateRange('', c.start_year, '', c.end_year, false);
       const subParts = [c.institution, c.location].filter(Boolean).join(', ');
       return (
-        <View style={styles.entryWrapper}>
+        <PdfEntry {...base} bullets={c.achievements} head={<>
           <PdfEntryHeader left={degreeStr || 'Degree'} right={dateStr} styles={styles} />
           {subParts ? <Text style={styles.entrySubtitle}>{subParts}</Text> : null}
           {c.gpa ? <Text style={styles.bodyText}>GPA: {c.gpa}</Text> : null}
-          {c.achievements && c.achievements.length > 0 && <PdfBulletList items={c.achievements} styles={styles} />}
-          {c.details ? <Text style={styles.bodyText}>{c.details}</Text> : null}
-        </View>
+        </>} tail={c.details ? <Text style={styles.bodyText}>{c.details}</Text> : null} />
       );
     }
 
@@ -269,18 +321,16 @@ function PdfEntryRenderer({
       const headerLeft = [c.name, c.role].filter(Boolean).join(' | ');
       const subParts = [c.client].filter(Boolean).join(' | ');
       return (
-        <View style={styles.entryWrapper}>
+        <PdfEntry {...base} bullets={c.contributions} head={<>
           <PdfEntryHeader left={headerLeft || 'Project'} right={dateStr} styles={styles} />
           {subParts ? <Text style={styles.entrySubtitle}>{subParts}</Text> : null}
           {c.description ? <Text style={styles.bodyText}>{c.description}</Text> : null}
-          <PdfBulletList items={c.contributions} styles={styles} />
+        </>} tail={<>
           {c.technologies && c.technologies.length > 0 ? (
             <Text style={styles.bodyText}>Technologies: {c.technologies.join(', ')}</Text>
           ) : null}
-          {c.url ? (
-            <Link src={c.url} style={{ fontSize: 9, color: '#1a56db' }}>{c.url}</Link>
-          ) : null}
-        </View>
+          {c.url ? <Link src={c.url} style={styles.link}>{c.url}</Link> : null}
+        </>} />
       );
     }
 
@@ -291,10 +341,10 @@ function PdfEntryRenderer({
       const dateStr = expiryDate ? `${issueDate} – ${expiryDate}` : issueDate;
       const subParts = [c.issuer, c.credential_id ? `ID: ${c.credential_id}` : ''].filter(Boolean).join(' · ');
       return (
-        <View style={styles.entryWrapper}>
+        <PdfEntry {...base} head={<>
           <PdfEntryHeader left={c.name || 'Certification'} right={dateStr} styles={styles} />
           {subParts ? <Text style={styles.entrySubtitle}>{subParts}</Text> : null}
-        </View>
+        </>} />
       );
     }
 
@@ -302,10 +352,10 @@ function PdfEntryRenderer({
       const c = entry.content as AwardContent;
       const headerLeft = [c.name, c.issuer].filter(Boolean).join(' | ');
       return (
-        <View style={styles.entryWrapper}>
+        <PdfEntry {...base} head={<>
           <PdfEntryHeader left={headerLeft || 'Award'} right={c.date} styles={styles} />
           {c.description ? <Text style={styles.bodyText}>{c.description}</Text> : null}
-        </View>
+        </>} />
       );
     }
 
@@ -314,11 +364,10 @@ function PdfEntryRenderer({
       const dateStr = formatDateRange(c.start_month, c.start_year, c.end_month, c.end_year, c.is_current);
       const headerLeft = [c.role, c.organization].filter(Boolean).join(' — ');
       return (
-        <View style={styles.entryWrapper}>
+        <PdfEntry {...base} bullets={c.bullets} head={<>
           <PdfEntryHeader left={headerLeft || 'Volunteer'} right={dateStr} styles={styles} />
           {c.location ? <Text style={styles.entrySubtitle}>{c.location}</Text> : null}
-          <PdfBulletList items={c.bullets} styles={styles} />
-        </View>
+        </>} />
       );
     }
 
@@ -327,22 +376,21 @@ function PdfEntryRenderer({
       const dateStr = formatDateRange(c.start_month, c.start_year, c.end_month, c.end_year, false);
       const headerLeft = [c.position, c.organization].filter(Boolean).join(' — ');
       return (
-        <View style={styles.entryWrapper}>
+        <PdfEntry {...base} head={<>
           <PdfEntryHeader left={headerLeft || 'Leadership'} right={dateStr} styles={styles} />
           {c.description ? <Text style={styles.bodyText}>{c.description}</Text> : null}
-        </View>
+        </>} />
       );
     }
 
     case 'publications': {
       const c = entry.content as PublicationContent;
       return (
-        <View style={styles.entryWrapper}>
+        <PdfEntry {...base} head={<>
           <PdfEntryHeader left={c.title || 'Publication'} right={c.date} styles={styles} />
           {c.publisher ? <Text style={styles.entrySubtitle}>{c.publisher}</Text> : null}
           {c.description ? <Text style={styles.bodyText}>{c.description}</Text> : null}
-          {c.url ? <Link src={c.url} style={{ fontSize: 9, color: '#1a56db' }}>{c.url}</Link> : null}
-        </View>
+        </>} tail={c.url ? <Link src={c.url} style={styles.link}>{c.url}</Link> : null} />
       );
     }
 
@@ -351,11 +399,11 @@ function PdfEntryRenderer({
       const nameTitle = [c.full_name, [c.position, c.organization].filter(Boolean).join(', ')].filter(Boolean).join(' — ');
       const contact = [c.email, c.phone].filter(Boolean).join(' | ');
       return (
-        <View style={styles.entryWrapper}>
+        <PdfEntry {...base} head={<>
           <Text style={styles.entryTitle}>{nameTitle || 'Reference'}</Text>
           {contact ? <Text style={styles.entrySubtitle}>{contact}</Text> : null}
-          {c.relationship ? <Text style={{ fontSize: 9, color: '#555555' }}>{c.relationship}</Text> : null}
-        </View>
+          {c.relationship ? <Text style={[styles.bodyText, { fontSize: DOC.link.size, color: '#555555' }]}>{c.relationship}</Text> : null}
+        </>} />
       );
     }
 
@@ -363,10 +411,10 @@ function PdfEntryRenderer({
       const c = entry.content as CustomEntryContent;
       const headerLeft = [c.heading, c.subheading].filter(Boolean).join(' | ');
       return (
-        <View style={styles.entryWrapper}>
+        <PdfEntry {...base} head={<>
           <PdfEntryHeader left={headerLeft || 'Entry'} right={c.date_range} styles={styles} />
           {c.description ? <Text style={styles.bodyText}>{c.description}</Text> : null}
-        </View>
+        </>} />
       );
     }
 
@@ -375,27 +423,21 @@ function PdfEntryRenderer({
   }
 }
 
-function ResumePdfDocument({ resume }: { resume: Resume }) {
+export function ResumePdfDocument({ resume }: { resume: Resume }) {
   const pdfFont = getResumePdfFont(resume.font);
   const styles = makeStyles(pdfFont);
   const pi = getPersonalInfo(resume);
   const visibleSections = getVisibleSections(resume);
   const pageSize = resume.page_size === 'A4' ? 'A4' : 'LETTER';
 
-  const contactParts: string[] = [
-    pi?.city && pi?.country ? `${pi.city}, ${pi.country}` : (pi?.city || pi?.country || ''),
-    pi?.email || '',
-    pi?.phone || '',
-    pi?.linkedin_url || '',
-    pi?.portfolio_url || '',
-  ].filter(Boolean);
+  const contact = contactLines(pi);
 
   return (
     <Document>
       <Page size={pageSize} style={styles.page}>
         {pi?.full_name ? <Text style={styles.name}>{pi.full_name}</Text> : null}
         {pi?.professional_title ? <Text style={styles.jobTitle}>{pi.professional_title}</Text> : null}
-        {contactParts.length > 0 ? <Text style={styles.contact}>{contactParts.join(' • ')}</Text> : null}
+        {contact.length > 0 ? <Text style={styles.contact}>{contact.join('\n')}</Text> : null}
         <View style={styles.hr} />
         {visibleSections
           .filter(s => s.section_type !== 'personal_info')
