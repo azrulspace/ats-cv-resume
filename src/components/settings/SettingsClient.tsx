@@ -59,7 +59,7 @@ export default function SettingsClient({ profile }: { profile: Profile | null })
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ThemeToggle showLabels />
+          <ThemeToggle showLabels label="App theme" />
         </CardContent>
       </Card>
 

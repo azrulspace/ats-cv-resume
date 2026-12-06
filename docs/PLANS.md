@@ -273,3 +273,22 @@ A ≈ 1 day · B ≈ 2 days · C ≈ 1.5 days · D ≈ 2 days · E ≈ 2 days ·
 | 8 | Release | Quality targets, failure cases, docs; production migration after a verified backup and approval | ⏳ |
 
 After 1.2.0: remaining V1.1 items (PDF fonts and page breaks, F8–F10; accessibility polish).
+
+## 9. Version 1.2.2 plan (design refresh, 2026-12-06)
+
+Source: `docs/version 1.2.2/` (owner package). Most of its scope (import, OCR/AI behind consent, three-level drag and drop, writing tips, autosave) shipped in 1.2.0, so 1.2.2 covers the visual refresh and the remaining gaps.
+
+| Part | Scope | Status |
+|---|---|---|
+| 1 | Design tokens, Light/Dark/System theme, pre-paint script, `.resume-paper` exception | ✅ `feature/1.2.2-design-refresh` |
+| 2 | App shell: logo and rebrand, theme switch in navs and Settings, status colors as tokens, thumbnails as paper | ✅ |
+| 3 | Landing page and original illustrations (copy adjusted to shipped behavior) | ✅ |
+| 4 | Import dialog: Try again, Remove; honest deletion wording | ✅ |
+| 5 | Audit: checks, contrast, keyboard, unused code, docs | ✅ · ⏳ owner test on localhost, then staging |
+
+Decisions and open items for the owner:
+- **Skills** from the package (`vercel-labs/agent-skills`, `anthropics/skills`) were not installed: the package requires reviewing each skill's source and the owner's approval first. The work followed the package documents directly.
+- **No new dependencies**: the theme uses a small in-house hook (no theme library); illustrations are inline SVG.
+- **Wording**: the app keeps "resume" in the editor; the landing page uses "CV" as in the approved copy.
+- **Scheduled sweeper** not deployed on staging or production, so no "within 1 hour" promise is shown.
+- **Terms and Privacy pages** are needed before linking them; none are linked now.

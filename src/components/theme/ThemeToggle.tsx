@@ -11,7 +11,7 @@ const ICONS: Record<ThemePreference, typeof SunIcon> = { system: MonitorIcon, li
  * Three-way theme switch (System · Light · Dark) as a radio group: arrow keys move between options.
  * `showLabels` adds the words next to the icons (settings page).
  */
-export default function ThemeToggle({ className, showLabels = false }: { className?: string; showLabels?: boolean }) {
+export default function ThemeToggle({ className, showLabels = false, label = 'Theme' }: { className?: string; showLabels?: boolean; label?: string }) {
   const [preference, setPreference] = useTheme();
 
   const onKeyDown = (e: React.KeyboardEvent, index: number) => {
@@ -26,7 +26,7 @@ export default function ThemeToggle({ className, showLabels = false }: { classNa
   return (
     <div
       role="radiogroup"
-      aria-label="Theme"
+      aria-label={label}
       className={cn('inline-flex items-center gap-0.5 rounded-full border border-border bg-background p-0.5', className)}
     >
       {THEME_OPTIONS.map((option, index) => {

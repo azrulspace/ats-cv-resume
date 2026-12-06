@@ -1,12 +1,12 @@
 <div align="center">
 
-# ResumeATS · ordalincv
+# Ordalincv
 
-**Build clean, ATS-friendly resumes in your browser. Start from scratch or import the resume you already have.**
+**Build a CV that moves you forward. Start from a blank page or import the CV you already have, edit every detail, and export a clean, ATS-friendly document.**
 
 [**Open the app →**](https://ordalincv.vercel.app)
 
-![Version](https://img.shields.io/badge/version-1.2.0-0f172a)
+![Version](https://img.shields.io/badge/version-1.2.2-171717)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)
 ![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
@@ -40,7 +40,7 @@
 
 ## What it does
 
-Most companies screen resumes with an **Applicant Tracking System (ATS)** before a person reads them. Fancy layouts with columns, icons, tables and images often come out scrambled. ResumeATS produces a single-column, Harvard-style document that ATS software reads correctly and recruiters can scan quickly.
+Most companies screen CVs with an **Applicant Tracking System (ATS)** before a person reads them. Fancy layouts with columns, icons, tables and images often come out scrambled. Ordalincv produces a single-column, Harvard-style document that ATS software reads correctly and recruiters can scan quickly.
 
 1. **Sign in with Google.**
 2. **Create a resume:** start from scratch, or import an existing PDF or Word file.
@@ -52,6 +52,10 @@ Most companies screen resumes with an **Applicant Tracking System (ATS)** before
 | Landing page | Import an existing resume |
 |---|---|
 | ![Landing page](docs/images/landing.png) | ![Import dialog: PDF or Word up to 10 MB](docs/images/import-dialog.png) |
+
+**Dark mode:** the app turns dark, the CV stays a white sheet of paper.
+
+![The builder in dark mode with the resume preview still on white paper](docs/images/builder-dark.png)
 
 **On a phone:** a full-width editor, a Sections sheet and the page preview.
 
@@ -90,6 +94,10 @@ Most companies screen resumes with an **Applicant Tracking System (ATS)** before
 |---|---|
 | Desktop (≥ 768 px) | Three columns: sections 20 % · editor 40 % · preview 40 % |
 | Phone (< 768 px) | One full-width view at a time, a bottom bar (Sections · Edit · Preview), a section switcher with Previous/Next, and large touch targets |
+
+### Light and dark themes
+- **System, Light or Dark**, switchable from the top bar or *Settings → Appearance*. The choice is remembered on the device and applied before the page appears, so there's no flash of the wrong theme.
+- **The CV is always paper:** preview pages and dashboard thumbnails stay white with dark text in every theme, and PDF and DOCX files never depend on the theme.
 
 ## How it works
 
@@ -245,6 +253,9 @@ Every test case and its current status is listed in [docs/TEST_CASES.md](docs/TE
 │   │   ├── api/imports/      Import pipeline (create job, process, status)
 │   │   └── auth/callback/    Google sign-in callback
 │   ├── components/
+│   │   ├── brand/            Ordalincv logo
+│   │   ├── landing/          Landing page illustrations and product demos
+│   │   ├── theme/            Theme switch and hook
 │   │   ├── dashboard/        Resume list, new-resume and import dialogs
 │   │   ├── resume/
 │   │   │   ├── builder/      Builder layout (desktop + phone), sidebar, editor
@@ -260,7 +271,8 @@ Every test case and its current status is listed in [docs/TEST_CASES.md](docs/TE
 │   │   ├── resumes/          Transactional resume creation
 │   │   ├── import/           Parsers, rule-based reader, AI providers, pipeline
 │   │   ├── export/           PDF and DOCX
-│   │   └── store/            Zustand store
+│   │   ├── store/            Zustand store
+│   │   └── theme.ts          Theme preference and the pre-paint script
 │   ├── types/                Resume and database types
 │   └── proxy.ts              Session refresh and route protection
 ├── supabase/
@@ -269,7 +281,8 @@ Every test case and its current status is listed in [docs/TEST_CASES.md](docs/TE
 │   ├── seed/ tests/ introspection/   Staging-only data, RLS tests, read-only schema report
 │   └── legacy/               SQL from version 1.0 (history, never run)
 ├── tests/                    unit/, e2e/, fixtures/ (fictional sample resumes)
-├── docs/                     Product spec, plans, data model, test cases, setup guides, images
+├── docs/                     Product spec, plans, data model, test cases, setup guides, images,
+│                             and each version's planning package (docs/version 1.2.2/)
 ├── AGENTS.md                 Rules for AI coding agents working on this repo
 └── CHANGELOG.md              Detailed change log
 ```
@@ -305,6 +318,7 @@ The full details are in [CHANGELOG.md](CHANGELOG.md).
 
 | Version | Date | Highlights |
 |---|---|---|
+| **1.2.2** | in testing | **New look:** Ordalincv design system (Vercel-inspired, original artwork), **Light / Dark / System themes** with the CV paper always white, a redesigned landing page (illustrations, product demos, FAQ), new logo and name. Import: *Try again* and *Remove*. Accessibility: contrast and keyboard fixes. |
 | **1.2.0** | 2026-12-06 | **Import** existing PDF/DOCX resumes (rule-based reader, optional Claude AI and OCR, never invents content, original files deleted). **Writing tips** for Summary and Work Experience. **Drag and drop** for sections, entries and bullets (mouse, touch, keyboard). **Autosave v2** (only changes, retry, offline state). **Paginated preview** that matches the PDF, 20/40/40 desktop layout. **Phone layout** for the builder. Security: no admin key, transactional creation, safe redirects. Faster editor loading and a code cleanup. |
 | 1.2.0-beta.1 | 2026-12-05 | Staging test build: import, writing tips, drag and drop, autosave v2, paginated preview. |
 | 1.2.0-alpha.1 | 2026-12-05 | Staging test build: test suites and CI, admin key removed, three-level drag and drop. |
@@ -316,6 +330,8 @@ The full details are in [CHANGELOG.md](CHANGELOG.md).
 - **PDF links:** the PDF leaves out the GitHub link and "Other links" that the preview shows.
 - **PDF font:** the PDF uses built-in Helvetica or Times, so its page count can differ slightly from the preview.
 - **AI reading and OCR** need `ANTHROPIC_API_KEY` on the server. Without it, scanned PDFs are refused with a clear message.
+- **Scheduled cleanup** of leftover import files (`supabase/functions/import-sweeper`) isn't deployed yet; files are still deleted at the end of every import.
+- **Terms and Privacy pages** don't exist yet, so the site doesn't link to any.
 - Planned: deleting and renaming sections, multiple custom sections, undo for deletes, more templates.
 
 ## Documentation
@@ -334,5 +350,5 @@ The full details are in [CHANGELOG.md](CHANGELOG.md).
 ---
 
 <div align="center">
-<sub>Built with Next.js and Supabase · © 2026 ResumeATS</sub>
+<sub>Built with Next.js and Supabase · © 2026 Ordalincv</sub>
 </div>

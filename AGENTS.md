@@ -83,6 +83,8 @@ Setup and details: [STAGING_SETUP.md](docs/STAGING_SETUP.md), [ENVIRONMENT_CONFI
 - The app UI and the generated resume are separate design systems (PRODUCT_SPEC §2). The resume document has no icons, colors, tables, columns or images.
 - Preview, PDF and DOCX must show the same visible sections in the same order with the same titles.
 - Personal Information is always first and always visible.
+- The resume paper (`.resume-paper`: preview pages, thumbnails) stays white with dark text in every app theme. Never let theme tokens, `color-scheme: dark`, filters or blend modes reach it; exports never read the theme. `tests/e2e/authed/theme.spec.ts` guards this.
+- App UI uses the semantic tokens in `src/app/globals.css` (`background`, `foreground`, `muted-foreground`, `border`, `success`, `warning`, `destructive`, `status`, …), not fixed palette colors, so both themes work.
 
 ## Auth configuration (outside the code)
 

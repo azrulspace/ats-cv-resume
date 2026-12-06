@@ -145,7 +145,7 @@ export default function BuilderNav({ resume, compact = false }: BuilderNavProps)
                 </div>
                 <div className="grid gap-1.5 border-t border-border pt-4">
                   <span className="text-sm font-medium">App theme</span>
-                  <ThemeToggle showLabels className="w-fit" />
+                  <ThemeToggle showLabels label="App theme" className="w-fit" />
                   <p className="text-xs text-muted-foreground">The resume stays a white page in every theme.</p>
                 </div>
               </div>

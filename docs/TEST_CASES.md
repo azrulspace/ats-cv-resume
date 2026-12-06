@@ -5,7 +5,7 @@
 >
 > All E, S and SQL tests run against **staging** (Vercel Preview or localhost), never production. Production checks are read-only.
 
-## Automated suites (last full run 2026-12-06: 97 unit, 24 browser passed, 1 skipped)
+## Automated suites (last full run 2026-12-06, 1.2.2: 100 unit, 28 browser passed, 1 skipped)
 
 | Command | What runs | Result |
 |---|---|---|
@@ -260,6 +260,23 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 | IM20 | Two-column PDF (right-aligned dates/cities, drawn bullets, combined heading, projects inside one job) | Company/city separated, bullets kept as items, client projects stay in their job, volunteer section recognised, "Name by Issuer" split | U | ✅ |
 | IM21 | Import database update missing | "Import isn't set up on this server yet" instead of a generic error; only the error code is logged | U | ✅ |
 | IM19 | Extraction quality on real resumes | ≥ 90 % of name/contact/job fields correct on 10 owner-provided resumes | M | ⏳ Phase 8 |
+
+## Themes and design refresh (1.2.2)
+
+| ID | Test | Expected | Level | Status |
+|---|---|---|---|---|
+| TH1 | Saved preference applied before paint | Head script sets `dark` class and `color-scheme`; light/dark/system resolve correctly | U | ✅ `theme.test.ts` |
+| TH2 | Paper in dark mode (desktop) | Preview page white, text black, `color-scheme: light`; after a live switch and after reload; chrome turns dark | E | ✅ `theme.spec.ts` |
+| TH3 | Paper in dark mode (phone preview) | Preview page white | M | ✅ 2026-12-06 (iPhone 13 size) |
+| TH4 | Dashboard thumbnail in dark mode | White paper thumbnail | E | ✅ `theme.spec.ts` |
+| TH5 | Theme switch keyboard | Tab reaches the switch; arrow keys change the theme; focus visible | M | ✅ 2026-12-06 |
+| TH6 | Theme persists | Choice survives reload; System removes the stored value | E/M | ✅ `smoke.spec.ts` · manual |
+| TH7 | Switching keeps edits | Typed values and scroll survive a theme switch | M | ✅ 2026-12-06 |
+| TH8 | PDF/DOCX independent of theme | Exports use fixed document colors only | Code review | ✅ (`src/lib/export` reads no CSS variables) |
+| TH9 | Contrast | Text tokens ≥ 4.5:1 in both themes (muted, numbering, status, success, warning, destructive) | M | ✅ computed 2026-12-06 |
+| L1 | Landing page | Hero, anchors (`#product`, `#how-it-works`, `#features`, `#faq`, `#writing-tips`), CTA to login; no horizontal scroll at 390 px; no console errors; light and dark | E/M | ✅ `smoke.spec.ts` · manual |
+| L2 | Landing claims | Every FAQ answer and proof point matches shipped behavior; no invented metrics, logos, pricing or legal links | Review | ✅ 2026-12-06 |
+| IM20 | Import: Try again / Remove | After a failure, *Try again* and *Choose another file*; a chosen file can be removed | E | ✅ `import.spec.ts` |
 
 ## Writing guidance (1.2.0)
 

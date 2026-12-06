@@ -78,16 +78,6 @@ export function StructuredPage({ className }: { className?: string }) {
   );
 }
 
-/** Four-stage workflow as a fine-line diagram. */
-export function WorkflowLine({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 1000 40" preserveAspectRatio="none" className={className} aria-hidden="true">
-      <path d="M0 20H1000" stroke="var(--panel-edge)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-      <path d="M0 20H250" stroke="var(--foreground)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
 /** Trust chapter: upload → read → resume created → original deleted. Drawn for the dark inset. */
 export function FileLifecycle({ className }: { className?: string }) {
   const steps = ['Upload', 'Read', 'Resume created', 'Original deleted'];

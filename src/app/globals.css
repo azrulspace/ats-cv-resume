@@ -67,12 +67,13 @@
   --surface: #ffffff;
   --ink: #171717;
   --graphite: #4d4d4d;
-  --numbering: #8f8f8f;
+  /* Reference values #8f8f8f / #0070f3 darkened slightly to reach 4.5:1 for small text. */
+  --numbering: #737373;
   --edge: #ebebeb;
   --panel-edge: #e6e6e6;
   --blueprint-light: #52aeff;
   --blueprint-deep: #0072f5;
-  --status: #0070f3;
+  --status: #0066e0;
   --success: #18794e;
   --warning: #946200;
 
@@ -118,7 +119,7 @@
   --surface: #111111;
   --ink: #ededed;
   --graphite: #a1a1a1;
-  --numbering: #777777;
+  --numbering: #858585;
   --edge: #2a2a2a;
   --panel-edge: #303030;
   --blueprint-deep: #1683f8;

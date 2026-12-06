@@ -7,6 +7,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added — 1.2.2 design refresh (`feature/1.2.2-design-refresh`)
+- **Light, Dark and System themes** for the whole app (landing, login, dashboard, settings, builder). Switch from the top bar, the phone builder's settings sheet or *Settings → Appearance*. The choice is stored on the device and applied before the first paint (no flash); switching never reloads the page or loses edits.
+- **The resume is always paper:** preview pages and dashboard thumbnails stay white with dark text and a light color scheme in every theme. PDF and DOCX exports don't depend on the theme.
+- **New landing page** from the 1.2.2 package: original structured-page illustration with a blueprint fold, product demonstrations built from the real app's wording (fictional data), workflow, feature grid, a dark privacy chapter, FAQ and a footer with real links only.
+- **Ordalincv design tokens** (canvas, ink, graphite, fine edges, blueprint blue) and a new original logo; the product is now called Ordalincv everywhere.
+- Import dialog: **Try again** with the same file after a failure, and **Remove** a chosen file.
+
+### Changed — 1.2.2
+- Status colors (score, warnings, save state) use theme tokens, readable in both themes.
+- Small-text colors darkened slightly from the reference values to reach 4.5:1 contrast.
+- The import dialog no longer promises deletion "within 1 hour" (that needs the scheduled sweeper, not yet deployed); it says the file is deleted when the import finishes.
+- Login no longer mentions Terms of Service or a Privacy Policy, which don't exist yet.
+
+### Fixed — 1.2.2
+- Signed-in pages logged a Next.js warning about data loaded outside `<Suspense>`; they now render per request (`instant = false`).
+
+
 ## [1.2.0] — 2026-12-06 (production)
 
 ### Planned — 1.2.0 (tag `v1.2.0-alpha.1` on `staging` = Phase 1 + Phase 3 part 1)

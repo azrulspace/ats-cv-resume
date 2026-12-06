@@ -25,7 +25,8 @@ A modern editing experience that produces a conservative, recruiter-ready, machi
 | | Application UI | Generated document |
 |---|---|---|
 | Purpose | Editing comfort | Recruiter + ATS readability |
-| Style | Modern SaaS, neutral palette, one accent, subtle motion | Harvard style, black on white |
+| Style | Ordalincv design system (1.2.2): neutral canvas/ink, fine edges, blueprint-blue accent; Light, Dark or System theme | Harvard style, black on white |
+| Theme | Follows the user's choice | **Always light paper** (white page, dark text, `color-scheme: light`) in every app theme, including thumbnails; PDF/DOCX never depend on the theme |
 | Layout | Multi-panel, responsive | Single column |
 | Decoration | Icons, badges, color allowed | No icons, images, color, tables or columns |
 | Fonts | Geist | Calibri, Arial, Helvetica, Georgia or Times New Roman |
@@ -60,11 +61,19 @@ Fixes and gaps found in the 2026-12-04 audit:
 ### V1.2.0 (in progress on staging; see PLANS.md §8)
 
 - **Two ways to create a resume.** "Create New Resume" asks: **Start from scratch** (six default sections) or **Import existing resume**.
-- **Import (PDF or DOCX, up to 10 MB and 10 pages).** The user picks or drops a file and may tick **"Use AI to read my resume"** (off by default). The privacy text says what is sent to Anthropic and that the original is deleted when the import ends (always within 1 hour). The file goes straight from the browser to private storage. A progress list shows the step the server reports: Upload file, Check the file, Read the text, Read scanned pages (OCR, only for scanned PDFs), Find your information, Create your resume. Errors name the problem and what to do (password-protected, damaged, scanned without AI, too many pages, too large, wrong type, nothing found, too many imports in an hour).
+- **Import (PDF or DOCX, up to 10 MB and 10 pages).** The user picks or drops a file and may tick **"Use AI to read my resume"** (off by default). The privacy text says what is sent to Anthropic and that the original is deleted when the import ends, whether it succeeds or fails. The file goes straight from the browser to private storage. A progress list shows the step the server reports: Upload file, Check the file, Read the text, Read scanned pages (OCR, only for scanned PDFs), Find your information, Create your resume. Errors name the problem and what to do (password-protected, damaged, scanned without AI, too many pages, too large, wrong type, nothing found, too many imports in an hour).
 - **Hybrid reading:** a rule-based reader (English and Indonesian headings) always runs; with consent, Claude extracts structured data and reads scanned PDFs. Only text found in the file is kept: anything the AI returns that isn't in the file is dropped and the user is told. Nothing is translated, rewritten or guessed; missing data stays empty.
 - **Review:** the new resume opens in the editor with a banner listing what to check (missing name or contact, entries without dates, OCR used, values left out) and confirming the original file was deleted. Everything is editable as usual.
 - **Writing tips:** a "Writing tips" button beside Professional Summary and in Work Experience opens a dialog with the formula, tips and examples for beginners and fresh graduates (detailed with each part marked, and concise). Summary: Professional Identity + Years/Scope of Experience + Core Expertise + Business/User Impact + Leadership. Work Experience: PRAQ, Problem + Role/Responsibility + Action + Qualitative Result. Examples are never inserted into the resume.
 - **Three-level drag and drop** (sections, entries, bullets) with mouse, touch and keyboard; autosave v2.
+
+### V1.2.2 (design refresh; see docs/version 1.2.2/)
+
+- **Themes:** System (default), Light, Dark. Switch in the top bar (landing, login, dashboard, desktop builder), the phone builder's *Document settings* sheet, or *Settings → Appearance*. Stored in `localStorage` (`ordalincv-theme`) on the device and applied before first paint. Tokens live in `src/app/globals.css`.
+- **Resume paper exception:** `.resume-paper` (preview pages, dashboard thumbnails) is white with dark text in every theme.
+- **Landing page:** hero (promise, structured-page illustration, three utility lines), three demonstration chapters (import, reorder, writing tips), workflow, features, a dark privacy chapter, FAQ, closing call, footer. Claims must match shipped behavior; no invented metrics, customers, pricing or legal links.
+- **Import dialog:** *Try again* with the same file after a failure; *Remove* a chosen file before importing.
+- **Brand:** Ordalincv, with an original paper-sheet logo.
 
 ### Out of scope (V1.x)
 
