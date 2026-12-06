@@ -40,19 +40,19 @@ function AwardEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId: s
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
           <Label>Award Name *</Label>
-          <Input value={content.name} onChange={e => update('name', e.target.value)} placeholder="Employee of the Year" className="mt-1" />
+          <Input value={content.name} onChange={e => update('name', e.target.value)} placeholder="e.g. Employee of the Year" className="mt-1.5" />
         </div>
         <div>
           <Label>Issuer / Organization</Label>
-          <Input value={content.issuer} onChange={e => update('issuer', e.target.value)} placeholder="Acme Corp" className="mt-1" />
+          <Input value={content.issuer} onChange={e => update('issuer', e.target.value)} placeholder="e.g. Acme Corp" className="mt-1.5" />
         </div>
       </div>
       <div>
         <Label>Date</Label>
-        <Input value={content.date} onChange={e => update('date', e.target.value)} placeholder="May 2023" className="mt-1 max-w-48" />
+        <Input value={content.date} onChange={e => update('date', e.target.value)} placeholder="e.g. May 2023" className="mt-1 max-w-48" />
       </div>
       <div>
         <Label>Description (optional)</Label>

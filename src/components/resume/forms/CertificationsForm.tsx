@@ -47,7 +47,7 @@ function DatePicker({ label, content, update, monthField, yearField }: {
   return (
     <div>
       <Label>{label}</Label>
-      <div className="flex gap-2 mt-1">
+      <div className="flex gap-2 mt-1.5">
         <Select value={content[monthField] as string} onValueChange={v => update(monthField, v ?? '')}>
           <SelectTrigger className="flex-1"><SelectValue placeholder="Month" /></SelectTrigger>
           <SelectContent>{MONTHS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
@@ -70,25 +70,25 @@ function CertEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId: st
     <div className="space-y-3">
       <div>
         <Label>Certification Name *</Label>
-        <Input value={content.name} onChange={e => update('name', e.target.value)} placeholder="AWS Solutions Architect" className="mt-1" />
+        <Input value={content.name} onChange={e => update('name', e.target.value)} placeholder="e.g. AWS Solutions Architect" className="mt-1.5" />
       </div>
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
           <Label>Issuing Organization</Label>
-          <Input value={content.issuer} onChange={e => update('issuer', e.target.value)} placeholder="Amazon Web Services" className="mt-1" />
+          <Input value={content.issuer} onChange={e => update('issuer', e.target.value)} placeholder="e.g. Amazon Web Services" className="mt-1.5" />
         </div>
         <div>
           <Label>Credential ID</Label>
-          <Input value={content.credential_id} onChange={e => update('credential_id', e.target.value)} placeholder="ABC-123" className="mt-1" />
+          <Input value={content.credential_id} onChange={e => update('credential_id', e.target.value)} placeholder="e.g. ABC-123" className="mt-1.5" />
         </div>
       </div>
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <DatePicker label="Issue Date" content={content} update={update} monthField="issue_month" yearField="issue_year" />
         <DatePicker label="Expiry Date (optional)" content={content} update={update} monthField="expiry_month" yearField="expiry_year" />
       </div>
       <div>
         <Label>Certificate URL (optional)</Label>
-        <Input value={content.url} onChange={e => update('url', e.target.value)} placeholder="https://..." className="mt-1" />
+        <Input value={content.url} onChange={e => update('url', e.target.value)} placeholder="https://..." className="mt-1.5" />
       </div>
     </div>
   );

@@ -66,7 +66,7 @@ describe('bullet list (level 3 drag and drop)', () => {
   it('adding a line appends it and focuses it', async () => {
     latest = ['A'];
     render(<Harness initial={['A']} />);
-    fireEvent.click(screen.getByRole('button', { name: /Add/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add bullet' }));
     await settle();
     expect(latest).toEqual(['A', '']);
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Bullet 2' }));
@@ -79,19 +79,24 @@ describe('bullet list (level 3 drag and drop)', () => {
     expect(inputs().map(i => i.value)).toEqual(['Only one']);
   });
 
-  it('Enter moves to the next line, or adds one after the last; a line never holds a line break', async () => {
+  it('Enter adds a line right below and focuses it; a line never holds a line break', async () => {
     latest = ['A', 'B'];
     render(<Harness initial={['A', 'B']} />);
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Bullet 1' }), { key: 'Enter' });
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Bullet 2' }));
-    expect(latest).toEqual(['A', 'B']);
-
-    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Bullet 2' }), { key: 'Enter' });
     await settle();
-    expect(latest).toEqual(['A', 'B', '']);
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Bullet 3' }));
+    expect(latest).toEqual(['A', '', 'B']);
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Bullet 2' }));
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Bullet 3' }), { target: { value: 'Led a team\n of five' } });
-    expect(latest).toEqual(['A', 'B', 'Led a team of five']);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Bullet 2' }), { target: { value: 'Led a team\n of five' } });
+    expect(latest).toEqual(['A', 'Led a team of five', 'B']);
+  });
+
+  it('Backspace in an empty line removes it and returns to the previous line', async () => {
+    latest = ['A', '', 'B'];
+    render(<Harness initial={['A', '', 'B']} />);
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Bullet 2' }), { key: 'Backspace' });
+    await settle();
+    expect(latest).toEqual(['A', 'B']);
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Bullet 1' }));
   });
 });

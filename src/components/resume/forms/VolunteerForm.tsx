@@ -48,24 +48,24 @@ function VolunteerEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionI
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
           <Label>Organization *</Label>
-          <Input value={content.organization} onChange={e => update('organization', e.target.value)} placeholder="Red Cross" className="mt-1" />
+          <Input value={content.organization} onChange={e => update('organization', e.target.value)} placeholder="e.g. Red Cross" className="mt-1.5" />
         </div>
         <div>
           <Label>Role</Label>
-          <Input value={content.role} onChange={e => update('role', e.target.value)} placeholder="Volunteer Coordinator" className="mt-1" />
+          <Input value={content.role} onChange={e => update('role', e.target.value)} placeholder="e.g. Volunteer Coordinator" className="mt-1.5" />
         </div>
       </div>
       <div>
         <Label>Location</Label>
-        <Input value={content.location} onChange={e => update('location', e.target.value)} placeholder="City, Country" className="mt-1" />
+        <Input value={content.location} onChange={e => update('location', e.target.value)} placeholder="e.g. Jakarta, Indonesia" className="mt-1.5" />
       </div>
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
           <Label>Start Date</Label>
-          <div className="flex gap-2 mt-1">
+          <div className="flex gap-2 mt-1.5">
             <Select value={content.start_month} onValueChange={v => update('start_month', v)}>
               <SelectTrigger className="flex-1"><SelectValue placeholder="Month" /></SelectTrigger>
               <SelectContent>{MONTHS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
@@ -78,30 +78,36 @@ function VolunteerEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionI
         </div>
         <div>
           <Label>End Date</Label>
-          <div className="flex gap-2 mt-1">
-            <Select value={content.end_month} onValueChange={v => update('end_month', v)} disabled={content.is_current}>
-              <SelectTrigger className="flex-1"><SelectValue placeholder="Month" /></SelectTrigger>
-              <SelectContent>{MONTHS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
-            </Select>
-            <Select value={content.end_year} onValueChange={v => update('end_year', v)} disabled={content.is_current}>
-              <SelectTrigger className="w-20"><SelectValue placeholder="Year" /></SelectTrigger>
-              <SelectContent>{YEARS.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
+          {content.is_current ? (
+            <p className="mt-1.5 flex h-8 items-center text-sm text-muted-foreground pointer-coarse:h-10">Present</p>
+          ) : (
+            <div className="flex gap-2 mt-1.5">
+              <Select value={content.end_month} onValueChange={v => update('end_month', v)}>
+                <SelectTrigger className="flex-1"><SelectValue placeholder="Month" /></SelectTrigger>
+                <SelectContent>{MONTHS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+              </Select>
+              <Select value={content.end_year} onValueChange={v => update('end_year', v)}>
+                <SelectTrigger className="w-20"><SelectValue placeholder="Year" /></SelectTrigger>
+                <SelectContent>{YEARS.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          )}
           <label className="flex items-center gap-1.5 mt-2 text-xs text-muted-foreground cursor-pointer">
             <Checkbox checked={content.is_current} onCheckedChange={checked => update('is_current', checked)} />
             Currently volunteering
           </label>
         </div>
       </div>
-      <SortableTextList
-        label="Contributions"
-        values={content.bullets}
-        onChange={values => update('bullets', values)}
-        itemName="contribution"
-        placeholder="Organized events for 200+ participants..."
-        minItems={1}
-      />
+      <div className="border-t border-border pt-5">
+        <SortableTextList
+          label="Contributions"
+          values={content.bullets}
+          onChange={values => update('bullets', values)}
+          itemName="contribution"
+          placeholder="Organized events for 200+ participants..."
+          minItems={1}
+        />
+      </div>
     </div>
   );
 }

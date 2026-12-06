@@ -42,16 +42,16 @@ function PublicationEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectio
     <div className="space-y-3">
       <div>
         <Label>Title *</Label>
-        <Input value={content.title} onChange={e => update('title', e.target.value)} placeholder="Publication title" className="mt-1" />
+        <Input value={content.title} onChange={e => update('title', e.target.value)} placeholder="e.g. Publication title" className="mt-1.5" />
       </div>
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
           <Label>Publisher / Journal</Label>
-          <Input value={content.publisher} onChange={e => update('publisher', e.target.value)} placeholder="Nature, IEEE..." className="mt-1" />
+          <Input value={content.publisher} onChange={e => update('publisher', e.target.value)} placeholder="Nature, IEEE..." className="mt-1.5" />
         </div>
         <div>
           <Label>Date</Label>
-          <Input value={content.date} onChange={e => update('date', e.target.value)} placeholder="March 2024" className="mt-1" />
+          <Input value={content.date} onChange={e => update('date', e.target.value)} placeholder="e.g. March 2024" className="mt-1.5" />
         </div>
       </div>
       <div>
@@ -60,7 +60,7 @@ function PublicationEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectio
       </div>
       <div>
         <Label>URL (optional)</Label>
-        <Input value={content.url} onChange={e => update('url', e.target.value)} placeholder="https://doi.org/..." className="mt-1" />
+        <Input value={content.url} onChange={e => update('url', e.target.value)} placeholder="https://doi.org/..." className="mt-1.5" />
       </div>
     </div>
   );

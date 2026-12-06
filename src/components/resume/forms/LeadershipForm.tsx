@@ -45,20 +45,20 @@ function LeadershipEntryForm({ entry, sectionId }: { entry: ResumeEntry; section
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
           <Label>Organization *</Label>
-          <Input value={content.organization} onChange={e => update('organization', e.target.value)} placeholder="Student Government" className="mt-1" />
+          <Input value={content.organization} onChange={e => update('organization', e.target.value)} placeholder="e.g. Student Government" className="mt-1.5" />
         </div>
         <div>
           <Label>Position</Label>
-          <Input value={content.position} onChange={e => update('position', e.target.value)} placeholder="President" className="mt-1" />
+          <Input value={content.position} onChange={e => update('position', e.target.value)} placeholder="e.g. President" className="mt-1.5" />
         </div>
       </div>
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
           <Label>Start Date</Label>
-          <div className="flex gap-2 mt-1">
+          <div className="flex gap-2 mt-1.5">
             <Select value={content.start_month} onValueChange={v => update('start_month', v ?? '')}>
               <SelectTrigger className="flex-1"><SelectValue placeholder="Month" /></SelectTrigger>
               <SelectContent>{MONTHS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
@@ -71,7 +71,7 @@ function LeadershipEntryForm({ entry, sectionId }: { entry: ResumeEntry; section
         </div>
         <div>
           <Label>End Date</Label>
-          <div className="flex gap-2 mt-1">
+          <div className="flex gap-2 mt-1.5">
             <Select value={content.end_month} onValueChange={v => update('end_month', v ?? '')}>
               <SelectTrigger className="flex-1"><SelectValue placeholder="Month" /></SelectTrigger>
               <SelectContent>{MONTHS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>

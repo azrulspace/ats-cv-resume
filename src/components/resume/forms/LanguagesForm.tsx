@@ -47,15 +47,15 @@ function LanguageEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId
   const update = (field: keyof LanguageContent, value: string) => updateEntry(sectionId, entry.id, { ...content, [field]: value });
 
   return (
-    <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
       <div>
         <Label>Language *</Label>
-        <Input value={content.language} onChange={e => update('language', e.target.value)} placeholder="English" className="mt-1" />
+        <Input value={content.language} onChange={e => update('language', e.target.value)} placeholder="e.g. English" className="mt-1.5" />
       </div>
       <div>
         <Label>Proficiency</Label>
         <Select value={content.proficiency} onValueChange={v => update('proficiency', v ?? '')}>
-          <SelectTrigger className="mt-1 w-full"><SelectValue placeholder="Select level" /></SelectTrigger>
+          <SelectTrigger className="mt-1.5 w-full"><SelectValue placeholder="Select level" /></SelectTrigger>
           <SelectContent>
             {PROFICIENCY_LEVELS.map(level => <SelectItem key={level} value={level}>{level}</SelectItem>)}
           </SelectContent>

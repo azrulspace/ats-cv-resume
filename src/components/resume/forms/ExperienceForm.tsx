@@ -53,21 +53,21 @@ function ExperienceEntryForm({ entry, sectionId }: { entry: ResumeEntry; section
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
           <Label>Job Title *</Label>
-          <Input value={content.job_title} onChange={e => update('job_title', e.target.value)} placeholder="Software Engineer" className="mt-1" />
+          <Input value={content.job_title} onChange={e => update('job_title', e.target.value)} placeholder="e.g. Software Engineer" className="mt-1.5" />
         </div>
         <div>
           <Label>Company *</Label>
-          <Input value={content.company} onChange={e => update('company', e.target.value)} placeholder="Acme Corp" className="mt-1" />
+          <Input value={content.company} onChange={e => update('company', e.target.value)} placeholder="e.g. Acme Corp" className="mt-1.5" />
         </div>
       </div>
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
           <Label>Employment Type</Label>
           <Select value={content.employment_type} onValueChange={v => update('employment_type', v)}>
-            <SelectTrigger className="mt-1 w-full">
+            <SelectTrigger className="mt-1.5 w-full">
               <SelectValue placeholder="Select type" />
             </SelectTrigger>
             <SelectContent>
@@ -77,13 +77,13 @@ function ExperienceEntryForm({ entry, sectionId }: { entry: ResumeEntry; section
         </div>
         <div>
           <Label>Location</Label>
-          <Input value={content.location} onChange={e => update('location', e.target.value)} placeholder="San Francisco, CA" className="mt-1" />
+          <Input value={content.location} onChange={e => update('location', e.target.value)} placeholder="e.g. Jakarta, Indonesia" className="mt-1.5" />
         </div>
       </div>
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
           <Label>Start Date</Label>
-          <div className="flex gap-2 mt-1">
+          <div className="flex gap-2 mt-1.5">
             <Select value={content.start_month} onValueChange={v => update('start_month', v)}>
               <SelectTrigger className="flex-1">
                 <SelectValue placeholder="Month" />
@@ -104,24 +104,28 @@ function ExperienceEntryForm({ entry, sectionId }: { entry: ResumeEntry; section
         </div>
         <div>
           <Label>End Date</Label>
-          <div className="flex gap-2 mt-1">
-            <Select value={content.end_month} onValueChange={v => update('end_month', v)} disabled={content.is_current}>
-              <SelectTrigger className="flex-1">
-                <SelectValue placeholder="Month" />
-              </SelectTrigger>
-              <SelectContent>
-                {MONTHS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Select value={content.end_year} onValueChange={v => update('end_year', v)} disabled={content.is_current}>
-              <SelectTrigger className="w-20">
-                <SelectValue placeholder="Year" />
-              </SelectTrigger>
-              <SelectContent>
-                {YEARS.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
+          {content.is_current ? (
+            <p className="mt-1.5 flex h-8 items-center text-sm text-muted-foreground pointer-coarse:h-10">Present</p>
+          ) : (
+            <div className="flex gap-2 mt-1.5">
+              <Select value={content.end_month} onValueChange={v => update('end_month', v)}>
+                <SelectTrigger className="flex-1">
+                  <SelectValue placeholder="Month" />
+                </SelectTrigger>
+                <SelectContent>
+                  {MONTHS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={content.end_year} onValueChange={v => update('end_year', v)}>
+                <SelectTrigger className="w-20">
+                  <SelectValue placeholder="Year" />
+                </SelectTrigger>
+                <SelectContent>
+                  {YEARS.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <label className="flex items-center gap-1.5 mt-2 text-xs text-muted-foreground cursor-pointer">
             <Checkbox
               checked={content.is_current}
@@ -131,14 +135,16 @@ function ExperienceEntryForm({ entry, sectionId }: { entry: ResumeEntry; section
           </label>
         </div>
       </div>
-      <SortableTextList
-        label="Responsibilities & Achievements"
-        values={content.bullets}
-        onChange={values => update('bullets', values)}
-        itemName="bullet"
-        placeholder="Achieved X by doing Y, resulting in Z..."
-        minItems={1}
-      />
+      <div className="border-t border-border pt-5">
+        <SortableTextList
+          label="Responsibilities & Achievements"
+          values={content.bullets}
+          onChange={values => update('bullets', values)}
+          itemName="bullet"
+          placeholder="Achieved X by doing Y, resulting in Z..."
+          minItems={1}
+        />
+      </div>
     </div>
   );
 }

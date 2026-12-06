@@ -4,7 +4,7 @@ import { useResumeStore } from '@/lib/store/resumeStore';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { PlusIcon, Trash2Icon } from 'lucide-react';
+import { CodeIcon, GlobeIcon, LinkIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import type { ResumeSection, PersonalInfoContent } from '@/types/resume';
 
 const EMPTY: PersonalInfoContent = {
@@ -34,137 +34,127 @@ export default function PersonalInfoForm({ section }: { section: ResumeSection }
     update('other_links', content.other_links.filter((_, i) => i !== idx));
   };
 
+  const field = (id: keyof PersonalInfoContent, label: string, placeholder: string, opts: { type?: string } = {}) => (
+    <div>
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        type={opts.type}
+        value={content[id] as string}
+        onChange={e => update(id, e.target.value)}
+        placeholder={placeholder}
+        className="mt-1.5"
+      />
+    </div>
+  );
+
   return (
-    <div className="space-y-4">
-      <div>
-        <Label htmlFor="full_name">Full Name *</Label>
-        <Input
-          id="full_name"
-          value={content.full_name}
-          onChange={e => update('full_name', e.target.value)}
-          placeholder="John Doe"
-          className="mt-1"
-        />
-      </div>
-      <div>
-        <Label htmlFor="professional_title">Professional Title</Label>
-        <Input
-          id="professional_title"
-          value={content.professional_title}
-          onChange={e => update('professional_title', e.target.value)}
-          placeholder="Software Engineer"
-          className="mt-1"
-        />
-      </div>
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+    <div className="space-y-8">
+      <FieldGroup title="Identity">
+        {field('full_name', 'Full Name *', 'e.g. Alex Morgan')}
+        {field('professional_title', 'Professional Title', 'e.g. Product Designer')}
+      </FieldGroup>
+
+      <FieldGroup title="Contact">
+        <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
+          {field('email', 'Email *', 'e.g. alex@example.com', { type: 'email' })}
+          {field('phone', 'Phone', 'e.g. +62 812 3456 7890')}
+        </div>
+        <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
+          {field('city', 'City', 'e.g. Jakarta')}
+          {field('country', 'Country', 'e.g. Indonesia')}
+        </div>
+      </FieldGroup>
+
+      <FieldGroup title="Links">
+        <UrlField id="linkedin_url" label="LinkedIn URL" icon={LinkIcon} value={content.linkedin_url} placeholder="https://linkedin.com/in/your-name" onChange={v => update('linkedin_url', v)} />
+        <UrlField id="portfolio_url" label="Portfolio URL" icon={GlobeIcon} value={content.portfolio_url} placeholder="https://your-site.com" onChange={v => update('portfolio_url', v)} />
+        <UrlField id="github_url" label="GitHub URL" icon={CodeIcon} value={content.github_url} placeholder="https://github.com/your-name" onChange={v => update('github_url', v)} />
+
         <div>
-          <Label htmlFor="email">Email *</Label>
-          <Input
-            id="email"
-            type="email"
-            value={content.email}
-            onChange={e => update('email', e.target.value)}
-            placeholder="john@example.com"
-            className="mt-1"
-          />
-        </div>
-        <div>
-          <Label htmlFor="phone">Phone</Label>
-          <Input
-            id="phone"
-            value={content.phone}
-            onChange={e => update('phone', e.target.value)}
-            placeholder="+1 234 567 890"
-            className="mt-1"
-          />
-        </div>
-      </div>
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-        <div>
-          <Label htmlFor="city">City</Label>
-          <Input
-            id="city"
-            value={content.city}
-            onChange={e => update('city', e.target.value)}
-            placeholder="San Francisco"
-            className="mt-1"
-          />
-        </div>
-        <div>
-          <Label htmlFor="country">Country</Label>
-          <Input
-            id="country"
-            value={content.country}
-            onChange={e => update('country', e.target.value)}
-            placeholder="United States"
-            className="mt-1"
-          />
-        </div>
-      </div>
-      <div>
-        <Label htmlFor="linkedin_url">LinkedIn URL</Label>
-        <Input
-          id="linkedin_url"
-          value={content.linkedin_url}
-          onChange={e => update('linkedin_url', e.target.value)}
-          placeholder="https://linkedin.com/in/johndoe"
-          className="mt-1"
-        />
-      </div>
-      <div>
-        <Label htmlFor="portfolio_url">Portfolio URL</Label>
-        <Input
-          id="portfolio_url"
-          value={content.portfolio_url}
-          onChange={e => update('portfolio_url', e.target.value)}
-          placeholder="https://johndoe.dev"
-          className="mt-1"
-        />
-      </div>
-      <div>
-        <Label htmlFor="github_url">GitHub URL</Label>
-        <Input
-          id="github_url"
-          value={content.github_url}
-          onChange={e => update('github_url', e.target.value)}
-          placeholder="https://github.com/johndoe"
-          className="mt-1"
-        />
-      </div>
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <Label>Other Links</Label>
-          <Button variant="ghost" size="xs" onClick={addOtherLink}>
-            <PlusIcon className="size-3 mr-1" /> Add Link
-          </Button>
-        </div>
-        <div className="space-y-2">
-          {content.other_links.map((link, idx) => (
-            <div key={idx} className="flex gap-2 items-center">
-              <Input
-                value={link.label}
-                onChange={e => updateOtherLink(idx, 'label', e.target.value)}
-                placeholder="Label"
-                className="w-28"
-              />
-              <Input
-                value={link.url}
-                onChange={e => updateOtherLink(idx, 'url', e.target.value)}
-                placeholder="https://..."
-                className="flex-1"
-              />
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => removeOtherLink(idx)}
-                className="text-muted-foreground hover:text-destructive shrink-0"
-              >
-                <Trash2Icon className="size-4" />
+          <div className="mb-1.5 flex items-center justify-between">
+            <Label>Other Links</Label>
+            {content.other_links.length > 0 && (
+              <Button variant="ghost" size="xs" onClick={addOtherLink}>
+                <PlusIcon className="size-3 mr-1" /> Add Link
+              </Button>
+            )}
+          </div>
+          {content.other_links.length === 0 ? (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-border px-3 py-2.5">
+              <span className="text-sm text-text-tertiary">No extra links yet</span>
+              <Button variant="ghost" size="xs" onClick={addOtherLink}>
+                <PlusIcon className="size-3 mr-1" /> Add Link
               </Button>
             </div>
-          ))}
+          ) : (
+            <div className="space-y-2">
+              {content.other_links.map((link, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <Input
+                    value={link.label}
+                    onChange={e => updateOtherLink(idx, 'label', e.target.value)}
+                    placeholder="e.g. Behance"
+                    aria-label={`Link ${idx + 1} label`}
+                    className="w-32"
+                  />
+                  <Input
+                    value={link.url}
+                    onChange={e => updateOtherLink(idx, 'url', e.target.value)}
+                    placeholder="https://..."
+                    aria-label={`Link ${idx + 1} address`}
+                    className="flex-1"
+                  />
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => removeOtherLink(idx)}
+                    aria-label={`Remove link ${link.label || idx + 1}`}
+                    className="shrink-0 text-muted-foreground hover:text-destructive"
+                  >
+                    <Trash2Icon className="size-4" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
+      </FieldGroup>
+    </div>
+  );
+}
+
+function FieldGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-4" aria-label={title}>
+      <h3 className="text-[13px] font-medium text-foreground">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** A link field with a leading icon and a gentle format hint (no blocking validation). */
+function UrlField({ id, label, icon: Icon, value, placeholder, onChange }: {
+  id: string; label: string; icon: typeof GlobeIcon; value: string; placeholder: string; onChange: (v: string) => void;
+}) {
+  const invalid = !!value && !/^https?:\/\/\S+\.\S+/.test(value);
+  return (
+    <div>
+      <Label htmlFor={id}>{label}</Label>
+      <div className="relative mt-1.5">
+        <Icon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-text-tertiary" aria-hidden />
+        <Input
+          id={id}
+          type="url"
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          placeholder={placeholder}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? `${id}-hint` : undefined}
+          className="pl-8"
+        />
       </div>
+      {invalid && <p id={`${id}-hint`} className="mt-1 text-xs text-warning">Use a full link that starts with https://</p>}
     </div>
   );
 }

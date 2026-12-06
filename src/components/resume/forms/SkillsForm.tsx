@@ -1,14 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useResumeStore } from '@/lib/store/resumeStore';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 import { moveItem } from '@/lib/listOps';
 import { DragHandle, SortableList, useSortableItem } from '../dnd/SortableList';
-import { PlusIcon, Trash2Icon, XIcon } from 'lucide-react';
+import { MoreHorizontalIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react';
 import type { ResumeSection, SkillsContent, SkillCategory } from '@/types/resume';
 
 const EMPTY_CONTENT: SkillsContent = { categories: [] };
@@ -48,6 +48,11 @@ export default function SkillsForm({ section }: { section: ResumeSection }) {
 
   return (
     <div className="space-y-3">
+      {content.categories.length === 0 && (
+        <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-text-tertiary">
+          No skill groups yet. Start with one, like “Design” or “Programming”.
+        </p>
+      )}
       <SortableList
         ids={content.categories.map(c => c.id)}
         onMove={moveCategory}
@@ -82,7 +87,10 @@ function SortableCategory({
   onRemove: () => void;
 }) {
   const [skillInput, setSkillInput] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const { setNodeRef, style, isDragging, handleProps } = useSortableItem(category.id, { disabled: !canDrag });
+  const name = category.name || 'untitled';
 
   const addSkill = (raw: string) => {
     const vals = raw.split(',').map(s => s.trim()).filter(Boolean);
@@ -98,47 +106,80 @@ function SortableCategory({
       ref={setNodeRef}
       style={style}
       data-testid="skill-category"
-      className={`border border-border rounded-lg p-4 space-y-3 bg-background ${isDragging ? 'opacity-60 shadow-lg' : ''}`}
+      className={cn('rounded-xl border border-border bg-card transition-colors hover:border-edge-strong', isDragging && 'opacity-60 shadow-lg')}
     >
-      <div className="flex items-center gap-2">
-        {canDrag && <DragHandle handleProps={handleProps} label={`Reorder skill category ${category.name || 'untitled'}`} />}
-        <div className="flex-1">
-          <Label>Category Name</Label>
-          <Input
-            value={category.name}
-            onChange={e => onUpdate('name', e.target.value)}
-            placeholder="e.g. Programming Languages, Frameworks..."
-            className="mt-1"
-          />
-        </div>
-        <Button variant="ghost" size="icon-sm" onClick={onRemove} aria-label={`Delete skill category ${category.name || 'untitled'}`} className="text-muted-foreground hover:text-destructive self-end mb-0.5">
-          <Trash2Icon className="size-4" />
-        </Button>
+      <div className="flex items-center gap-2 px-4 py-3">
+        {canDrag && <DragHandle handleProps={handleProps} label={`Reorder skill category ${name}`} />}
+        {/* The category name is the card title, edited in place. */}
+        <input
+          value={category.name}
+          onChange={e => onUpdate('name', e.target.value)}
+          placeholder="Category name"
+          aria-label="Category name"
+          className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[15px] font-medium outline-none placeholder:text-text-tertiary hover:border-border focus:border-edge-strong"
+        />
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="pointer-coarse:size-9" aria-label={`More actions for ${name}`} />}>
+            <MoreHorizontalIcon className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuItem variant="destructive" onClick={() => setConfirmOpen(true)}>
+              <Trash2Icon className="size-4" /> Delete category
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
-      <div>
-        <div className="flex flex-wrap gap-1.5 mb-2">
+      <div className="border-t border-border p-4">
+        {/* One tag field: chips inside, the cursor after the last chip. */}
+        <div
+          onClick={() => inputRef.current?.focus()}
+          className="flex min-h-10 cursor-text flex-wrap items-center gap-1.5 rounded-lg border border-input px-2 py-1.5 transition-colors hover:border-edge-strong focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50"
+        >
           {category.skills.map(skill => (
-            <Badge key={skill} variant="secondary" className="flex items-center gap-1">
+            <span key={skill} className="group/chip inline-flex items-center gap-1 rounded-md border border-border bg-surface-subtle py-0.5 pl-2 pr-1 text-[13px]">
               {skill}
-              <button onClick={() => removeSkill(skill)} className="hover:text-destructive ml-0.5">
+              <button
+                type="button"
+                onClick={e => { e.stopPropagation(); removeSkill(skill); }}
+                aria-label={`Remove ${skill}`}
+                className="rounded-sm p-0.5 text-text-tertiary opacity-0 transition-opacity hover:text-foreground group-hover/chip:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:opacity-100"
+              >
                 <XIcon className="size-3" />
               </button>
-            </Badge>
+            </span>
           ))}
+          <input
+            ref={inputRef}
+            value={skillInput}
+            onChange={e => setSkillInput(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter' || e.key === ',') {
+                e.preventDefault();
+                if (skillInput.trim()) addSkill(skillInput);
+              } else if (e.key === 'Backspace' && skillInput === '' && category.skills.length > 0) {
+                removeSkill(category.skills[category.skills.length - 1]);
+              }
+            }}
+            onBlur={() => { if (skillInput.trim()) addSkill(skillInput); }}
+            placeholder={category.skills.length ? 'Add a skill…' : 'Type a skill and press Enter'}
+            aria-label={`Add a skill to ${name}`}
+            className="min-w-32 flex-1 bg-transparent px-1 py-0.5 text-base outline-none placeholder:text-text-tertiary md:text-sm"
+          />
         </div>
-        <Input
-          value={skillInput}
-          onChange={e => setSkillInput(e.target.value)}
-          onKeyDown={e => {
-            if (e.key === 'Enter' || e.key === ',') {
-              e.preventDefault();
-              if (skillInput.trim()) addSkill(skillInput);
-            }
-          }}
-          onBlur={() => { if (skillInput.trim()) addSkill(skillInput); }}
-          placeholder="Type a skill and press Enter..."
-        />
       </div>
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Delete “{category.name || 'Untitled'}”?</DialogTitle>
+            <DialogDescription>The category and its {category.skills.length} skills will be removed from your resume.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmOpen(false)}>Cancel</Button>
+            <Button variant="destructive" onClick={() => { setConfirmOpen(false); onRemove(); }}>Delete</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

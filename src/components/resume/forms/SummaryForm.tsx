@@ -23,11 +23,26 @@ export default function SummaryForm({ section }: { section: ResumeSection }) {
         id="summary"
         value={content.summary}
         onChange={e => update(e.target.value)}
-        placeholder="Write a compelling professional summary that highlights your key skills, experience, and career goals..."
-        rows={6}
-        className="mt-1 resize-none"
+        placeholder="e.g. Product designer with five years in B2B software, focused on research and design systems…"
+        rows={5}
+        className="min-h-32 resize-none leading-relaxed"
+        aria-describedby="summary-meter"
       />
-      <p className="text-xs text-muted-foreground text-right">{content.summary.length} characters</p>
+      <SummaryMeter text={content.summary} />
     </div>
+  );
+}
+
+/** Words and sentences against the ideal range (2-4 sentences, ~40-90 words). UI hint only: the ATS score is unchanged. */
+function SummaryMeter({ text }: { text: string }) {
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const sentences = text.split(/[.!?]+(?:\s|$)/).filter(s => s.trim().length > 0).length;
+  const empty = words === 0;
+  const outOfRange = !empty && (words < 40 || words > 90 || sentences < 2 || sentences > 4);
+  return (
+    <p id="summary-meter" className={`flex flex-wrap justify-between gap-2 text-xs ${outOfRange ? 'text-warning' : 'text-text-tertiary'}`} aria-live="polite">
+      <span>{words} {words === 1 ? 'word' : 'words'} · {sentences} {sentences === 1 ? 'sentence' : 'sentences'}</span>
+      <span>{empty ? 'Aim for 2–4 sentences, about 40–90 words' : outOfRange ? 'Outside the ideal 2–4 sentences, 40–90 words' : 'Within the ideal range'}</span>
+    </p>
   );
 }

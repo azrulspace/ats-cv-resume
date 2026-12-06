@@ -52,14 +52,16 @@ export default function SortableTextList({
 
   if (!aligned) return null; // re-renders immediately with aligned ids
 
-  const add = () => {
+  /** Adds an empty line after `index` (default: at the end) and focuses it. */
+  const add = (index = ids.length - 1) => {
     const id = newId();
-    setIds([...ids, id]);
-    onChange([...values, '']);
+    setIds([...ids.slice(0, index + 1), id, ...ids.slice(index + 1)]);
+    onChange([...values.slice(0, index + 1), '', ...values.slice(index + 1)]);
     focusRequest.current = id;
   };
-  const remove = (index: number) => {
+  const remove = (index: number, { focusPrevious = false } = {}) => {
     if (values.length <= minItems) return;
+    if (focusPrevious && index > 0) focusRequest.current = ids[index - 1];
     setIds(removeAt(ids, index));
     onChange(removeAt(values, index));
   };
@@ -76,41 +78,51 @@ export default function SortableTextList({
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-2">
+      <div className="mb-2 flex items-center justify-between">
         <Label>{label}</Label>
-        <Button variant="ghost" size="xs" onClick={add}>
+        <Button variant="ghost" size="xs" onClick={() => add()}>
           <PlusIcon className="size-3 mr-1" /> {addLabel}
         </Button>
       </div>
-      <SortableList ids={ids} onMove={move} describe={describe}>
-        <div className="space-y-2">
-          {ids.map((id, index) => (
-            <TextRow
-              key={id}
-              id={id}
-              value={values[index]}
-              position={index + 1}
-              noun={noun}
-              placeholder={placeholder}
-              canDrag={values.length > 1}
-              canDelete={values.length > minItems}
-              inputRef={el => {
-                if (el) inputs.current.set(id, el);
-                else inputs.current.delete(id);
-              }}
-              onChange={text => onChange(replaceAt(values, index, text))}
-              onEnter={() => (index === ids.length - 1 ? add() : inputs.current.get(ids[index + 1])?.focus())}
-              onDelete={() => remove(index)}
-            />
-          ))}
-        </div>
-      </SortableList>
+      {ids.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border px-3 py-3 text-sm text-text-tertiary">
+          No {itemName}s yet. Start with an action verb and a result.
+        </p>
+      ) : (
+        <SortableList ids={ids} onMove={move} describe={describe}>
+          <div className="space-y-1">
+            {ids.map((id, index) => (
+              <TextRow
+                key={id}
+                id={id}
+                value={values[index]}
+                position={index + 1}
+                noun={noun}
+                placeholder={placeholder}
+                canDrag={values.length > 1}
+                canDelete={values.length > minItems}
+                inputRef={el => {
+                  if (el) inputs.current.set(id, el);
+                  else inputs.current.delete(id);
+                }}
+                onChange={text => onChange(replaceAt(values, index, text))}
+                onEnter={() => add(index)}
+                onBackspaceEmpty={() => remove(index, { focusPrevious: true })}
+                onDelete={() => remove(index)}
+              />
+            ))}
+          </div>
+        </SortableList>
+      )}
+      <Button variant="ghost" size="xs" onClick={() => add()} className="mt-2 text-muted-foreground">
+        <PlusIcon className="size-3 mr-1" /> Add {itemName}
+      </Button>
     </div>
   );
 }
 
 function TextRow({
-  id, value, position, noun, placeholder, canDrag, canDelete, inputRef, onChange, onEnter, onDelete,
+  id, value, position, noun, placeholder, canDrag, canDelete, inputRef, onChange, onEnter, onBackspaceEmpty, onDelete,
 }: {
   id: string;
   value: string;
@@ -121,40 +133,55 @@ function TextRow({
   canDelete: boolean;
   inputRef: (el: HTMLTextAreaElement | null) => void;
   onChange: (text: string) => void;
-  /** Enter: next line (a new one after the last). A line never contains a line break. */
+  /** Enter: a new line right below. A line never contains a line break (PDF/DOCX stay one paragraph per bullet). */
   onEnter: () => void;
+  /** Backspace in an empty line: remove it and go back to the previous one. */
+  onBackspaceEmpty: () => void;
   onDelete: () => void;
 }) {
   const { setNodeRef, style, isDragging, handleProps } = useSortableItem(id, { disabled: !canDrag });
   return (
-    <div ref={setNodeRef} style={style} className={`flex gap-2 items-start ${isDragging ? 'opacity-60' : ''}`} data-testid="sortable-text-row">
-      {canDrag ? (
-        <DragHandle handleProps={handleProps} label={`Reorder ${noun.toLowerCase()} ${position}`} className="mt-1.5 pointer-coarse:mt-0.5" />
-      ) : (
-        <span className="w-5 pointer-coarse:w-8 shrink-0" aria-hidden="true" />
-      )}
-      <span className="text-muted-foreground text-sm shrink-0 mt-1.5 pointer-coarse:mt-2.5" aria-hidden="true">•</span>
-      {/* Grows with its text, so a long bullet can be read and edited whole (also on phones). */}
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`group/row flex items-start gap-1 ${isDragging ? 'opacity-60' : ''}`}
+      data-testid="sortable-text-row"
+    >
+      {/* Bullet dot when idle; the drag handle takes its place on hover or focus (always on touch). */}
+      <span className="relative mt-1 flex size-6 shrink-0 items-center justify-center pointer-coarse:mt-1.5 pointer-coarse:size-8">
+        <span aria-hidden className="text-sm text-text-tertiary transition-opacity group-hover/row:opacity-0 group-focus-within/row:opacity-0 pointer-coarse:opacity-0">•</span>
+        {canDrag && (
+          <DragHandle
+            handleProps={handleProps}
+            label={`Reorder ${noun.toLowerCase()} ${position}`}
+            className="absolute inset-0 flex items-center justify-center p-0 opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:p-0 pointer-coarse:opacity-100"
+          />
+        )}
+      </span>
+      {/* Grows with its text; borderless until hovered or focused, so a long list reads like text. */}
       <Textarea
         ref={inputRef}
         rows={1}
         value={value}
         onChange={e => onChange(e.target.value.replace(/\s*[\r\n]+\s*/g, ' '))}
         onKeyDown={e => {
-          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
             e.preventDefault();
             onEnter();
+          } else if (e.key === 'Backspace' && value === '' && canDelete) {
+            e.preventDefault();
+            onBackspaceEmpty();
           }
         }}
         placeholder={placeholder}
         aria-label={`${noun} ${position}`}
-        className="flex-1 min-h-8 pointer-coarse:min-h-10 py-1 pointer-coarse:py-2 resize-none"
+        className="min-h-8 flex-1 resize-none border-transparent px-2 py-1 shadow-none hover:border-border focus-visible:border-edge-strong pointer-coarse:min-h-10 pointer-coarse:py-2 dark:bg-transparent"
       />
       <Button
         variant="ghost"
         size="icon-sm"
         onClick={onDelete}
-        className="text-muted-foreground hover:text-destructive shrink-0 mt-0.5 pointer-coarse:mt-0 pointer-coarse:size-10"
+        className="mt-0.5 shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:mt-0 pointer-coarse:size-10 pointer-coarse:opacity-100"
         disabled={!canDelete}
         aria-label={`Delete ${noun.toLowerCase()} ${position}`}
       >

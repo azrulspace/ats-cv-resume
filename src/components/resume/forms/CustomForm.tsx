@@ -40,19 +40,19 @@ function CustomEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId: 
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
           <Label>Heading</Label>
-          <Input value={content.heading} onChange={e => update('heading', e.target.value)} placeholder="Main heading" className="mt-1" />
+          <Input value={content.heading} onChange={e => update('heading', e.target.value)} placeholder="e.g. Main heading" className="mt-1.5" />
         </div>
         <div>
           <Label>Subheading</Label>
-          <Input value={content.subheading} onChange={e => update('subheading', e.target.value)} placeholder="Subtitle or organization" className="mt-1" />
+          <Input value={content.subheading} onChange={e => update('subheading', e.target.value)} placeholder="e.g. Subtitle or organization" className="mt-1.5" />
         </div>
       </div>
       <div>
         <Label>Date Range</Label>
-        <Input value={content.date_range} onChange={e => update('date_range', e.target.value)} placeholder="Jan 2023 – Present" className="mt-1 max-w-56" />
+        <Input value={content.date_range} onChange={e => update('date_range', e.target.value)} placeholder="e.g. Jan 2023 – Present" className="mt-1 max-w-56" />
       </div>
       <div>
         <Label>Description</Label>

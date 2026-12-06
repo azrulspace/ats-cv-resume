@@ -39,33 +39,33 @@ function ReferenceEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionI
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
           <Label>Full Name *</Label>
-          <Input value={content.full_name} onChange={e => update('full_name', e.target.value)} placeholder="Jane Smith" className="mt-1" />
+          <Input value={content.full_name} onChange={e => update('full_name', e.target.value)} placeholder="e.g. Jane Smith" className="mt-1.5" />
         </div>
         <div>
           <Label>Position / Title</Label>
-          <Input value={content.position} onChange={e => update('position', e.target.value)} placeholder="Engineering Manager" className="mt-1" />
+          <Input value={content.position} onChange={e => update('position', e.target.value)} placeholder="e.g. Engineering Manager" className="mt-1.5" />
         </div>
       </div>
       <div>
         <Label>Organization</Label>
-        <Input value={content.organization} onChange={e => update('organization', e.target.value)} placeholder="Acme Corp" className="mt-1" />
+        <Input value={content.organization} onChange={e => update('organization', e.target.value)} placeholder="e.g. Acme Corp" className="mt-1.5" />
       </div>
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
           <Label>Email</Label>
-          <Input type="email" value={content.email} onChange={e => update('email', e.target.value)} placeholder="jane@example.com" className="mt-1" />
+          <Input type="email" value={content.email} onChange={e => update('email', e.target.value)} placeholder="e.g. jane@example.com" className="mt-1.5" />
         </div>
         <div>
           <Label>Phone</Label>
-          <Input value={content.phone} onChange={e => update('phone', e.target.value)} placeholder="+1 234 567 890" className="mt-1" />
+          <Input value={content.phone} onChange={e => update('phone', e.target.value)} placeholder="e.g. +1 234 567 890" className="mt-1.5" />
         </div>
       </div>
       <div>
         <Label>Relationship</Label>
-        <Input value={content.relationship} onChange={e => update('relationship', e.target.value)} placeholder="Former Manager" className="mt-1" />
+        <Input value={content.relationship} onChange={e => update('relationship', e.target.value)} placeholder="e.g. Former Manager" className="mt-1.5" />
       </div>
     </div>
   );
