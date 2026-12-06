@@ -136,7 +136,7 @@ test('a chosen file can be removed before importing', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Import resume' })).toBeDisabled();
 });
 
-test('writing tips open beside Summary and Work Experience and never change the resume', async ({ page }) => {
+test('writing tips open in a side sheet beside Summary and Work Experience and never change the resume', async ({ page }) => {
   const resumeId = created[0];
   await page.goto(`/resume/${resumeId}/edit`);
   const nav = page.getByRole('navigation', { name: 'Resume sections' });
@@ -145,7 +145,7 @@ test('writing tips open beside Summary and Work Experience and never change the 
   const summary = page.getByRole('textbox', { name: 'Professional Summary' });
   const before = await summary.inputValue();
   await page.getByTestId('writing-guide-summary').click();
-  const dialog = page.getByRole('dialog', { name: 'How to write a Professional Summary' });
+  const dialog = page.getByRole('dialog', { name: 'Writing a strong summary' });
   await expect(dialog).toContainText('Professional Identity');
   await expect(dialog).toContainText('Business / User Impact');
   await page.keyboard.press('Escape');
@@ -155,5 +155,5 @@ test('writing tips open beside Summary and Work Experience and never change the 
 
   await nav.getByRole('button', { name: 'Work Experience', exact: true }).click();
   await page.getByTestId('writing-guide-experience').click();
-  await expect(page.getByRole('dialog', { name: 'How to write Work Experience bullets' })).toContainText('Q – Qualitative Result');
+  await expect(page.getByRole('dialog', { name: 'Writing strong experience bullets' })).toContainText('Q – Qualitative Result');
 });

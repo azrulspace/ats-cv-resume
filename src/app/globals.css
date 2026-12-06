@@ -17,6 +17,11 @@
   --color-text-tertiary: var(--text-tertiary);
   --color-preview-canvas: var(--preview-canvas);
   --color-danger: var(--danger);
+  --color-tip-1: var(--tip-1);
+  --color-tip-2: var(--tip-2);
+  --color-tip-3: var(--tip-3);
+  --color-tip-4: var(--tip-4);
+  --color-tip-5: var(--tip-5);
   --color-panel-edge: var(--panel-edge);
   --color-blueprint-light: var(--blueprint-light);
   --color-blueprint-deep: var(--blueprint-deep);
@@ -81,6 +86,12 @@
   --success: #0f7b3f;
   --warning: #a35200;
   --danger: #d93036;
+  /* Writing tips: one color per formula step (also numbered, never color alone) */
+  --tip-1: #2563eb;
+  --tip-2: #c2410c;
+  --tip-3: #15803d;
+  --tip-4: #7c3aed;
+  --tip-5: #be123c;
   /* Landing page */
   --graphite: #4d4d4d;
   --numbering: #737373;
@@ -136,6 +147,11 @@
   --success: #3fb96b;
   --warning: #f1a10d;
   --danger: #ff6166;
+  --tip-1: #60a5fa;
+  --tip-2: #fb923c;
+  --tip-3: #4ade80;
+  --tip-4: #a78bfa;
+  --tip-5: #fb7185;
   --graphite: #a1a1a1;
   --numbering: #858585;
   --panel-edge: #303030;

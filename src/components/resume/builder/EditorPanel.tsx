@@ -8,7 +8,7 @@ import { ChevronDownIcon, TriangleAlertIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ResumeSection, Resume } from '@/types/resume';
 import SectionHeader from './SectionHeader';
-import WritingGuide from '../guidance/WritingGuide';
+import WritingTipsSheet from '../guidance/WritingTipsSheet';
 import PersonalInfoForm from '../forms/PersonalInfoForm';
 import SummaryForm from '../forms/SummaryForm';
 import ExperienceForm from '../forms/ExperienceForm';
@@ -69,7 +69,7 @@ export default function EditorPanel({ section, resume }: EditorPanelProps) {
       <SectionHeader
         title={section.title}
         description={SECTION_DESCRIPTIONS[section.section_type]}
-        action={guide ? <WritingGuide guide={guide} /> : undefined}
+        action={guide ? <WritingTipsSheet guide={guide} /> : undefined}
       />
       {issues.length > 0 && <SectionIssues messages={issues.map(i => ({ id: i.id, text: i.message }))} />}
       {renderForm()}

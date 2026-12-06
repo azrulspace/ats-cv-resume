@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-// Writing guidance: opens from Summary and Work Experience, is accessible, never changes the resume.
+// Writing tips sheet: formula steps, do/don't, examples by persona; never changes the resume, and the form stays usable.
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
-import WritingGuide from '@/components/resume/guidance/WritingGuide';
+import WritingTipsSheet from '@/components/resume/guidance/WritingTipsSheet';
 import SummaryForm from '@/components/resume/forms/SummaryForm';
 import { SUMMARY_GUIDE, EXPERIENCE_GUIDE } from '@/lib/guidance';
 import { useResumeStore } from '@/lib/store/resumeStore';
@@ -11,31 +11,35 @@ import type { Resume, ResumeSection } from '@/types/resume';
 afterEach(cleanup);
 
 describe('writing guidance', () => {
-  it('shows the Summary formula and examples in a dialog', async () => {
-    render(<WritingGuide guide={SUMMARY_GUIDE} />);
+  it('shows the Summary formula as numbered steps, do/don\'t, and examples by persona', async () => {
+    render(<WritingTipsSheet guide={SUMMARY_GUIDE} />);
     const button = screen.getByRole('button', { name: 'Writing tips' });
     expect(button.getAttribute('aria-haspopup')).toBe('dialog');
     fireEvent.click(button);
-    const dialog = await screen.findByRole('dialog', { name: 'How to write a Professional Summary' });
-    for (const part of ['Professional Identity', 'Years / Scope of Experience', 'Core Expertise', 'Business / User Impact', 'Leadership']) {
-      expect(dialog.textContent).toContain(part);
-    }
-    expect(dialog.textContent).toContain('Detailed (each part marked)');
-    expect(dialog.textContent).toContain('Concise');
-    expect(dialog.textContent).toContain('Don’t copy them');
+    const sheet = await screen.findByRole('dialog', { name: 'Writing a strong summary' });
+    const steps = sheet.querySelectorAll('ol > li');
+    expect([...steps].map(li => li.textContent)).toEqual(SUMMARY_GUIDE.formula.map((p, i) => `${i + 1}${p.label}${p.hint}`));
+    expect(sheet.textContent).toContain('Do');
+    expect(sheet.textContent).toContain('Don’t');
+    expect(sheet.textContent).toContain('Don’t copy them');
+    // Annotated marks carry the step number, not only a color.
+    expect(sheet.querySelector('mark sup')?.textContent).toBe('1');
+    fireEvent.click(screen.getByRole('tab', { name: 'Career switcher' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Concise' }));
+    expect(sheet.textContent).toContain(SUMMARY_GUIDE.examples.find(e => e.title === 'Career switcher')!.concise);
   });
 
   it('shows the PRAQ formula for Work Experience', async () => {
-    render(<WritingGuide guide={EXPERIENCE_GUIDE} />);
+    render(<WritingTipsSheet guide={EXPERIENCE_GUIDE} />);
     fireEvent.click(screen.getByRole('button', { name: 'Writing tips' }));
-    const dialog = await screen.findByRole('dialog', { name: 'How to write Work Experience bullets' });
+    const dialog = await screen.findByRole('dialog', { name: 'Writing strong experience bullets' });
     for (const part of ['P – Problem', 'R – Role / Responsibility', 'A – Action', 'Q – Qualitative Result']) {
       expect(dialog.textContent).toContain(part);
     }
   });
 
   it('closes with Escape', async () => {
-    render(<WritingGuide guide={EXPERIENCE_GUIDE} />);
+    render(<WritingTipsSheet guide={EXPERIENCE_GUIDE} />);
     fireEvent.click(screen.getByRole('button', { name: 'Writing tips' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.keyDown(dialog, { key: 'Escape' });
@@ -59,10 +63,14 @@ describe('writing guidance', () => {
     } as unknown as ResumeSection;
     useResumeStore.getState().setResume({ id: 'R', sections: [section] } as unknown as Resume);
     const before = JSON.stringify(useResumeStore.getState().resume);
-    render(<SummaryForm section={section} />);
+    render(<><WritingTipsSheet guide={SUMMARY_GUIDE} /><SummaryForm section={section} /></>);
     fireEvent.click(screen.getByRole('button', { name: 'Writing tips' }));
     await screen.findByRole('dialog');
     expect(JSON.stringify(useResumeStore.getState().resume)).toBe(before);
-    expect((screen.getByLabelText('Professional Summary') as HTMLTextAreaElement).value).toBe('My own words.');
+    const field = screen.getByLabelText('Professional Summary') as HTMLTextAreaElement;
+    expect(field.value).toBe('My own words.');
+    // Non-modal: the summary can still be edited while the tips are open.
+    fireEvent.change(field, { target: { value: 'My own words, edited.' } });
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 });
