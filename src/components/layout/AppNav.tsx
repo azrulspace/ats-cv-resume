@@ -2,20 +2,26 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { LinkButton } from '@/components/ui/link-button';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Settings, LogOut, ChevronDown } from 'lucide-react';
+import { Settings, LogOut, ChevronDown, MonitorIcon, SunIcon, MoonIcon } from 'lucide-react';
 import Logo from '@/components/brand/Logo';
-import ThemeToggle from '@/components/theme/ThemeToggle';
+import { useTheme } from '@/components/theme/useTheme';
+import { THEME_OPTIONS, type ThemePreference } from '@/lib/theme';
+
+const THEME_ICONS: Record<ThemePreference, typeof SunIcon> = { system: MonitorIcon, light: SunIcon, dark: MoonIcon };
 import type { Profile } from '@/types/resume';
 
 interface AppNavProps {
@@ -24,6 +30,7 @@ interface AppNavProps {
 
 export default function AppNav({ profile }: AppNavProps) {
   const [loading, setLoading] = useState(false);
+  const [theme, setTheme] = useTheme();
 
   const handleSignOut = async () => {
     setLoading(true);
@@ -47,15 +54,7 @@ export default function AppNav({ profile }: AppNavProps) {
         <Logo />
       </Link>
 
-      <div className="flex items-center gap-1">
-        {/* A real link styled as a button (F18) */}
-        <LinkButton href="/dashboard" variant="ghost" size="sm" className="text-sm">
-          Dashboard
-        </LinkButton>
-      </div>
-
       <div className="ml-auto flex items-center gap-2">
-        <ThemeToggle className="hidden sm:inline-flex" />
         <DropdownMenu>
           <DropdownMenuTrigger render={
             <Button variant="ghost" size="sm" className="flex items-center gap-2 h-8 px-2" />
@@ -79,6 +78,22 @@ export default function AppNav({ profile }: AppNavProps) {
               <Settings className="w-4 h-4 mr-2" />
               Settings
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {/* Theme belongs to the account menu, not the editor toolbar. */}
+            <DropdownMenuGroup>
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Theme</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={theme ?? 'system'} onValueChange={v => setTheme(v as ThemePreference)}>
+              {THEME_OPTIONS.map(opt => {
+                const Icon = THEME_ICONS[opt.value];
+                return (
+                  <DropdownMenuRadioItem key={opt.value} value={opt.value} closeOnClick={false}>
+                    <Icon className="w-4 h-4 mr-2" />
+                    {opt.label}
+                  </DropdownMenuRadioItem>
+                );
+              })}
+            </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleSignOut} disabled={loading} className="text-destructive cursor-pointer">
               <LogOut className="w-4 h-4 mr-2" />
