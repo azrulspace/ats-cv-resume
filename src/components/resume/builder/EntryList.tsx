@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useResumeStore } from '@/lib/store/resumeStore';
 import { addEntry as addEntryApi, deleteEntry as deleteEntryApi, saveEntryPositions } from '@/lib/supabase/resumeApi';
 import { moveItem } from '@/lib/listOps';
@@ -29,22 +29,17 @@ export default function EntryList({
   const { reorderEntries, addEntry, removeEntry, setSaveStatus } = useResumeStore();
   const ids = section.entries.map(e => e.id);
   const [openId, setOpenId] = useState<string | null>(() => (section.entries.length === 1 ? section.entries[0].id : null));
-  const known = useRef(new Set(ids));
-  const focusId = useRef<string | null>(null);
-
-  // A card that wasn't here before was just added: open it and focus its first field.
-  const added = ids.find(id => !known.current.has(id));
-  if (added && openId !== added) {
-    setOpenId(added);
-    focusId.current = added;
+  // Entry ids seen so far: an id that wasn't there before was just added, so open it and focus it.
+  const [known, setKnown] = useState(ids);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  if (ids.join() !== known.join()) {
+    const added = ids.find(id => !known.includes(id));
+    setKnown(ids);
+    if (added) {
+      setOpenId(added);
+      setFocusId(added);
+    }
   }
-  useEffect(() => {
-    known.current = new Set(ids);
-    if (!focusId.current) return;
-    const card = document.querySelector<HTMLElement>(`[data-entry-id="${focusId.current}"]`);
-    card?.querySelector<HTMLElement>('input, textarea, [role="combobox"]')?.focus();
-    focusId.current = null;
-  });
 
   const persist = async (reordered: ResumeEntry[]) => {
     reorderEntries(section.id, reordered);
@@ -89,6 +84,7 @@ export default function EntryList({
             meta={entryMeta ? entryMeta(entry) : defaultMeta(section.section_type, entry)}
             canDrag={section.entries.length > 1}
             expanded={openId === entry.id}
+            autoFocus={focusId === entry.id}
             onToggle={() => setOpenId(openId === entry.id ? null : entry.id)}
             onDuplicate={() => duplicate(index)}
             onMoveUp={index > 0 ? () => move(index, index - 1) : undefined}

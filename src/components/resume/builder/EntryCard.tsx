@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -15,6 +15,8 @@ interface EntryCardProps {
   meta?: string;
   canDrag: boolean;
   expanded: boolean;
+  /** Just added: focus the first field once it is shown. */
+  autoFocus?: boolean;
   onToggle: () => void;
   onDuplicate: () => void;
   onMoveUp?: () => void;
@@ -25,12 +27,17 @@ interface EntryCardProps {
 
 /** One entry: a single surface with a border. Header = title + meta; body separated by a hairline. */
 export default function EntryCard({
-  entry, label, meta, canDrag, expanded, onToggle, onDuplicate, onMoveUp, onMoveDown, onDelete, children,
+  entry, label, meta, canDrag, expanded, autoFocus = false, onToggle, onDuplicate, onMoveUp, onMoveDown, onDelete, children,
 }: EntryCardProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const { setNodeRef, style, isDragging, handleProps } = useSortableItem(entry.id, { disabled: !canDrag });
   const name = label || 'Untitled';
   const bodyId = `entry-body-${entry.id}`;
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (autoFocus && expanded) bodyRef.current?.querySelector<HTMLElement>('input, textarea, [role="combobox"]')?.focus();
+  }, [autoFocus, expanded]);
 
   return (
     <div
@@ -77,7 +84,7 @@ export default function EntryCard({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <div id={bodyId} className={cn('border-t border-border p-5', !expanded && 'hidden')}>{children}</div>
+      <div id={bodyId} ref={bodyRef} className={cn('border-t border-border p-5', !expanded && 'hidden')}>{children}</div>
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="sm:max-w-sm">
