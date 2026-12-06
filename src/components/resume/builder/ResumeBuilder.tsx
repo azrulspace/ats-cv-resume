@@ -24,6 +24,10 @@ export default function ResumeBuilder({ initialResume, importReview }: ResumeBui
   const { resume, activeSectionId, setResume, setActiveSectionId } = useResumeStore();
   // One layout at a time (finding F19): two mounted editors meant duplicate ids and inputs.
   const isDesktop = useMediaQuery('(min-width: 768px)');
+  // Below 1280 px the preview is hidden behind a "Preview" toggle so the form keeps its width.
+  const isWide = useMediaQuery('(min-width: 1280px)');
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const showPreview = isWide || previewOpen;
 
   useEffect(() => {
     setResume(initialResume);
@@ -49,18 +53,24 @@ export default function ResumeBuilder({ initialResume, importReview }: ResumeBui
 
   return (
     <>
-      <BuilderNav resume={resume} compact={!isDesktop} />
+      <BuilderNav
+        resume={resume}
+        compact={!isDesktop}
+        previewToggle={isDesktop && !isWide ? { open: previewOpen, onToggle: () => setPreviewOpen(v => !v) } : undefined}
+      />
       {importReview && <ImportReviewBanner review={importReview} />}
       {isDesktop ? (
         // Desktop columns: sections ~15 % (192-256 px), editor takes the rest (~45 %), preview 40 %.
         <div className="flex flex-1 overflow-hidden">
           <SectionSidebar resume={resume} className="w-[15%] min-w-48 max-w-64 border-r border-border" />
-          <div className="min-w-0 flex-1 overflow-y-auto border-r border-border">
+          <div className={cn('min-w-0 flex-1 overflow-y-auto', showPreview && 'border-r border-border')}>
             <EditorPanel section={activeSection ?? null} resume={resume} />
           </div>
-          <div className="w-2/5 min-w-0 overflow-y-auto bg-muted/30">
-            <ResumePreview resume={resume} />
-          </div>
+          {showPreview && (
+            <div className="w-2/5 min-w-0 overflow-y-auto bg-preview-canvas" id="resume-preview-panel">
+              <ResumePreview resume={resume} />
+            </div>
+          )}
         </div>
       ) : (
         <MobileBuilder resume={resume} activeSection={activeSection ?? null} />
@@ -146,7 +156,7 @@ function MobileBuilder({ resume, activeSection }: { resume: Resume; activeSectio
       </div>
 
       {view === 'preview' && (
-        <div className="flex-1 overflow-hidden bg-muted/30">
+        <div className="flex-1 overflow-hidden bg-preview-canvas">
           <ResumePreview resume={resume} />
         </div>
       )}

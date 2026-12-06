@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
-import { ArrowLeftIcon, ChevronDownIcon, DownloadIcon, FileTextIcon, PencilIcon, SlidersHorizontalIcon } from 'lucide-react';
+import { ArrowLeftIcon, ChevronDownIcon, DownloadIcon, EyeIcon, FileTextIcon, PencilIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import AtsScore from './AtsScore';
 import type { Resume, PageSize } from '@/types/resume';
@@ -27,6 +27,8 @@ interface BuilderNavProps {
   resume: Resume;
   /** Phone layout: icon buttons, same features. */
   compact?: boolean;
+  /** Narrow desktop (768-1280 px): show or hide the preview column. */
+  previewToggle?: { open: boolean; onToggle: () => void };
 }
 
 /**
@@ -34,7 +36,7 @@ interface BuilderNavProps {
  * Right: ATS score, Document settings (font, paper), Export (the only primary action).
  * The app theme lives in the user menu and Settings, not here: it isn't a document setting.
  */
-export default function BuilderNav({ resume, compact = false }: BuilderNavProps) {
+export default function BuilderNav({ resume, compact = false, previewToggle }: BuilderNavProps) {
   const { updateResumeTitle, updatePageSize, updateResumeFont } = useResumeStore();
   const [title, setTitle] = useState(resume.title);
   const [syncedTitle, setSyncedTitle] = useState(resume.title);
@@ -77,6 +79,19 @@ export default function BuilderNav({ resume, compact = false }: BuilderNavProps)
 
       <div className="ml-auto flex items-center gap-1.5 md:gap-2">
         <AtsScore resume={resume} compact={compact} />
+
+        {previewToggle && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={previewToggle.onToggle}
+            aria-pressed={previewToggle.open}
+            aria-controls="resume-preview-panel"
+            className="gap-1.5"
+          >
+            <EyeIcon className="size-3.5" /> Preview
+          </Button>
+        )}
 
         <Popover>
           <PopoverTrigger

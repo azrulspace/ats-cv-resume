@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { ZoomInIcon, ZoomOutIcon, RotateCcwIcon } from 'lucide-react';
+import { ZoomInIcon, ZoomOutIcon, MoveHorizontalIcon, TriangleAlertIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import DocumentRenderer, { pageSizeOf } from './DocumentRenderer';
 import type { Resume } from '@/types/resume';
 
@@ -45,22 +46,36 @@ export default function ResumePreview({ resume }: { resume: Resume }) {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center gap-1 px-2 py-1.5 border-b border-border bg-background sticky top-0 z-10">
+      <div className="sticky top-0 z-10 flex items-center gap-1 border-b border-border bg-background px-2 py-1.5">
         <Button variant="ghost" size="icon-sm" onClick={() => step(-0.1)} aria-label="Zoom out">
           <ZoomOutIcon />
         </Button>
-        <span className="text-xs text-muted-foreground w-10 text-center tabular-nums">{Math.round(zoom * 100)}%</span>
+        <button
+          type="button"
+          onClick={() => setManualZoom(null)}
+          title="Reset to fit width"
+          aria-label={`Zoom ${Math.round(zoom * 100)}%. Reset to fit width`}
+          className="w-12 rounded-md py-1 text-center text-xs tabular-nums text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          {Math.round(zoom * 100)}%
+        </button>
         <Button variant="ghost" size="icon-sm" onClick={() => step(0.1)} aria-label="Zoom in">
           <ZoomInIcon />
         </Button>
-        <Button variant="ghost" size="icon-sm" onClick={() => setManualZoom(null)} title="Fit to width" aria-label="Fit to width">
-          <RotateCcwIcon />
+        <Button variant="ghost" size="sm" onClick={() => setManualZoom(null)} aria-label="Fit to width" aria-pressed={manualZoom === null} className="ml-1 gap-1.5 text-muted-foreground">
+          <MoveHorizontalIcon className="size-3.5" /> Fit width
         </Button>
-        <span className="ml-auto pr-2 text-xs text-muted-foreground" data-testid="page-count" aria-live="polite">
+        <span
+          className={cn('ml-auto flex items-center gap-1.5 pr-2 text-xs', pages > 2 ? 'text-warning' : 'text-text-tertiary')}
+          data-testid="page-count"
+          aria-live="polite"
+        >
+          {pages > 2 && <TriangleAlertIcon className="size-3.5" aria-hidden />}
           {pages} {pages === 1 ? 'page' : 'pages'} · {resume.page_size === 'A4' ? 'A4' : 'US Letter'}
+          {pages > 2 && <span> · recommended 1 to 2</span>}
         </span>
       </div>
-      <div ref={panelRef} className="flex-1 overflow-auto bg-muted/40 p-6">
+      <div ref={panelRef} className="flex-1 overflow-auto bg-preview-canvas p-6">
         <div
           className="relative mx-auto"
           style={{ width: docSize.width * zoom || undefined, height: docSize.height * zoom || undefined }}
