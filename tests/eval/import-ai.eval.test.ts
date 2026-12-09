@@ -2,6 +2,7 @@
 // Runs only with GEMINI_API_KEY set (npm run eval:import). Synthetic data only: never real CVs.
 // Uses one Gemini request per fixture (9 requests).
 import { describe, it, expect } from 'vitest';
+import { withRetry } from './retry';
 import { readFileSync } from 'node:fs';
 import { heuristicExtract } from '@/lib/import/heuristic';
 import { groundExtraction, normalizeExtraction } from '@/lib/import/normalize';
@@ -40,7 +41,7 @@ describe.skipIf(!process.env.GEMINI_API_KEY)('AI vs rule-based reading (live Gem
     for (const [file, truth] of Object.entries(expected)) {
       const text = readFileSync(`${DIR}/${file}`, 'utf8');
       const rules = score(groundExtraction(normalizeExtraction(heuristicExtract(text)), text).data, truth);
-      const ai = await extractor.extract(text);
+      const ai = await withRetry(() => extractor.extract(text));
       const grounded = groundExtraction(normalizeExtraction(ai.data), text);
       const aiScore = score(grounded.data, truth);
       for (const k of ['correct', 'missed', 'wrong'] as const) { sum.rules[k] += rules[k]; sum.ai[k] += aiScore[k]; }

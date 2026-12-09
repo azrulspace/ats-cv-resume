@@ -120,8 +120,10 @@ describe('rubric', () => {
 });
 
 describe('model output checks', () => {
-  it('the schema rejects out-of-range scores, unknown categories and an overall score field is ignored', () => {
-    expect(AiAnalysisSchema.safeParse(aiAnswer({ categories: [category('ats', 120)] })).success).toBe(false);
+  it('the schema rejects unknown categories, an overall score field is ignored, and stray scores are clamped in code', () => {
+    // Range limits are not in the schema (Gemini refuses schemas with many bounds); the code clamps instead.
+    const stray = AiAnalysisSchema.parse(aiAnswer({ categories: [category('ats', 120)] }));
+    expect(normalizeAnalysis(stray, SOURCE_BULLET).report.categories.find(c => c.id === 'ats')?.score).toBe(100);
     expect(AiAnalysisSchema.safeParse(aiAnswer({ categories: [category('hiring_odds', 50)] })).success).toBe(false);
     const withOverall = AiAnalysisSchema.parse({ ...aiAnswer(), overall: 99 });
     expect('overall' in withOverall).toBe(false);

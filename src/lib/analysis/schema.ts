@@ -17,49 +17,51 @@ export const JOB_FAMILY_IDS = familiesJson.families.map(f => f.id) as [string, .
 export const BUILDER_SECTIONS = ['personal_info', 'summary', 'experience', 'education', 'skills', 'projects', 'certifications'] as const;
 export type BuilderSection = (typeof BUILDER_SECTIONS)[number];
 
-const text = (max: number) => z.string().max(max);
-const list = (maxItems: number, maxLen: number) => z.array(text(maxLen)).max(maxItems);
+// No length or count caps here: Gemini refuses a schema with many of them, and normalizeAnalysis()
+// truncates and caps every field (clean / cleanList / slice) before anything is saved.
+const text = () => z.string();
+const list = () => z.array(z.string());
 
 const AiCategorySchema = z.object({
   id: z.enum(CATEGORY_IDS),
   assessable: z.boolean(),
-  score: z.number().min(0).max(100).nullable(),
+  score: z.number().nullable(), // clamped to 0 to 100 in normalizeAnalysis
   confidence: z.enum(['low', 'medium', 'high']),
-  rationale: text(1500),
-  evidence: list(6, 500),
-  strengths: list(6, 500),
-  issues: list(8, 500),
-  recommendations: list(8, 500),
-  limitations: text(800),
+  rationale: text(),
+  evidence: list(),
+  strengths: list(),
+  issues: list(),
+  recommendations: list(),
+  limitations: text(),
 });
 
 export const AiAnalysisSchema = z.object({
-  overview: text(2000),
-  categories: z.array(AiCategorySchema).min(1).max(12),
-  strengths: list(10, 500),
-  weaknesses: list(10, 500),
+  overview: text(),
+  categories: z.array(AiCategorySchema).min(1),
+  strengths: list(),
+  weaknesses: list(),
   rewrites: z.array(z.object({
     section: z.enum(BUILDER_SECTIONS),
-    original: text(1200),
-    suggestion: text(1500),
-    note: text(600),
-  })).max(8),
+    original: text(),
+    suggestion: text(),
+    note: text(),
+  })),
   actionPlan: z.array(z.object({
     priority: z.enum(['high', 'medium', 'low']),
     category: z.enum(CATEGORY_IDS),
-    action: text(600),
+    action: text(),
     section: z.enum(BUILDER_SECTIONS).nullable(),
-  })).max(12),
-  limitations: list(6, 600),
+  })),
+  limitations: list(),
   // v1.3.5: career guidance from the same call (no extra AI request). Never salary figures.
   careerPositioning: z.object({
-    currentScope: text(1200),
-    evidence: list(6, 500),
-    nextRoles: z.array(z.object({ title: text(150), rationale: text(800), gaps: list(5, 400) })).max(4),
-    missingContext: list(5, 400),
+    currentScope: text(),
+    evidence: list(),
+    nextRoles: z.array(z.object({ title: text(), rationale: text(), gaps: list() })),
+    missingContext: list(),
     jobFamily: z.enum(JOB_FAMILY_IDS).nullable(),
   }).nullable(),
-  marketPositioning: z.array(z.object({ action: text(600), reason: text(600) })).max(6),
+  marketPositioning: z.array(z.object({ action: text(), reason: text() })),
 });
 export type AiAnalysis = z.infer<typeof AiAnalysisSchema>;
 
@@ -186,7 +188,7 @@ export function normalizeAnalysis(ai: AiAnalysis, sourceText: string): { report:
     return {
       id,
       assessable,
-      score: assessable ? Math.round(c.score as number) : null,
+      score: assessable ? Math.max(0, Math.min(100, Math.round(c.score as number))) : null,
       confidence: c.confidence,
       rationale,
       evidence,

@@ -149,7 +149,7 @@ Without this migration the app still works: resumes are read with `select('*')`,
 | resume_id | The analyzed resume (`ON DELETE SET NULL`: the report stays when the resume is deleted); NULL for uploads |
 | source_type, source_label | `resume` or `upload`; resume title or file name (≤ 200 chars) |
 | language | Report language `en` / `id` |
-| rubric_version, prompt_version, model | Versions used (`rubric-v1-2026-12`; `analysis-v1-2026-12-10` for 1.3.4 reports, `analysis-v2-2026-12-12` from 1.3.5) and the Gemini model id |
+| rubric_version, prompt_version, model | Versions used (`rubric-v1-2026-12`; `analysis-v1-2026-12-10` for 1.3.4 reports, `analysis-v2-2026-12-12` for the first 1.3.5 build, `analysis-v2-2026-12-13` from the 1.4.0 live-test fix) and the Gemini model id |
 | overall_score | 0–100 computed by the app, or NULL when coverage < 60 % |
 | coverage | Percent of the rubric's weight that could be assessed |
 | category_scores | `[{ id, weight, score\|null }]` (8 categories) |

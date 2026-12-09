@@ -51,8 +51,22 @@ const RETRY_DELAY_MS = { rate_limited: 2000, unavailable: 1000 } as const;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 /** JSON Schema for Gemini's responseJsonSchema from a Zod schema (validation still happens here). */
+/**
+ * Size limits (lengths, item counts, numeric bounds) make Gemini refuse a large schema
+ * ("too many states for serving"), so they are removed from the schema it receives.
+ * The Zod schema still validates types and enums, and callers cap sizes in code.
+ */
+const SIZE_KEYWORDS = new Set(['maxLength', 'minLength', 'maxItems', 'minItems', 'minimum', 'maximum', 'pattern', 'format']);
+function stripSizeLimits(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(stripSizeLimits);
+  if (node && typeof node === 'object') {
+    return Object.fromEntries(Object.entries(node).filter(([k]) => !SIZE_KEYWORDS.has(k)).map(([k, v]) => [k, stripSizeLimits(v)]));
+  }
+  return node;
+}
+
 export function toGeminiSchema(schema: z.ZodType): Record<string, unknown> {
-  const json = z.toJSONSchema(schema) as Record<string, unknown>;
+  const json = stripSizeLimits(z.toJSONSchema(schema)) as Record<string, unknown>;
   delete json.$schema;
   return json;
 }
