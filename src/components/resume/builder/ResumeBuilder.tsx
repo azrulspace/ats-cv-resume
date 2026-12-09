@@ -19,9 +19,12 @@ import type { Resume, ResumeSection } from '@/types/resume';
 interface ResumeBuilderProps {
   initialResume: Resume;
   importReview?: ImportReview | null;
+  /** Opens this section first (`?section=experience`, used by analysis report links). */
+  initialSectionType?: string | null;
 }
 
-export default function ResumeBuilder({ initialResume, importReview }: ResumeBuilderProps) {
+export default function ResumeBuilder({ initialResume, importReview, initialSectionType }: ResumeBuilderProps) {
+  const { t } = useI18n();
   const { resume, activeSectionId, setResume, setActiveSectionId } = useResumeStore();
   // One layout at a time (finding F19): two mounted editors meant duplicate ids and inputs.
   const isDesktop = useMediaQuery('(min-width: 768px)');
@@ -33,7 +36,8 @@ export default function ResumeBuilder({ initialResume, importReview }: ResumeBui
   useEffect(() => {
     setResume(initialResume);
     if (initialResume.sections.length > 0) {
-      setActiveSectionId(initialResume.sections[0].id);
+      const requested = initialSectionType ? initialResume.sections.find(s => s.section_type === initialSectionType) : undefined;
+      setActiveSectionId((requested ?? initialResume.sections[0]).id);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialResume.id]);
@@ -43,7 +47,7 @@ export default function ResumeBuilder({ initialResume, importReview }: ResumeBui
   if (!resume || resume.id !== initialResume.id || isDesktop === null) {
     return (
       <div className="flex-1 flex items-center justify-center text-muted-foreground">
-        Loading...
+        {t.common.loading}
       </div>
     );
   }

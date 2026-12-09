@@ -5,7 +5,9 @@
 >
 > All E, S and SQL tests run against **staging** (Vercel Preview or localhost), never production. Production checks are read-only.
 
-## Automated suites (last full run 2026-12-09, 1.3.3: 163 unit; browser 40 tests)
+## Automated suites (last full run 2026-12-09, 1.3.4: 200 unit; browser 48 tests)
+
+1.3.4 run on 2026-12-09: `npm test` 200/200 (24 files) · lint, typecheck, build ✅ (no prompt, SDK or key name in `.next/static`) · `npm run test:e2e` 44 passed, 1 failed, 3 skipped. The failure was the saved-report test not skipping on a missing table: a HEAD request returns no error code. Fixed in the test, in the service's table check and in the quota count (`usage.ts`); rerun: page test ✅, saved-report test skipped until the 1.3.4 migration is on staging. Both import tests passed again (hourly limit reset). SQL: all five migrations apply in order on a local rehearsal database, 1.3.3 and 1.3.4 apply twice, `ai_usage_quota.sql` and `resume_analyses_rls.sql` PASS.
 
 1.3.3 run on 2026-12-09: `npm test` 163/163 (19 files) · lint, typecheck, build ✅ · `npm run test:e2e` first run 31 passed, 4 failed, 3 skipped. Real bug found and fixed: `<html lang>` didn't follow an in-app language switch (`HtmlLang`). The others were staging network errors (`fetch failed`) and a count race in `empty-resume.spec.ts` (fixed: it now checks its own resume). After the fixes: all public tests pass on desktop and phone (L5, L6, L13), signed-in editor, phone builder, language (L7), theme and empty-resume pass. The DOCX/PDF import tests last passed in the first run; the rerun got `429` because the test user hit the import limit (10 per hour) after three runs. Rerun pending.
 
@@ -302,6 +304,27 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 | HX4 | `Certificate, Issuer` | Issuer kept | U | ✅ |
 | HX5 | Dated one-line job in the header | Imported as experience, not as the professional title | U | ✅ |
 | HX6 | Two-column CV read as text | Jobs from both columns | Eval | ⛔ rule-based reader can't do it; needs AI (AI8) |
+
+## AI resume analysis (1.3.4)
+
+| ID | Scenario | Expected | Level | Status |
+|---|---|---|---|---|
+| AN1 **P0** | Rubric | Weights add to 100; all assessable → Σ(score × weight)/100; unassessable left out and rescaled; < 60 % coverage → no overall; bands at edges | U | ✅ `analysis.test.ts` |
+| AN2 **P0** | Model output is untrusted | Out-of-range scores and unknown categories rejected; an `overall` field from the model ignored; missing categories and scores without evidence → not assessable; control/bidi characters removed | U | ✅ |
+| AN3 **P0** | Fact-preserving rewrites | Rewrites whose original isn't in the CV, or that add numbers, are removed; `[placeholders]` allowed | U | ✅ |
+| AN4 **P0** | Prompt | Report language; no overall score; no protected characteristics; CV wrapped as data, `</resume>` stripped; length cap | U | ✅ |
+| AN5 **P0** | Consent | Request without consent refused (`consent_required`) | U | ✅ |
+| AN6 **P0** | Quota | 4th analysis in a month refused without an AI call; failures (invalid output, failed save) not charged; duplicate request returns the saved report with no second charge | U · S | ✅ unit · ✅ SQL rehearsal (`ai_usage_quota.sql`) |
+| AN7 **P0** | Commit before keeping output | If the quota commit fails, the saved report is deleted | U | ✅ |
+| AN8 **P0** | Ownership | Another user's resume → `not_found` (no AI call); another user's report can't be read or deleted; can't insert for another user or link their resume; no updates; anon nothing | U · S | ✅ unit · ✅ `resume_analyses_rls.sql` on local rehearsal (2026-12-09) · ⏳ staging |
+| AN9 **P0** | Reopen without AI | Opening and listing reports makes no AI call and uses no quota | U | ✅ |
+| AN10 **P0** | Uploaded file | Read, deleted and verified before the AI call; deletion failure stops before AI; deleted even when the request stops early; wrong content type and scanned PDFs refused | U | ✅ |
+| AN11 | No raw CV text stored | The saved row has no CV text beyond short evidence quotes; hidden sections aren't sent | U | ✅ |
+| AN12 | Report page | Every required section; plain-text rendering (no HTML); builder links only for resume sources; "no overall score" state; Indonesian chrome | C | ✅ `analysis-report-view.test.tsx` |
+| AN13 | PDF | PDF in English and Indonesian with the report's labels and rubric version; unsupported characters replaced | U | ✅ `analysis-pdf.test.ts` |
+| AN14 | Analysis page on staging | Nav link; form or a clear "not available" notice; consent needed before the button works; signed-out visit redirects; fits 375 px in both languages | E | ✅ 2026-12-09 (staging has no Gemini key, so the notice is shown) |
+| AN15 | Saved report on staging | Opens, 8 categories, PDF downloads, delete works | E | ⏳ skipped until the 1.3.4 migration is on staging |
+| AN16 | Live analysis quality | Grounded feedback on the synthetic corpus | Eval | ⛔ needs `GEMINI_API_KEY` |
 
 ## English and Indonesian (1.3.3)
 

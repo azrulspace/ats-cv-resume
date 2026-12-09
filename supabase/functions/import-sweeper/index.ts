@@ -72,7 +72,8 @@ Deno.serve(async (req) => {
     }
   }
 
-  // 4. Orphans: files without a job row (e.g. a job row that was never created).
+  // 4. Orphans: files without a job row (a job row that was never created, or a v1.3.4 analysis
+  //    upload, analysis-<id>.ext, whose request never reached the server).
   const { data: folders } = await db.storage.from(BUCKET).list('', { limit: 1000 });
   for (const folder of folders ?? []) {
     const { data: files } = await db.storage.from(BUCKET).list(folder.name, { limit: 1000 });

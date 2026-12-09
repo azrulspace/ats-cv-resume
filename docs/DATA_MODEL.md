@@ -138,6 +138,30 @@ Stored values stay English (`"March"`, `"Full-time"`, `"Native / Bilingual"`), s
 
 Without this migration the app still works: resumes are read with `select('*')`, so a missing `language` is just absent (the editor then hides the document language selector and everything stays English); writes to `resumes.language` and `profiles.locale` fail quietly (only the error code is logged) and the language lives in the device cookie only.
 
+### Added in 1.3.4 (migration `20261211000000_v1_3_4_resume_analyses.sql`; staging first, idempotent, additive, rollback in its header)
+
+**`resume_analyses`**: one row per completed, validated AI resume analysis. No raw CV text and no uploaded file are stored. The report keeps the model's feedback, including short quotes from the CV used as evidence.
+
+| Column | Meaning |
+|---|---|
+| id, user_id | Row and owner (`auth.users`, cascade delete; default `auth.uid()`) |
+| request_id | Client idempotency key; `UNIQUE (user_id, request_id)`. A repeated request returns the saved report |
+| resume_id | The analyzed resume (`ON DELETE SET NULL`: the report stays when the resume is deleted); NULL for uploads |
+| source_type, source_label | `resume` or `upload`; resume title or file name (≤ 200 chars) |
+| language | Report language `en` / `id` |
+| rubric_version, prompt_version, model | Versions used (`rubric-v1-2026-12`, `analysis-v1-2026-12-10`) and the Gemini model id |
+| overall_score | 0–100 computed by the app, or NULL when coverage < 60 % |
+| coverage | Percent of the rubric's weight that could be assessed |
+| category_scores | `[{ id, weight, score\|null }]` (8 categories) |
+| report | Validated report JSON (schema version 1, see `src/lib/analysis/schema.ts`); ≤ 200 KB |
+| created_at | When it was saved |
+
+RLS: select, insert and delete only own rows; insert also requires a linked resume to be the user's own; no update (a saved report never changes); nothing for `anon`. Reading a report never calls the AI or touches the quota. Retention: until the user deletes the report or their account. Tests: `supabase/tests/resume_analyses_rls.sql` (staging only, always rolls back).
+
+**Scoring** (`src/lib/analysis/rubric.ts`, `RUBRIC_VERSION`): weights ATS 20, Summary 15, Experience 20, Skills 10, Education 10, Grammar 10, Visual 10, Positioning 5. The model scores each category 0–100 with evidence, or marks it not assessable; it never computes the overall score. Overall = Σ(score × weight) / Σ(weight of assessable categories), rounded (equal to Σ(score × weight) / 100 when all are assessable). Unassessable categories are left out, never counted as 0 or 100; below 60 % coverage there is no overall score. A score without evidence or rationale is turned into "not assessable".
+
+**Uploads for analysis** go to the same private `resume-imports` bucket at `<user id>/analysis-<request id>.<pdf|docx>` (path built by the server). The server reads the file, deletes it and verifies the deletion before any AI call; if the request stops earlier the file is still deleted, and the import sweeper removes any leftover after its age limit.
+
 ## 3. Problems in the current model
 
 | # | Problem | Effect |

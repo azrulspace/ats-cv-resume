@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import NewResumeDialog from './NewResumeDialog';
-import { AlertCircle, Copy, Download, FileText, MoreHorizontal, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { AlertCircle, Copy, Download, FileText, Gauge, MoreHorizontal, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Resume } from '@/types/resume';
 import { useI18n } from '@/components/i18n/I18nProvider';
@@ -266,6 +266,7 @@ function ResumeCard({ resume, onRename, onDuplicate, onDelete }: {
             <DropdownMenuItem onClick={onRename}><Pencil className="size-4" /> {t.common.rename}</DropdownMenuItem>
             <DropdownMenuItem onClick={onDuplicate}><Copy className="size-4" /> {t.common.duplicate}</DropdownMenuItem>
             <DropdownMenuItem onClick={() => downloadPdf(resume)}><Download className="size-4" /> {t.dashboard.downloadPdf}</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={`/analysis?resume=${resume.id}`} />}><Gauge className="size-4" /> {t.dashboard.analyze}</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={onDelete}><Trash2 className="size-4" /> {t.common.delete}</DropdownMenuItem>
           </DropdownMenuContent>

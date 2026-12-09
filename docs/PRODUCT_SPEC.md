@@ -73,6 +73,14 @@ Fixes and gaps found in the 2026-12-04 audit:
 - **AI limits.** 5 AI imports and 3 AI analyses per user per calendar month (UTC; only successful runs count), one AI task at a time, 10 attempts per day. The import dialog shows "AI readings left this month: n of 5 (resets <date>)". When the limit is reached the file is still imported with basic reading and the user is told why.
 - **Free tier.** Without Gemini billing, AI is off in production; on staging and locally it runs in test mode with a notice to use sample CVs only.
 
+### V1.3.4 (AI resume analysis)
+
+- **Analysis** (top navigation, or *Analyze with AI* on a resume card): a general review of one of the user's resumes or an uploaded PDF/DOCX (up to 10 MB). No job description. The user picks the report language (English or Indonesian) and must tick consent to send the text to Google Gemini. 3 successful analyses per month (`AI_ANALYSIS_MONTHLY_LIMIT`); failures aren't counted.
+- **Report:** overall score and label, assessment coverage and limitations, eight category scores with rationale, evidence, strengths, issues and recommendations, overall strengths and weaknesses, fact-preserving rewrites (missing numbers as `[placeholders]`), a prioritized action plan, links to the matching builder section (resume sources), and score label definitions. Ordalincv's own rubric: never presented as an official ATS score or a hiring guarantee.
+- **History:** saved reports are listed newest first; opening one reads the database only (no AI, no quota). Reports can be deleted. **Download PDF** builds a print-friendly PDF from the saved report in the report's language (standard Helvetica font; characters outside Western European text are replaced).
+- Score labels: 90–100 Excellent, 80–89 Very good, 70–79 Good, 60–69 Needs improvement, 0–59 Weak.
+- Not available when AI is off (no key, kill switch, free tier in production) or before the 1.3.4 migration; the page says so.
+
 ### V1.3.3 (English and Indonesian)
 
 - **App language:** English (default and fallback) or Bahasa Indonesia. Switch on the landing page header, the login page, or *Settings → Language*. Signed in, the choice is saved to the account (`profiles.locale`) and follows the user to other devices at the next sign-in; signed out, it is remembered on the device (cookie `ordalincv-locale`).
@@ -91,7 +99,7 @@ Fixes and gaps found in the 2026-12-04 audit:
 
 ### Out of scope (V1.x)
 
-Multiple visual templates, AI writing (generating or rewriting resume text), public share links, cover letters, payments, team accounts, import from LinkedIn.
+Multiple visual templates, AI writing into the resume (analysis rewrites are suggestions the user copies; nothing is written automatically), public share links, cover letters, payments, team accounts, import from LinkedIn.
 
 ## 4. Routes
 
@@ -104,6 +112,8 @@ Multiple visual templates, AI writing (generating or rewriting resume text), pub
 | `/dashboard` | Resume list and management | Required | Partial prerender |
 | `/resume/[id]/edit` | Builder | Required, owner only | Partial prerender |
 | `/settings` | Profile, appearance, language, AI usage, sign out | Required | Partial prerender |
+| `/analysis` | New AI analysis and saved reports | Required | Partial prerender |
+| `/analysis/[id]` | One saved report (no AI call), PDF, delete | Required, owner only | Partial prerender |
 | `/resume/new` | **Remove in V1.1** (creates data on GET, see finding F7) | Required | — |
 
 Unauthenticated access to a protected route redirects to `/login` (in `src/proxy.ts` and again in the `(auth)` layout). Sign out does a full page load to `/`.

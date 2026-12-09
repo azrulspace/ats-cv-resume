@@ -233,6 +233,45 @@ export interface Database {
         Update: { [_ in never]: never };
         Relationships: [];
       };
+      resume_analyses: {
+        Row: {
+          id: string;
+          user_id: string;
+          request_id: string;
+          resume_id: string | null;
+          source_type: string;
+          source_label: string;
+          language: string;
+          rubric_version: string;
+          prompt_version: string;
+          model: string;
+          overall_score: number | null;
+          coverage: number;
+          category_scores: Json;
+          report: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          request_id: string;
+          resume_id?: string | null;
+          source_type: string;
+          source_label?: string;
+          language: string;
+          rubric_version: string;
+          prompt_version: string;
+          model: string;
+          overall_score?: number | null;
+          coverage: number;
+          category_scores: Json;
+          report: Json;
+          created_at?: string;
+        };
+        // Saved reports are never changed.
+        Update: { [_ in never]: never };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;

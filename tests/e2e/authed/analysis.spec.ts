@@ -1,0 +1,85 @@
+// AI resume analysis on STAGING (v1.3.4). No Gemini call: the report test saves a synthetic report
+// directly as the test user (RLS allows a user to insert their own), then opens, downloads and deletes it.
+import { test, expect } from '@playwright/test';
+import { hasTestUser, signInTestUser } from './session';
+
+test.skip(!hasTestUser(), 'Set E2E_USER_EMAIL and E2E_USER_PASSWORD (staging test user) to run signed-in tests.');
+
+let session: Awaited<ReturnType<typeof signInTestUser>>;
+let tableReady = false;
+
+test.beforeAll(async () => {
+  session = await signInTestUser();
+  // A plain select (not head: a HEAD request on a missing table returns no error body).
+  const { error } = await session.supabase.from('resume_analyses').select('id').limit(1);
+  tableReady = !error;
+});
+test.beforeEach(async ({ context }) => {
+  await context.addCookies(session.cookies);
+});
+
+const CATEGORIES = ['ats', 'summary', 'experience', 'skills', 'education', 'grammar', 'visual', 'positioning'];
+
+function syntheticReport() {
+  return {
+    schemaVersion: 1,
+    overview: 'Synthetic report for the browser test.',
+    categories: CATEGORIES.map(id => ({
+      id, assessable: id !== 'visual', score: id === 'visual' ? null : 70, confidence: 'medium',
+      rationale: `Rationale for ${id}.`, evidence: ['Sample evidence'], strengths: ['Sample strength'], issues: ['Sample issue'],
+      recommendations: ['Sample recommendation'], limitations: id === 'visual' ? 'Layout not visible.' : '',
+    })),
+    strengths: ['Clear titles'], weaknesses: ['Few results'],
+    rewrites: [{ section: 'experience', original: 'Ran weekly tests.', suggestion: 'Led weekly usability tests, improving [metric].', note: '' }],
+    actionPlan: [{ priority: 'high', category: 'experience', action: 'Add results to bullets.', section: 'experience' }],
+    limitations: [], checks: [],
+  };
+}
+
+test('the analysis page shows the form state and history, linked from the nav', async ({ page }) => {
+  await page.goto('/dashboard');
+  await page.getByRole('link', { name: 'Analysis', exact: true }).click();
+  await expect(page).toHaveURL(/\/analysis$/);
+  await expect(page.getByRole('heading', { name: 'Resume analysis', level: 1 })).toBeVisible();
+  // Either the form (AI ready) or a plain notice (no key, free tier in production, or no migration yet).
+  const unavailable = page.getByTestId('analysis-unavailable');
+  const start = page.getByRole('button', { name: 'Analyze resume' });
+  await expect(unavailable.or(start)).toBeVisible();
+  if (await start.isVisible()) {
+    // Consent is required before anything is sent.
+    await expect(start).toBeDisabled();
+  }
+});
+
+test('a saved report opens without AI, shows every category, downloads as PDF and can be deleted', async ({ page }) => {
+  test.skip(!tableReady, 'Needs the v1.3.4 migration (resume_analyses) on staging.');
+  const { data, error } = await session.supabase.from('resume_analyses').insert({
+    request_id: crypto.randomUUID(), source_type: 'upload', source_label: 'E2E synthetic CV', language: 'en',
+    rubric_version: 'rubric-v1-2026-12', prompt_version: 'analysis-v1-2026-12-10', model: 'e2e-synthetic',
+    overall_score: 70, coverage: 90, category_scores: [], report: syntheticReport(),
+  }).select('id').single();
+  if (error) throw error;
+  const id = data.id as string;
+  try {
+    await page.goto('/analysis');
+    await page.getByRole('link', { name: /E2E synthetic CV/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/analysis/${id}$`));
+    const report = page.getByTestId('analysis-report');
+    await expect(report.getByText('Overall score')).toBeVisible();
+    await expect(page.getByTestId('category-scores').getByRole('listitem')).toHaveCount(8);
+    await expect(page.getByTestId('category-scores').getByText('Not assessable')).toHaveCount(1);
+    await expect(report.getByText('Led weekly usability tests, improving [metric].')).toBeVisible();
+
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download PDF' }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toMatch(/analysis\.pdf$/);
+
+    await page.getByRole('button', { name: 'Delete report' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(page).toHaveURL(/\/analysis$/);
+    await expect(page.getByRole('link', { name: /E2E synthetic CV/ })).toHaveCount(0);
+  } finally {
+    await session.supabase.from('resume_analyses').delete().eq('id', id);
+  }
+});

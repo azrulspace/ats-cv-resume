@@ -7,6 +7,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [1.3.4] — 2026-12-09 (staging) — AI resume analysis
+
+Needs migration `20261211000000_v1_3_4_resume_analyses.sql` (new table; idempotent; rollback in its header) and the 1.3.2 AI quota migration. Without them the Analysis page says the feature isn't set up; nothing else changes.
+
+### Added
+- **Analysis** page (`/analysis`): a general AI review of one of your resumes or an uploaded PDF/DOCX, without a job description. Choose the report language (English or Indonesian); consent to send the text to Google Gemini is required. Also from *Analyze with AI* on each dashboard card.
+- **Rubric `rubric-v1-2026-12`** (Ordalincv's own, not an official ATS score): ATS compatibility 20 %, Professional summary 15 %, Work experience 20 %, Skills 10 %, Education and certifications 10 %, Grammar 10 %, Visual structure 10 %, Career positioning 5 %. The model scores each category with evidence or marks it not assessable; **the app computes the overall score** (weighted mean of assessable categories, coverage shown, no overall score below 60 % coverage). Labels: Excellent, Very good, Good, Needs improvement, Weak.
+- **Report** (`/analysis/[id]`): overall score, coverage and limitations, eight category scores with rationale, evidence, strengths, issues and recommendations, strengths and weaknesses, fact-preserving rewrites (missing numbers as `[placeholders]`; rewrites not grounded in the CV or adding numbers are removed), a prioritized action plan with links into the builder section, score definitions. Saved in `resume_analyses` (no raw CV text); reopening never calls the AI or uses quota; reports can be deleted.
+- **Report PDF** generated in the browser from the saved report, in the report's language, with date, rubric version, limitations and score definitions. Uses the standard Helvetica font: characters outside Western European text (e.g. emoji, arrows) are replaced.
+- **Quota:** 3 successful analyses per user per month (`AI_ANALYSIS_MONTHLY_LIMIT`), reserved atomically; failed runs are recorded but not charged; a repeated request returns the saved report.
+- Builder deep links: `/resume/<id>/edit?section=<type>` opens that section.
+- Tests: rubric, output validation, prompt rules, service flow (consent, quota, idempotency, commit-before-keep, ownership, upload deletion), report view in both languages, PDF in both languages, SQL RLS test, e2e for the page and a saved report.
+
+### Changed
+- App navigation shows **Resumes** and **Analysis**.
+- `/analysis` is protected in the proxy like the other signed-in pages.
+- The editor's loading text is translated.
+
+### Report schema
+`resume_analyses.report` (schema version 1): `overview`, `categories[8]` (`id`, `assessable`, `score|null`, `confidence`, `rationale`, `evidence[]`, `strengths[]`, `issues[]`, `recommendations[]`, `limitations`), `strengths[]`, `weaknesses[]`, `rewrites[]`, `actionPlan[]`, `limitations[]`, `checks[]`.
+
 ## [1.3.3] — 2026-12-09 (staging) — English and Indonesian
 
 Needs migration `20261210000000_v1_3_3_locale_preferences.sql` (idempotent, additive; rollback in its header). Without it the app works in both languages, but the account doesn't remember the language and resumes stay English documents.

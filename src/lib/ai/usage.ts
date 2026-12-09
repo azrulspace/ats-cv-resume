@@ -83,7 +83,8 @@ export async function quotaStatus(db: Db, userId: string, feature: AiFeature): P
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const resetsAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
   const limit = monthlyLimit(feature);
-  const { count, error } = await db.from('ai_usage').select('id', { count: 'exact', head: true })
+  // count without head: a HEAD request on a missing table returns no error code to recognize.
+  const { count, error } = await db.from('ai_usage').select('id', { count: 'exact' }).limit(1)
     .eq('user_id', userId).eq('feature', feature).eq('status', 'succeeded').gte('created_at', monthStart.toISOString());
   if (error) return { used: 0, limit, remaining: limit, resetsAt, setUp: !MISSING.has(error.code) };
   const used = count ?? 0;

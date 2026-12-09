@@ -14,19 +14,28 @@ export interface FakeDb {
   breakDelete: boolean;
   /** Simulate a database without the v1.3.2 migration ('review' status rejected, no AI functions). */
   preV132: boolean;
+  /** Simulate a database without the v1.3.4 resume_analyses table. */
+  missingAnalyses: boolean;
+  /** Make inserts into resume_analyses fail. */
+  failAnalysisInsert: boolean;
   /** Monthly import limit used by the fake reserve_ai_usage (the server passes its own). */
   calls: { create: number };
 }
 
 export function createFakeDb(userId: string): FakeDb {
   const db: FakeDb = {
-    tables: { import_jobs: [], profiles: [], resumes: [], ai_usage: [] }, files: new Map(), rpcCalls: [], client: null,
-    breakDelete: false, preV132: false, calls: { create: 0 },
+    tables: { import_jobs: [], profiles: [], resumes: [], ai_usage: [], resume_analyses: [], resume_sections: [] }, files: new Map(), rpcCalls: [], client: null,
+    breakDelete: false, preV132: false, missingAnalyses: false, failAnalysisInsert: false, calls: { create: 0 },
   };
 
   function query(table: string) {
-    const filters: ((r: Row) => boolean)[] = [(r) => !['import_jobs', 'ai_usage'].includes(table) || r.user_id === userId];
-    let op: 'select' | 'insert' | 'update' | 'upsert' = 'select';
+    // Row Level Security: own rows only (resume_sections through their resume).
+    const owns = (r: Row) => table === 'resume_sections'
+      ? (db.tables.resumes ?? []).some(x => x.id === r.resume_id && x.user_id === userId)
+      : !['import_jobs', 'ai_usage', 'resume_analyses', 'resumes'].includes(table) || r.user_id === userId;
+    const filters: ((r: Row) => boolean)[] = [owns];
+    let op: 'select' | 'insert' | 'update' | 'upsert' | 'delete' = 'select';
+    let orderBy: string | null = null;
     let payload: Row | null = null;
     let returning = false;
     let head = false;
@@ -44,10 +53,25 @@ export function createFakeDb(userId: string): FakeDb {
           });
           if (row.user_id !== userId) return { data: null, error: { message: 'RLS' } };
         }
+        if (table === 'resume_analyses') {
+          if (db.missingAnalyses) return { data: null, error: { code: 'PGRST205', message: 'table not found' } };
+          if (row.user_id !== userId) return { data: null, error: { code: '42501', message: 'RLS' } };
+          if (rows().some(r => r.user_id === row.user_id && r.request_id === row.request_id)) return { data: null, error: { code: '23505', message: 'duplicate' } };
+          row.id ??= `analysis-${rows().length + 1}`;
+          row.created_at ??= new Date().toISOString();
+          if (db.failAnalysisInsert) return { data: null, error: { code: '23514', message: 'check' } };
+        }
         rows().push(row);
         return { data: returning ? [row] : null, error: null };
       }
-      const matched = rows().filter(r => filters.every(f => f(r))).slice(0, limit);
+      if (table === 'resume_analyses' && db.missingAnalyses) return { data: null, count: null, error: { code: 'PGRST205', message: 'table not found' } };
+      let matched = rows().filter(r => filters.every(f => f(r)));
+      if (orderBy) matched = [...matched].sort((a, b) => Number(a[orderBy!]) - Number(b[orderBy!]));
+      matched = matched.slice(0, limit);
+      if (op === 'delete') {
+        db.tables[table] = rows().filter(r => !matched.includes(r));
+        return { data: returning ? matched.map(r => ({ ...r })) : null, error: null };
+      }
       if (op === 'update') {
         if (table === 'import_jobs' && db.preV132 && payload?.status === 'review') {
           return { data: null, error: { code: '23514', message: 'check constraint' } };
@@ -63,6 +87,8 @@ export function createFakeDb(userId: string): FakeDb {
       insert(v: Row) { op = 'insert'; payload = v; return builder; },
       upsert(v: Row) { op = 'upsert'; payload = v; return builder; },
       update(v: Row) { op = 'update'; payload = v; return builder; },
+      delete() { op = 'delete'; return builder; },
+      order(col: string) { if (col === 'position') orderBy = col; return builder; },
       eq(col: string, val: unknown) { filters.push(r => r[col] === val); return builder; },
       gte(col: string, val: string) { filters.push(r => String(r[col]) >= val); return builder; },
       is(col: string, val: null) { filters.push(r => (r[col] ?? null) === val); return builder; },

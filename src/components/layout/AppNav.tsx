@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import {
@@ -34,6 +36,11 @@ export default function AppNav({ profile }: AppNavProps) {
   const [loading, setLoading] = useState(false);
   const [theme, setTheme] = useTheme();
   const { t } = useI18n();
+  const pathname = usePathname() ?? '';
+  const links = [
+    { href: '/dashboard', label: t.common.navResumes },
+    { href: '/analysis', label: t.common.navAnalysis },
+  ];
 
   const handleSignOut = async () => {
     setLoading(true);
@@ -56,6 +63,25 @@ export default function AppNav({ profile }: AppNavProps) {
       <Link href="/dashboard" aria-label={t.common.dashboardHome} className="mr-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <Logo />
       </Link>
+      <ul aria-label={t.common.mainNav} className="flex items-center gap-0.5">
+        {links.map(link => {
+          const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
+          return (
+            <li key={link.href}>
+              <Link
+                href={link.href}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'rounded-md px-2 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  active ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {link.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
 
       <div className="ml-auto flex items-center gap-2">
         <DropdownMenu>
