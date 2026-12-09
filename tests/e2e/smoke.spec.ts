@@ -42,7 +42,7 @@ test('login page shows no error normally', async ({ page }) => {
   await expect(page.getByText('Authentication failed')).toHaveCount(0);
 });
 
-for (const path of ['/dashboard', '/settings', '/analysis', '/resume/00000000-0000-0000-0000-000000000000/edit']) {
+for (const path of ['/dashboard', '/settings', '/analysis', '/salary', '/resume/00000000-0000-0000-0000-000000000000/edit']) {
   test(`signed-out visit to ${path} redirects to login`, async ({ page }) => {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login$/);

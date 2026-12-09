@@ -73,6 +73,18 @@ Fixes and gaps found in the 2026-12-04 audit:
 - **AI limits.** 5 AI imports and 3 AI analyses per user per calendar month (UTC; only successful runs count), one AI task at a time, 10 attempts per day. The import dialog shows "AI readings left this month: n of 5 (resets <date>)". When the limit is reached the file is still imported with basic reading and the user is told why.
 - **Free tier.** Without Gemini billing, AI is off in production; on staging and locally it runs in test mode with a notice to use sample CVs only.
 
+### V1.3.5 (salary and career insights)
+
+- **Salary** (top navigation, and on every analysis report): a **Local market estimate** (Indonesia, by province, with an optional industry comparison) and an **International market estimate** (United States or United Kingdom, national), shown as separate cards. The user confirms the role (27 job families, pre-filled from the resume title or the analysis), experience level and employment type; for international, the target country and whether they'd relocate or work remotely from Indonesia.
+- **Numbers only from official statistics** (BPS Sakernas, US BLS OEWS, UK ONS ASHE), calculated in code; never from AI. Next to every number: source and link, data period and retrieval date, geography, benchmark occupation, currency, pay period, net or gross, population covered, licence, confidence and caveats. Indonesia shows an average (no range is published); the US and UK show the median, the middle 50 % and the 10th–90th percentile.
+- **Insufficient data** instead of a number when a country, role, employment type or cell isn't covered (other countries, contractors, suppressed cells). US figures are never shown as a universal international salary.
+- **Currency conversion** to IDR with a dated ECB reference rate, computed in code; the rate, its date and source are shown, and the conversion is labelled indicative (not a cost-of-living or market adjustment).
+- **Experience level** is context only: the sources don't split pay by experience, so the card gives a rule of thumb, never an adjusted number.
+- **Freshness:** stale benchmarks (older than the refresh window) and stale exchange rates (older than 14 days) show a warning. Sources, coverage and refresh cadence: [SALARY_DATA.md](SALARY_DATA.md).
+- **Career positioning** (analysis reports from 1.3.5, same AI call, no extra request): what the resume shows today, the CV quotes it is based on, up to three possible next roles with the gaps to close, and the context that would sharpen the guidance. Labelled as guidance, not a prediction; no promises of roles, promotions or pay. Kept only when backed by quotes found in the CV.
+- **What could strengthen market positioning?** Up to five concrete changes, each with a reason. AI text that mentions pay figures is removed.
+- Reports saved before 1.3.5 show the salary cards and a note to run a new analysis for career guidance. The report PDF includes career positioning and market positioning; it doesn't include salary estimates.
+
 ### V1.3.4 (AI resume analysis)
 
 - **Analysis** (top navigation, or *Analyze with AI* on a resume card): a general review of one of the user's resumes or an uploaded PDF/DOCX (up to 10 MB). No job description. The user picks the report language (English or Indonesian) and must tick consent to send the text to Google Gemini. 3 successful analyses per month (`AI_ANALYSIS_MONTHLY_LIMIT`); failures aren't counted.

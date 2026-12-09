@@ -69,6 +69,10 @@ test('a saved report opens without AI, shows every category, downloads as PDF an
     await expect(page.getByTestId('category-scores').getByRole('listitem')).toHaveCount(8);
     await expect(page.getByTestId('category-scores').getByText('Not assessable')).toHaveCount(1);
     await expect(report.getByText('Led weekly usability tests, improving [metric].')).toBeVisible();
+    // v1.3.5: salary cards from official data; a v1 report (no career fields) says how to get guidance.
+    await expect(page.getByTestId('salary-local')).toBeVisible();
+    await expect(page.getByTestId('salary-international')).toBeVisible();
+    await expect(page.getByTestId('career-positioning')).toContainText('Run a new analysis to see it');
 
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download PDF' }).click();

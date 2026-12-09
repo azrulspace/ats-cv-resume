@@ -13,6 +13,8 @@ import type { AnalysisRecord } from '@/lib/analysis/service';
 import type { ReportPdfText } from '@/lib/analysis/reportPdf';
 import { cn } from '@/lib/utils';
 import ScoreBadge, { BAND_TONE } from './ScoreBadge';
+import SalaryInsights from '@/components/salary/SalaryInsights';
+import { suggestFamily } from '@/lib/salary/estimate';
 
 function List({ title, items, className }: { title: string; items: string[]; className?: string }) {
   if (!items.length) return null;
@@ -247,6 +249,60 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
               );
             })}
           </ol>
+        </section>
+      )}
+
+      {/* v1.3.5: salary benchmarks (official data, computed in code), then AI career guidance from the same report */}
+      <section className="mt-8" aria-labelledby="salary-estimates">
+        <h2 id="salary-estimates" className="text-base font-semibold">{r.salaryTitle}</h2>
+        <p className="mt-1 mb-3 text-sm text-muted-foreground">{t.salary.intro}</p>
+        <SalaryInsights initialFamily={report.careerPositioning?.jobFamily ?? suggestFamily(record.sourceLabel)} suggested />
+      </section>
+
+      <section className="mt-8" aria-labelledby="career-positioning" data-testid="career-positioning">
+        <h2 id="career-positioning" className="text-base font-semibold">{r.career.title}</h2>
+        <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground"><InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden />{r.career.guidance}</p>
+        {report.careerPositioning === undefined ? (
+          <p className="mt-3 text-sm text-muted-foreground">{r.career.oldReport}</p>
+        ) : report.careerPositioning === null ? (
+          <p className="mt-3 text-sm text-muted-foreground">{r.career.none}</p>
+        ) : (
+          <div className="mt-3 space-y-4 rounded-xl border border-border p-4">
+            <div>
+              <h3 className="text-[13px] font-medium text-muted-foreground">{r.career.currentScope}</h3>
+              <p className="mt-1 text-sm leading-relaxed">{report.careerPositioning.currentScope}</p>
+            </div>
+            <List title={r.career.basedOn} items={report.careerPositioning.evidence.map(e => `“${e}”`)} />
+            {report.careerPositioning.nextRoles.length > 0 && (
+              <div>
+                <h3 className="text-[13px] font-medium text-muted-foreground">{r.career.nextRoles}</h3>
+                <ul className="mt-2 grid gap-3 sm:grid-cols-2">
+                  {report.careerPositioning.nextRoles.map((role, i) => (
+                    <li key={i} className="rounded-lg border border-border p-3">
+                      <p className="font-medium">{role.title}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">{role.rationale}</p>
+                      <List title={r.career.gaps} items={role.gaps} className="mt-2" />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <List title={r.career.missingContext} items={report.careerPositioning.missingContext} />
+          </div>
+        )}
+      </section>
+
+      {report.marketPositioning && report.marketPositioning.length > 0 && (
+        <section className="mt-8" aria-labelledby="market-positioning" data-testid="market-positioning">
+          <h2 id="market-positioning" className="text-base font-semibold">{r.market.title}</h2>
+          <ul className="mt-3 space-y-2">
+            {report.marketPositioning.map((m, i) => (
+              <li key={i} className="rounded-lg border border-border px-4 py-3 text-sm">
+                <p>{m.action}</p>
+                {m.reason && <p className="mt-1 text-xs text-muted-foreground">{f(r.market.why, { reason: m.reason })}</p>}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

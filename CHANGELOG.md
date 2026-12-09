@@ -7,6 +7,39 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [1.3.5] — 2026-12-09 (staging) — Salary and career insights
+
+No migration. Analysis reports from this version use report schema 2 and prompt `analysis-v2-2026-12-12`; older reports load unchanged.
+
+### Added
+- **Salary** page (`/salary`, in the top navigation) and a salary section on every analysis report: separate **Local market estimate** (Indonesia, by province, optional industry comparison) and **International market estimate** (United States or United Kingdom, national) cards. Role (27 job families, pre-filled from the resume title or the analysis), experience level, employment type, target country and relocation or remote work are chosen by the user.
+- **Official data only**, calculated in code (no AI, no network call when viewing):
+  - BPS Sakernas, average net monthly wage by province and occupation group (February 2026) and by industry (August 2025);
+  - US BLS OEWS national annual percentiles (May 2025);
+  - UK ONS ASHE Table 14.7a annual gross percentiles for full-time employees (2025 revised).
+
+  Every number shows its source and link, period, retrieval date, geography, occupation, currency, pay period, net/gross, population, licence, confidence and caveats.
+- **Insufficient data** instead of a number for other countries, contractors, unmatched roles and cells the source doesn't publish. US figures are never shown as a universal international salary.
+- **Currency conversion** to IDR with the ECB euro reference rates of 8 December 2026, cross-converted in code. The rate, its date and source are shown, labelled indicative.
+- **Freshness flags:** benchmarks older than 18 months (BPS) or 30 months (BLS, ONS) and exchange rates older than 14 days show a warning.
+- **Career positioning** in analysis reports, from the same AI call:
+  - what the resume shows today, with CV quotes;
+  - up to three possible next roles with the gaps to close;
+  - the missing context that would sharpen the guidance.
+
+  Labelled as guidance, not a prediction. Dropped when it can't be backed by quotes from the CV.
+- **What could strengthen market positioning?**: up to five concrete actions with reasons. AI text mentioning pay figures is removed (`salary_removed`).
+- Career and market positioning in the report PDF.
+- `npm run salary:refresh` (BLS, ECB, BPS) and `scripts/salary/ashe_extract.py` (ONS) to refresh the data by pull request; `docs/SALARY_DATA.md` documents the sources, licences, coverage gaps, refresh cadence and data owner.
+- Tests: data contract, estimates, insufficient data, conversion, freshness, role suggestion, grounded career guidance, old reports, salary cards in both languages, report order, PDF, and an e2e for the salary page (desktop and 375 px).
+
+### Changed
+- Navigation: **Resumes**, **Analysis**, **Salary**. On phones the top bar shows only the logo mark so the links fit at 375 px.
+- `/salary` is protected in the proxy.
+
+### Data coverage gaps
+Indonesia only by broad occupation group and only as an average (no range published). International: the US and UK nationally only; Singapore, Australia, Malaysia, Japan, Germany, the Netherlands, Canada and the UAE show insufficient data. No source splits pay by experience level or covers contractors.
+
 ## [1.3.4] — 2026-12-09 (staging) — AI resume analysis
 
 Needs migration `20261211000000_v1_3_4_resume_analyses.sql` (new table; idempotent; rollback in its header) and the 1.3.2 AI quota migration. Without them the Analysis page says the feature isn't set up; nothing else changes.

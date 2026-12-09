@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Settings, LogOut, ChevronDown, MonitorIcon, SunIcon, MoonIcon } from 'lucide-react';
-import Logo from '@/components/brand/Logo';
+import Logo, { LogoMark } from '@/components/brand/Logo';
 import { useTheme } from '@/components/theme/useTheme';
 import { THEME_OPTIONS, type ThemePreference } from '@/lib/theme';
 import { useI18n } from '@/components/i18n/I18nProvider';
@@ -40,6 +40,7 @@ export default function AppNav({ profile }: AppNavProps) {
   const links = [
     { href: '/dashboard', label: t.common.navResumes },
     { href: '/analysis', label: t.common.navAnalysis },
+    { href: '/salary', label: t.common.navSalary },
   ];
 
   const handleSignOut = async () => {
@@ -59,11 +60,13 @@ export default function AppNav({ profile }: AppNavProps) {
     .toUpperCase() ?? '?';
 
   return (
-    <nav className="h-14 border-b border-border bg-background/80 backdrop-blur supports-backdrop-filter:bg-background/70 flex items-center px-4 gap-3 shrink-0 sticky top-0 z-40">
-      <Link href="/dashboard" aria-label={t.common.dashboardHome} className="mr-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <Logo />
+    <nav className="h-14 border-b border-border bg-background/80 backdrop-blur supports-backdrop-filter:bg-background/70 flex items-center px-4 gap-2 sm:gap-3 shrink-0 sticky top-0 z-40">
+      <Link href="/dashboard" aria-label={t.common.dashboardHome} className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:mr-2">
+        {/* Phones show only the mark so the three main links fit at 375 px. */}
+        <LogoMark className="sm:hidden" />
+        <Logo className="hidden sm:inline-flex" />
       </Link>
-      <ul aria-label={t.common.mainNav} className="flex items-center gap-0.5">
+      <ul aria-label={t.common.mainNav} className="flex min-w-0 items-center gap-0.5">
         {links.map(link => {
           const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
           return (
@@ -72,7 +75,7 @@ export default function AppNav({ profile }: AppNavProps) {
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'rounded-md px-2 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'whitespace-nowrap rounded-md px-1.5 py-1.5 text-sm transition-colors sm:px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   active ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
                 )}
               >

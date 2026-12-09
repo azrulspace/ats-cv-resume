@@ -20,6 +20,14 @@ function data(language: 'en' | 'id'): ReportPdfData {
     rewrites: [{ section: 'experience', original: 'Ran weekly usability tests with the support team for 12 merchants.', suggestion: 'Led weekly usability tests for 12 merchants, improving [metric].', note: '' }],
     actionPlan: [{ priority: 'high', category: 'experience', action: 'Add results.', section: 'experience' }],
     limitations: [],
+    careerPositioning: {
+      currentScope: language === 'id' ? 'Desainer produk yang menjalankan riset pengguna.' : 'Product designer running user research.',
+      evidence: ['Ran weekly usability tests'],
+      nextRoles: [{ title: 'Senior product designer', rationale: 'Runs research weekly.', gaps: ['Lead a project'] }],
+      missingContext: ['Team size'],
+      jobFamily: 'graphic_designer',
+    },
+    marketPositioning: [{ action: 'Add a portfolio link.', reason: 'Design roles expect samples.' }],
   }, SOURCE);
   return { language, createdAt: '2026-12-10T08:00:00Z', sourceLabel: 'Sample CV', overallScore: scores.overall, coverage: scores.coverage, rubricVersion: 'rubric-v1-2026-12', model: 'gemini-test', report };
 }
@@ -46,6 +54,10 @@ describe('analysis report PDF', () => {
     expect(text).toContain(language === 'id' ? 'Tidak dapat dinilai' : 'Not assessable');
     expect(text).toContain('rubric-v1-2026-12');
     if (language === 'id') expect(text).toContain('perlu angka >= 1');
+    // v1.3.5: career guidance and market positioning are in the PDF too.
+    expect(text).toContain(language === 'id' ? 'Posisi karier' : 'Career positioning');
+    expect(text).toContain('Senior product designer');
+    expect(text).toContain('Add a portfolio link.');
   }, 20_000);
 
   it('replaces characters the standard font can’t draw, keeps Indonesian and typographic ones', () => {

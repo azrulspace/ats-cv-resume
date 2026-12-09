@@ -6,7 +6,7 @@
 
 [**Open the app →**](https://ordalincv.vercel.app)
 
-![Version](https://img.shields.io/badge/version-1.3.1-171717)
+![Version](https://img.shields.io/badge/version-1.3.5-171717)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)
 ![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
@@ -88,6 +88,13 @@ Most companies screen CVs with an **Applicant Tracking System (ATS)** before a p
 - **Real pages:** the preview splits content into A4 or US Letter sheets ("Page 2 of 3") using the same sizes and margins as the PDF. Lines are never cut at a page edge.
 - **Fonts:** Calibri, Arial, Helvetica, Georgia and Times New Roman.
 - **PDF and DOCX export.** The preview, PDF and DOCX show the same sections in the same order.
+
+### Analyze and plan
+- **AI resume analysis** (optional, with consent): a general review of a resume or an uploaded PDF/DOCX against Ordalincv's own rubric: eight category scores with evidence, an overall score computed by the app, fact-preserving rewrites, an action plan with links into the editor, career positioning grounded in quotes from the CV, and what could strengthen your market position. Saved reports reopen without AI and download as PDF. Not an official ATS score.
+- **Salary insights:** local (Indonesia, by province) and international (United States, United Kingdom) pay benchmarks from official statistics (BPS, BLS, ONS), calculated in code, never by AI. Each number shows its source and date; the rupiah conversion uses a dated ECB rate. Where no reliable data exists, the card says *Insufficient data*. Sources: [docs/SALARY_DATA.md](docs/SALARY_DATA.md).
+
+### English and Indonesian
+- The whole app in **English or Bahasa Indonesia**, remembered on your account. Each resume has its own document language, separate from the app language.
 
 ### Works on any screen
 | Screen | Layout |
@@ -319,6 +326,9 @@ The full details are in [CHANGELOG.md](CHANGELOG.md).
 
 | Version | Date | Highlights |
 |---|---|---|
+| **1.3.5** | 2026-12-09 | **Salary and career insights:** local and international pay benchmarks from official statistics with sources, dates and an ECB rupiah conversion, honest "insufficient data", and AI career positioning grounded in CV quotes. |
+| **1.3.4** | 2026-12-09 | **AI resume analysis:** rubric scores with evidence, an overall score computed by the app, rewrites, an action plan, saved reports and a PDF. |
+| **1.3.3** | 2026-12-09 | **English and Indonesian:** the whole app in both languages, a static Indonesian landing page, and a separate resume document language. |
 | **1.3.2** | 2026-12-09 | **AI foundation and better import:** Google Gemini for AI reading and OCR, a review step before the resume is created, monthly AI limits per user, a safety switch that keeps AI off in production on the free tier, and fixes to the rule-based reader (company vs city, degree vs field, third school, certificate issuer). |
 | **1.3.1** | 2026-12-06 | **Fixes from owner testing:** Google account chooser on every sign-in, one "New resume" chooser on the dashboard, empty resumes are not kept, dashboard list always fresh, clearer ATS chip and new-resume card, theme switch back in the editor. |
 | **1.3.0** | 2026-12-06 | **Visual and UX overhaul:** calmer editor header with an ATS score popover, section headers, entry cards with menus, lighter bullet editing, skill tags, writing tips in a side sheet, a real preview canvas, and a dashboard with real page thumbnails, search and sort. |

@@ -63,8 +63,16 @@ function aiAnswer(over: Partial<AiAnalysis> = {}): AiAnalysis {
       { priority: 'high', category: 'experience', action: 'Add results to bullets.', section: 'experience' },
     ],
     limitations: ['Layout not visible.'],
+    careerPositioning: {
+      currentScope: 'Product designer who runs user research with support teams.',
+      evidence: [SOURCE_BULLET],
+      nextRoles: [{ title: 'Senior product designer', rationale: 'Already runs research on a regular cadence.', gaps: ['Lead a project end to end'] }],
+      missingContext: ['Team size'],
+      jobFamily: 'graphic_designer',
+    },
+    marketPositioning: [{ action: 'Add a portfolio link.', reason: 'Design roles expect work samples.' }],
     ...over,
-  };
+  } as AiAnalysis;
 }
 
 describe('rubric', () => {

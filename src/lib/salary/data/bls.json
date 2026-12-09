@@ -1,0 +1,224 @@
+{
+ "source": "U.S. Bureau of Labor Statistics, Occupational Employment and Wage Statistics (OEWS)",
+ "url": "https://www.bls.gov/oes/",
+ "apiUrl": "https://api.bls.gov/publicAPI/v2/timeseries/data/",
+ "licence": "Public domain (U.S. federal government work); cite BLS as the source.",
+ "geography": "United States (national)",
+ "period": "May 2025",
+ "referenceDate": "2025-05-12",
+ "retrievedAt": "2026-12-09",
+ "currency": "USD",
+ "payPeriod": "annual",
+ "basis": "gross",
+ "population": "Wage and salary employees in all industries; excludes self-employed workers.",
+ "occupations": {
+  "11-1021": {
+   "title": "General and Operations Managers",
+   "p10": 50090,
+   "p25": 72320,
+   "median": 105770,
+   "p75": 167280,
+   "p90": 253390
+  },
+  "11-2021": {
+   "title": "Marketing Managers",
+   "p10": 90260,
+   "p25": 123020,
+   "median": 166790,
+   "p75": 216410,
+   "p90": 293610
+  },
+  "11-3021": {
+   "title": "Computer and Information Systems Managers",
+   "p10": 107550,
+   "p25": 138060,
+   "median": 175140,
+   "p75": 220730,
+   "p90": 297510
+  },
+  "13-1071": {
+   "title": "Human Resources Specialists",
+   "p10": 47180,
+   "p25": 58610,
+   "median": 75940,
+   "p75": 99380,
+   "p90": 128720
+  },
+  "13-1082": {
+   "title": "Project Management Specialists",
+   "p10": 61580,
+   "p25": 78440,
+   "median": 102320,
+   "p75": 133100,
+   "p90": 167970
+  },
+  "13-1111": {
+   "title": "Management Analysts",
+   "p10": 60640,
+   "p25": 77950,
+   "median": 101860,
+   "p75": 133370,
+   "p90": 171640
+  },
+  "13-1161": {
+   "title": "Market Research Analysts and Marketing Specialists",
+   "p10": 43390,
+   "p25": 58350,
+   "median": 78760,
+   "p75": 108310,
+   "p90": 155480
+  },
+  "13-2011": {
+   "title": "Accountants and Auditors",
+   "p10": 56020,
+   "p25": 67020,
+   "median": 83680,
+   "p75": 109810,
+   "p90": 144090
+  },
+  "13-2051": {
+   "title": "Financial and Investment Analysts",
+   "p10": 63720,
+   "p25": 79290,
+   "median": 102740,
+   "p75": 133340,
+   "p90": 180860
+  },
+  "15-1211": {
+   "title": "Computer Systems Analysts",
+   "p10": 67340,
+   "p25": 82860,
+   "median": 105850,
+   "p75": 134110,
+   "p90": 167710
+  },
+  "15-1212": {
+   "title": "Information Security Analysts",
+   "p10": 75090,
+   "p25": 97810,
+   "median": 129180,
+   "p75": 163500,
+   "p90": 199850
+  },
+  "15-1232": {
+   "title": "Computer User Support Specialists",
+   "p10": 40980,
+   "p25": 49000,
+   "median": 61860,
+   "p75": 79040,
+   "p90": 100540
+  },
+  "15-1242": {
+   "title": "Database Administrators",
+   "p10": 60230,
+   "p25": 79610,
+   "median": 104620,
+   "p75": 135460,
+   "p90": 163320
+  },
+  "15-1244": {
+   "title": "Network and Computer Systems Administrators",
+   "p10": 62640,
+   "p25": 78010,
+   "median": 99130,
+   "p75": 126640,
+   "p90": 155050
+  },
+  "15-1252": {
+   "title": "Software Developers",
+   "p10": 82460,
+   "p25": 105210,
+   "median": 135980,
+   "p75": 171980,
+   "p90": 214670
+  },
+  "15-1254": {
+   "title": "Web Developers",
+   "p10": 48100,
+   "p25": 64230,
+   "median": 92650,
+   "p75": 126230,
+   "p90": 162290
+  },
+  "15-2051": {
+   "title": "Data Scientists",
+   "p10": 67240,
+   "p25": 85660,
+   "median": 120230,
+   "p75": 158880,
+   "p90": 199130
+  },
+  "17-2051": {
+   "title": "Civil Engineers",
+   "p10": 68240,
+   "p25": 79930,
+   "median": 100840,
+   "p75": 129680,
+   "p90": 163220
+  },
+  "17-2071": {
+   "title": "Electrical Engineers",
+   "p10": 76550,
+   "p25": 92830,
+   "median": 120630,
+   "p75": 152950,
+   "p90": 184300
+  },
+  "17-2141": {
+   "title": "Mechanical Engineers",
+   "p10": 73990,
+   "p25": 84130,
+   "median": 104110,
+   "p75": 132590,
+   "p90": 164340
+  },
+  "25-2031": {
+   "title": "Secondary School Teachers, Except Special and Career/Technical Education",
+   "p10": 48780,
+   "p25": 59980,
+   "median": 72040,
+   "p75": 92570,
+   "p90": 107600
+  },
+  "27-1024": {
+   "title": "Graphic Designers",
+   "p10": 39520,
+   "p25": 49040,
+   "median": 62960,
+   "p75": 81830,
+   "p90": 104910
+  },
+  "29-1141": {
+   "title": "Registered Nurses",
+   "p10": 68940,
+   "p25": 80330,
+   "median": 97550,
+   "p75": 112350,
+   "p90": 137470
+  },
+  "41-4012": {
+   "title": "Sales Representatives, Wholesale and Manufacturing, Except Technical and Scientific Products",
+   "p10": 39090,
+   "p25": 50470,
+   "median": 72080,
+   "p75": 99640,
+   "p90": 137550
+  },
+  "43-4051": {
+   "title": "Customer Service Representatives",
+   "p10": 31750,
+   "p25": 36870,
+   "median": 44770,
+   "p75": 51780,
+   "p90": 63590
+  },
+  "43-6014": {
+   "title": "Secretaries and Administrative Assistants, Except Legal, Medical, and Executive",
+   "p10": 33280,
+   "p25": 38830,
+   "median": 47540,
+   "p75": 58000,
+   "p90": 66350
+  }
+ }
+}

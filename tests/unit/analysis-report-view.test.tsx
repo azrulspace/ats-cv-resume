@@ -26,6 +26,14 @@ function record(over: Partial<AnalysisRecord> = {}): AnalysisRecord {
     rewrites: [{ section: 'experience', original: SOURCE, suggestion: 'Led weekly usability tests with the support team, improving [metric].', note: '' }],
     actionPlan: [{ priority: 'high', category: 'experience', action: 'Add results.', section: 'experience' }],
     limitations: ['Layout not visible.'],
+    careerPositioning: {
+      currentScope: 'Designer who runs usability research.',
+      evidence: ['Ran weekly usability tests'],
+      nextRoles: [{ title: 'Senior product designer', rationale: 'Runs research weekly.', gaps: ['Lead a project end to end'] }],
+      missingContext: ['Team size'],
+      jobFamily: 'graphic_designer',
+    },
+    marketPositioning: [{ action: 'Add a portfolio link.', reason: 'Design roles expect work samples.' }],
   }, SOURCE);
   return {
     id: 'a1', createdAt: '2026-12-10T08:00:00Z', sourceType: 'resume', sourceLabel: 'My CV', resumeId: 'r1', language: 'en',
@@ -77,5 +85,29 @@ describe('analysis report view', () => {
     expect(screen.getByText('Skor per kategori')).toBeTruthy();
     expect(within(screen.getByTestId('category-scores')).getByText('Tidak dapat dinilai')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Unduh PDF' })).toBeTruthy();
+  });
+
+  it('v1.3.5: salary estimates, career positioning and market positioning, in the order of the spec', () => {
+    render(<AnalysisReportView record={record()} pdfText={getDictionary('en').analysis} />);
+    expect(screen.getByText('Local market estimate')).toBeTruthy();
+    expect(screen.getByText('International market estimate')).toBeTruthy();
+    const career = screen.getByTestId('career-positioning');
+    expect(within(career).getByText(/not a prediction/)).toBeTruthy();
+    expect(within(career).getByText('Designer who runs usability research.')).toBeTruthy();
+    expect(within(career).getByText('“Ran weekly usability tests”')).toBeTruthy();
+    expect(within(career).getByText('Senior product designer')).toBeTruthy();
+    expect(within(screen.getByTestId('market-positioning')).getByText('Add a portfolio link.')).toBeTruthy();
+    // The AI's job family preselects the salary role (graphic designer); the user can change it.
+    expect(screen.getByText('Suggested from your resume. Change it if it doesn’t fit.')).toBeTruthy();
+    const order = [screen.getByTestId('salary-local'), screen.getByTestId('salary-international'), career, screen.getByTestId('market-positioning')];
+    for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('a report saved before career guidance existed says so, instead of showing nothing', () => {
+    const r = record();
+    const old = { ...r.report, schemaVersion: 1, careerPositioning: undefined, marketPositioning: undefined };
+    render(<AnalysisReportView record={{ ...r, report: old }} pdfText={getDictionary('en').analysis} />);
+    expect(screen.getByText(/Run a new analysis to see it/)).toBeTruthy();
+    expect(screen.queryByTestId('market-positioning')).toBeNull();
   });
 });

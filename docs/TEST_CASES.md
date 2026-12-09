@@ -5,7 +5,9 @@
 >
 > All E, S and SQL tests run against **staging** (Vercel Preview or localhost), never production. Production checks are read-only.
 
-## Automated suites (last full run 2026-12-09, 1.3.4: 200 unit; browser 48 tests)
+## Automated suites (last full run 2026-12-09, 1.3.5: 233 unit; browser 51 tests)
+
+1.3.5 run on 2026-12-09: `npm test` 233/233 (24 files) · lint, typecheck, build ✅ (no prompt, SDK or key name in `.next/static`; salary data chunk 36 KB uncompressed) · `npm run test:e2e` 47 passed, 4 skipped (OCR and both review-step tests need AI or the 1.3.2 migration; the saved-report test needs the 1.3.4 migration). Real bug found and fixed: with a third nav link the top bar overflowed at 375 px; phones now show only the logo mark.
 
 1.3.4 run on 2026-12-09: `npm test` 200/200 (24 files) · lint, typecheck, build ✅ (no prompt, SDK or key name in `.next/static`) · `npm run test:e2e` 44 passed, 1 failed, 3 skipped. The failure was the saved-report test not skipping on a missing table: a HEAD request returns no error code. Fixed in the test, in the service's table check and in the quota count (`usage.ts`); rerun: page test ✅, saved-report test skipped until the 1.3.4 migration is on staging. Both import tests passed again (hourly limit reset). SQL: all five migrations apply in order on a local rehearsal database, 1.3.3 and 1.3.4 apply twice, `ai_usage_quota.sql` and `resume_analyses_rls.sql` PASS.
 
@@ -305,6 +307,26 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 | HX5 | Dated one-line job in the header | Imported as experience, not as the professional title | U | ✅ |
 | HX6 | Two-column CV read as text | Jobs from both columns | Eval | ⛔ rule-based reader can't do it; needs AI (AI8) |
 
+## Salary and career insights (1.3.5)
+
+| ID | Scenario | Expected | Level | Status |
+|---|---|---|---|---|
+| SAL1 **P0** | Benchmark data contract | Every source records name, URL, licence, period, reference and retrieval dates, currency, pay period, basis and population; every mapped occupation exists; percentiles ordered; 38 provinces + national; 17 industries | U | ✅ `salary.test.ts` |
+| SAL2 **P0** | No AI, no network | Salary code imports no AI module and makes no `fetch`; viewing estimates sends no AI request | U · E | ✅ unit · ✅ `salary.spec.ts` |
+| SAL3 **P0** | Local estimate | Indonesia: the published BPS average for the occupation group and province, net monthly IDR, with caveats; industry average as context | U | ✅ |
+| SAL4 **P0** | International estimate | US and UK: published annual percentiles, monthly equivalent (÷ 12), suppressed percentiles `null` and flagged; remote arrangement adds the "not a remote-hire rate" caveat | U | ✅ |
+| SAL5 **P0** | Insufficient data | No role, another local country, unsupported target countries (never US numbers), contractors, no matching occupation, cells BPS didn't publish → `insufficient_data`, no number | U · C | ✅ |
+| SAL6 **P0** | Currency conversion | Cross rates through the ECB EUR snapshot, deterministic; the rate, date, source and "indicative" note shown | U · C | ✅ |
+| SAL7 | Freshness | Benchmarks stale after 18 (BPS) or 30 months (BLS, ONS), rates after 14 days; stale data shows a warning | U · C | ✅ |
+| SAL8 | Traceability | Every available estimate for every family, province and country has a source URL and date | U | ✅ |
+| SAL9 | Role suggestion | Resume titles in English and Indonesian map to the most specific job family; unknown titles → none (user picks) | U | ✅ |
+| SAL10 **P0** | Career positioning grounded | Evidence quotes not found in the CV are dropped; no evidence → no guidance (`career_no_evidence`); next roles and market advice with pay figures removed (`salary_removed`); job family must be a listed id | U | ✅ |
+| SAL11 | Old reports | Reports saved before 1.3.5 (schema 1) load and say "Run a new analysis" for career guidance | U · C · E | ✅ unit and component · ⏳ e2e skipped until the 1.3.4 migration is on staging |
+| SAL12 | Report page | Local, international, career and market sections in this order; guidance labelled "not a prediction"; AI job family pre-selects the role | C | ✅ `analysis-report-view.test.tsx` |
+| SAL13 | Salary cards | Numbers, sources and links, conversion, caveats; English and Indonesian | C | ✅ `salary-insights.test.tsx` |
+| SAL14 | Salary page on staging | Nav link, role choice, BPS / BLS / ONS sources, Singapore → insufficient data, province change, no sideways scroll at 1440 and 375 px; signed-out visit redirects | E | ✅ 2026-12-09 |
+| SAL15 | Live career guidance quality | Grounded, non-guaranteeing guidance on the synthetic corpus | Eval | ⛔ needs `GEMINI_API_KEY` |
+
 ## AI resume analysis (1.3.4)
 
 | ID | Scenario | Expected | Level | Status |
@@ -321,7 +343,7 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 | AN10 **P0** | Uploaded file | Read, deleted and verified before the AI call; deletion failure stops before AI; deleted even when the request stops early; wrong content type and scanned PDFs refused | U | ✅ |
 | AN11 | No raw CV text stored | The saved row has no CV text beyond short evidence quotes; hidden sections aren't sent | U | ✅ |
 | AN12 | Report page | Every required section; plain-text rendering (no HTML); builder links only for resume sources; "no overall score" state; Indonesian chrome | C | ✅ `analysis-report-view.test.tsx` |
-| AN13 | PDF | PDF in English and Indonesian with the report's labels and rubric version; unsupported characters replaced | U | ✅ `analysis-pdf.test.ts` |
+| AN13 | PDF | PDF in English and Indonesian with the report's labels and rubric version; unsupported characters replaced; from 1.3.5 also career and market positioning | U | ✅ `analysis-pdf.test.ts` |
 | AN14 | Analysis page on staging | Nav link; form or a clear "not available" notice; consent needed before the button works; signed-out visit redirects; fits 375 px in both languages | E | ✅ 2026-12-09 (staging has no Gemini key, so the notice is shown) |
 | AN15 | Saved report on staging | Opens, 8 categories, PDF downloads, delete works | E | ⏳ skipped until the 1.3.4 migration is on staging |
 | AN16 | Live analysis quality | Grounded feedback on the synthetic corpus | Eval | ⛔ needs `GEMINI_API_KEY` |

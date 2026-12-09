@@ -149,16 +149,23 @@ Without this migration the app still works: resumes are read with `select('*')`,
 | resume_id | The analyzed resume (`ON DELETE SET NULL`: the report stays when the resume is deleted); NULL for uploads |
 | source_type, source_label | `resume` or `upload`; resume title or file name (≤ 200 chars) |
 | language | Report language `en` / `id` |
-| rubric_version, prompt_version, model | Versions used (`rubric-v1-2026-12`, `analysis-v1-2026-12-10`) and the Gemini model id |
+| rubric_version, prompt_version, model | Versions used (`rubric-v1-2026-12`; `analysis-v1-2026-12-10` for 1.3.4 reports, `analysis-v2-2026-12-12` from 1.3.5) and the Gemini model id |
 | overall_score | 0–100 computed by the app, or NULL when coverage < 60 % |
 | coverage | Percent of the rubric's weight that could be assessed |
 | category_scores | `[{ id, weight, score\|null }]` (8 categories) |
-| report | Validated report JSON (schema version 1, see `src/lib/analysis/schema.ts`); ≤ 200 KB |
+| report | Validated report JSON (schema version 1 in 1.3.4, 2 from 1.3.5; see `src/lib/analysis/schema.ts`); ≤ 200 KB |
 | created_at | When it was saved |
 
 RLS: select, insert and delete only own rows; insert also requires a linked resume to be the user's own; no update (a saved report never changes); nothing for `anon`. Reading a report never calls the AI or touches the quota. Retention: until the user deletes the report or their account. Tests: `supabase/tests/resume_analyses_rls.sql` (staging only, always rolls back).
 
 **Scoring** (`src/lib/analysis/rubric.ts`, `RUBRIC_VERSION`): weights ATS 20, Summary 15, Experience 20, Skills 10, Education 10, Grammar 10, Visual 10, Positioning 5. The model scores each category 0–100 with evidence, or marks it not assessable; it never computes the overall score. Overall = Σ(score × weight) / Σ(weight of assessable categories), rounded (equal to Σ(score × weight) / 100 when all are assessable). Unassessable categories are left out, never counted as 0 or 100; below 60 % coverage there is no overall score. A score without evidence or rationale is turned into "not assessable".
+
+**Report schema version 2 (1.3.5)** adds two optional fields, so version 1 rows still load unchanged (no migration):
+- `careerPositioning`: `{ currentScope, evidence[], nextRoles[{ title, rationale, gaps[] }], missingContext[], jobFamily|null }`, or `null` when the evidence was too thin. Evidence quotes must appear in the CV; `jobFamily` must be one of the ids in `src/lib/salary/data/families.json`.
+- `marketPositioning`: `[{ action, reason }]` (up to 5).
+- New `checks` codes: `career_no_evidence`, `salary_removed` (AI text mentioning pay figures is dropped).
+
+**Salary benchmarks (1.3.5)** are not in the database. They are curated JSON files in `src/lib/salary/data/` (`families.json`, `bps.json`, `bls.json`, `ashe.json`, `fx.json`), validated by Zod at build time and refreshed by `scripts/salary/*` through pull requests. Estimates are computed in the browser and never stored. See [SALARY_DATA.md](SALARY_DATA.md).
 
 **Uploads for analysis** go to the same private `resume-imports` bucket at `<user id>/analysis-<request id>.<pdf|docx>` (path built by the server). The server reads the file, deletes it and verifies the deletion before any AI call; if the request stops earlier the file is still deleted, and the import sweeper removes any leftover after its age limit.
 

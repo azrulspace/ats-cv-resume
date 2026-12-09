@@ -150,6 +150,36 @@ function ReportDocument({ data, t }: { data: ReportPdfData; t: ReportPdfText }) 
           </>
         )}
 
+        {report.careerPositioning && (
+          <>
+            <T style={styles.h2}>{r.career.title}</T>
+            <T style={styles.small}>{r.career.guidance}</T>
+            <T style={styles.label}>{r.career.currentScope}</T>
+            <T>{report.careerPositioning.currentScope}</T>
+            {report.careerPositioning.evidence.length > 0 && (<><T style={styles.label}>{r.career.basedOn}</T><Bullets items={report.careerPositioning.evidence} /></>)}
+            {report.careerPositioning.nextRoles.length > 0 && (
+              <>
+                <T style={styles.label}>{r.career.nextRoles}</T>
+                {report.careerPositioning.nextRoles.map((role, i) => (
+                  <View key={i} style={{ marginTop: 4 }} wrap={false}>
+                    <T style={styles.h3}>{role.title}</T>
+                    <T>{role.rationale}</T>
+                    {role.gaps.length > 0 && (<><T style={styles.label}>{r.career.gaps}</T><Bullets items={role.gaps} /></>)}
+                  </View>
+                ))}
+              </>
+            )}
+            {report.careerPositioning.missingContext.length > 0 && (<><T style={styles.label}>{r.career.missingContext}</T><Bullets items={report.careerPositioning.missingContext} /></>)}
+          </>
+        )}
+
+        {report.marketPositioning && report.marketPositioning.length > 0 && (
+          <>
+            <T style={styles.h2}>{r.market.title}</T>
+            <Bullets items={report.marketPositioning.map(m => (m.reason ? `${m.action} ${interpolate(r.market.why, { reason: m.reason })}` : m.action))} />
+          </>
+        )}
+
         <T style={styles.h2}>{r.scoreDefinitions}</T>
         {(Object.keys(t.bands) as ScoreBand[]).map(b => (
           <T key={b}>{`${t.bandRanges[b]}: ${t.bands[b]}`}</T>

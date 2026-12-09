@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CATEGORY_IDS, computeScores, type CategoryId, type ScoreSummary } from './rubric';
+import familiesJson from '@/lib/salary/data/families.json';
 
 /**
  * AI response contract for the general resume analysis, and the checks applied to it.
@@ -8,7 +9,10 @@ import { CATEGORY_IDS, computeScores, type CategoryId, type ScoreSummary } from 
  * grounded in the CV, no invented numbers. Text is rendered as plain text (React escapes it;
  * no HTML or Markdown is interpreted anywhere).
  */
-export const ANALYSIS_SCHEMA_VERSION = 1;
+export const ANALYSIS_SCHEMA_VERSION = 2;
+
+/** Job families of the salary estimate (v1.3.5); the AI may suggest one, the user confirms it. */
+export const JOB_FAMILY_IDS = familiesJson.families.map(f => f.id) as [string, ...string[]];
 
 export const BUILDER_SECTIONS = ['personal_info', 'summary', 'experience', 'education', 'skills', 'projects', 'certifications'] as const;
 export type BuilderSection = (typeof BUILDER_SECTIONS)[number];
@@ -47,8 +51,28 @@ export const AiAnalysisSchema = z.object({
     section: z.enum(BUILDER_SECTIONS).nullable(),
   })).max(12),
   limitations: list(6, 600),
+  // v1.3.5: career guidance from the same call (no extra AI request). Never salary figures.
+  careerPositioning: z.object({
+    currentScope: text(1200),
+    evidence: list(6, 500),
+    nextRoles: z.array(z.object({ title: text(150), rationale: text(800), gaps: list(5, 400) })).max(4),
+    missingContext: list(5, 400),
+    jobFamily: z.enum(JOB_FAMILY_IDS).nullable(),
+  }).nullable(),
+  marketPositioning: z.array(z.object({ action: text(600), reason: text(600) })).max(6),
 });
 export type AiAnalysis = z.infer<typeof AiAnalysisSchema>;
+
+export interface CareerPositioning {
+  currentScope: string;
+  evidence: string[];
+  nextRoles: { title: string; rationale: string; gaps: string[] }[];
+  missingContext: string[];
+  jobFamily: string | null;
+}
+
+export const REPORT_CHECKS = ['category_missing', 'no_evidence', 'rewrite_removed', 'text_truncated', 'career_no_evidence', 'salary_removed'] as const;
+export type ReportCheck = (typeof REPORT_CHECKS)[number];
 
 /** A category as saved and shown. */
 export interface ReportCategory {
@@ -74,8 +98,12 @@ export interface AnalysisReport {
   rewrites: { section: BuilderSection; original: string; suggestion: string; note: string }[];
   actionPlan: { priority: 'high' | 'medium' | 'low'; category: CategoryId; action: string; section: BuilderSection | null }[];
   limitations: string[];
+  /** v2+: guidance grounded in CV evidence; null when the evidence was too thin. Absent in v1 reports. */
+  careerPositioning?: CareerPositioning | null;
+  /** v2+: "What could strengthen market positioning?" Absent in v1 reports. */
+  marketPositioning?: { action: string; reason: string }[];
   /** Notes added by our checks (e.g. a category without evidence), as codes for translation. */
-  checks: ('category_missing' | 'no_evidence' | 'rewrite_removed' | 'text_truncated')[];
+  checks: ReportCheck[];
 }
 
 /** Parsed back from the database: the same shape, checked again (old or hand-edited rows can't break the page). */
@@ -93,7 +121,13 @@ export const StoredReportSchema = z.object({
   rewrites: z.array(z.object({ section: z.enum(BUILDER_SECTIONS), original: z.string(), suggestion: z.string(), note: z.string() })),
   actionPlan: z.array(z.object({ priority: z.enum(['high', 'medium', 'low']), category: z.enum(CATEGORY_IDS), action: z.string(), section: z.enum(BUILDER_SECTIONS).nullable() })),
   limitations: z.array(z.string()),
-  checks: z.array(z.enum(['category_missing', 'no_evidence', 'rewrite_removed', 'text_truncated'])),
+  careerPositioning: z.object({
+    currentScope: z.string(), evidence: z.array(z.string()),
+    nextRoles: z.array(z.object({ title: z.string(), rationale: z.string(), gaps: z.array(z.string()) })),
+    missingContext: z.array(z.string()), jobFamily: z.string().nullable(),
+  }).nullable().optional(),
+  marketPositioning: z.array(z.object({ action: z.string(), reason: z.string() })).optional(),
+  checks: z.array(z.enum(REPORT_CHECKS)),
 }) satisfies z.ZodType<AnalysisReport>;
 
 // Control characters (except tab/newline) and zero-width/bidi characters are removed from model text.
@@ -113,6 +147,17 @@ export function normalizeForMatch(s: string): string {
 /** Numbers in a text, ignoring placeholders in square brackets ("[X%]", "[number]"). */
 export function numbersIn(s: string): string[] {
   return (s.replace(/\[[^\]]*\]/g, ' ').match(/\d+(?:[.,]\d+)?/g) ?? []).map(n => n.replace(',', '.'));
+}
+
+/** Salary or pay figures (the app never shows AI-made compensation numbers; benchmarks come from data). */
+const MONEY = /(?:\b(?:rp|idr|usd|gbp|eur|sgd)\.?\s?\d|[$£€]\s?\d|\d[\d.,]*\s?(?:rupiah|idr|usd|gbp|dollars?|pounds?|euros?)\b)/i;
+const PAY_WORD = /\b(?:salary|salaries|wage|gaji|upah|compensation|kompensasi)\b/i;
+export const mentionsMoney = (s: string) => MONEY.test(s) || (PAY_WORD.test(s) && /\d/.test(s));
+
+/** Evidence quotes must appear in the CV (surrounding quotes and a trailing ellipsis are ignored). */
+function grounded(quote: string, source: string): boolean {
+  const q = normalizeForMatch(quote.replace(/^["'“‘]+|["'”’]+$/g, '').replace(/(?:\.\.\.|…)$/, ''));
+  return q.length >= 4 && source.includes(q);
 }
 
 /**
@@ -165,6 +210,38 @@ export function normalizeAnalysis(ai: AiAnalysis, sourceText: string): { report:
     return [{ section: r.section, original, suggestion, note: clean(r.note, 300) }];
   }).slice(0, 6);
 
+  // Career positioning: guidance only, kept only with evidence quoted from the CV, never with pay figures.
+  let careerPositioning: CareerPositioning | null = null;
+  if (ai.careerPositioning) {
+    const cp = ai.careerPositioning;
+    const evidence = cleanList(cp.evidence, 5, 300).filter(e => grounded(e, source));
+    const currentScope = clean(cp.currentScope, 600);
+    if (evidence.length === 0 || !currentScope) {
+      checks.add('career_no_evidence');
+    } else {
+      const noMoney = (s: string) => { if (mentionsMoney(s)) { checks.add('salary_removed'); return false; } return true; };
+      careerPositioning = {
+        currentScope: noMoney(currentScope) ? currentScope : '',
+        evidence,
+        nextRoles: cp.nextRoles
+          .map(r => ({ title: clean(r.title, 100), rationale: clean(r.rationale, 400), gaps: cleanList(r.gaps, 4, 250).filter(noMoney) }))
+          .filter(r => r.title && noMoney(r.title) && noMoney(r.rationale))
+          .slice(0, 3),
+        missingContext: cleanList(cp.missingContext, 4, 250).filter(noMoney),
+        jobFamily: cp.jobFamily && JOB_FAMILY_IDS.includes(cp.jobFamily) ? cp.jobFamily : null,
+      };
+      if (!careerPositioning.currentScope) { careerPositioning = null; checks.add('career_no_evidence'); }
+    }
+  }
+  const marketPositioning = ai.marketPositioning
+    .map(m => ({ action: clean(m.action, 300), reason: clean(m.reason, 300) }))
+    .filter(m => {
+      if (!m.action) return false;
+      if (mentionsMoney(m.action) || mentionsMoney(m.reason)) { checks.add('salary_removed'); return false; }
+      return true;
+    })
+    .slice(0, 5);
+
   const report: AnalysisReport = {
     schemaVersion: ANALYSIS_SCHEMA_VERSION,
     overview: clean(ai.overview, 1200),
@@ -178,6 +255,8 @@ export function normalizeAnalysis(ai: AiAnalysis, sourceText: string): { report:
       .sort((a, b) => ['high', 'medium', 'low'].indexOf(a.priority) - ['high', 'medium', 'low'].indexOf(b.priority))
       .slice(0, 10),
     limitations: cleanList(ai.limitations, 5, 400),
+    careerPositioning,
+    marketPositioning,
     checks: [...checks],
   };
 
