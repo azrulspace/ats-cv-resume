@@ -10,17 +10,21 @@ import { withRetry } from './retry';
 
 const DIR = 'tests/fixtures/import/corpus';
 const CASES = [
-  { file: '04-multiple-experience.txt', language: 'en' },
-  { file: '02-complete-id.txt', language: 'id' },
+  { file: `${DIR}/04-multiple-experience.txt`, language: 'en' },
+  { file: `${DIR}/02-complete-id.txt`, language: 'id' },
+  // Dates up to today (including this year and "Present") must not be called future or typos.
+  { file: 'tests/fixtures/analysis/recent-dates-en.txt', language: 'en', today: '2026-12-09' },
 ] as const;
 
 describe.skipIf(!process.env.GEMINI_API_KEY)('resume analysis (live Gemini, synthetic CVs)', () => {
-  for (const { file, language } of CASES) {
+  for (const c of CASES) {
+    const { file, language } = c;
+    const today = 'today' in c ? c.today : undefined;
     it(`${file} (${language}): valid report, scored in code`, { timeout: 300_000 }, async () => {
-      const text = readFileSync(`${DIR}/${file}`, 'utf8');
+      const text = readFileSync(file, 'utf8');
       const result = await withRetry(() => generateStructured({
         feature: 'analysis',
-        system: analysisSystem(language),
+        system: analysisSystem(language, today),
         userText: analysisUserText(text, { kind: 'pdf', pageCount: 1, truncated: false }),
         schema: AiAnalysisSchema,
         timeoutMs: 120_000,
@@ -36,6 +40,11 @@ describe.skipIf(!process.env.GEMINI_API_KEY)('resume analysis (live Gemini, synt
         market: report.marketPositioning?.length ?? 0,
         tokens: result.usage.inputTokens + result.usage.outputTokens, ms: result.usage.latencyMs,
       }));
+      console.log(JSON.stringify(report.actionPlan.map(p => ({ p: p.priority, section: p.section, action: p.action, quote: p.quote, suggestion: p.suggestion })), null, 1));
+      if (today) {
+        const all = [report.overview, ...report.weaknesses, ...report.categories.flatMap(x => x.issues), ...report.actionPlan.map(p => p.action), ...report.rewrites.map(r => r.suggestion)].join(' ');
+        expect(all).not.toMatch(/future|\[year\]|typo[^.]*202[56]|202[56][^.]*typo/i);
+      }
       expect(scores.categories.length).toBeGreaterThan(0);
       expect(scores.coverage).toBeGreaterThan(0);
     });

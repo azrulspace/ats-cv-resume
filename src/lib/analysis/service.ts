@@ -150,9 +150,11 @@ async function analyze(
     const result = await generateStructured({
       feature: 'analysis',
       system: analysisSystem(input.language),
-      userText: analysisUserText(text, { kind: source.kind, pageCount: source.pageCount, truncated }),
+      userText: analysisUserText(text, { kind: source.kind, pageCount: source.pageCount, truncated, fileName: input.source.type === 'upload' ? source.label : undefined }),
       schema: AiAnalysisSchema,
       timeoutMs: 120_000,
+      // All attempts (retry, fallback model) must fit in the route's 300 s limit.
+      budgetMs: 270_000,
       maxOutputTokens: 16_000,
     });
     usage = result.usage;

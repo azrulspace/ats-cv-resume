@@ -17,6 +17,14 @@ Consolidates 1.3.2–1.3.5. Needs the three migrations listed in [docs/RELEASE_1
 
 - **Analysis failed on staging** ("The AI couldn't complete the analysis"): `gemini-3.5-flash-lite` answered 503 "high demand" to every request, and the app gave up after one retry. Overloaded or rate-limited calls now switch to a fallback model (`GEMINI_FALLBACK_MODEL`, default `gemini-3.5-flash`) for up to two more tries. A live end-to-end analysis test (`E2E_AI=1`) covers the whole path.
 
+### Changed (owner review of the first real report)
+- **Analysis knows today's date.** The model called recent dates ("May 2025 – Present", 2026) future dates or typos; the prompt now carries the server's date and the rule that only dates after today are future.
+- **"What to fix first"** replaces the action plan near the top of the report: each item names the resume section, quotes the exact text to find (kept only if it is in the resume) and gives the replacement with a copy button. Report schema v3, prompt `analysis-v3-2026-12-15`; the PDF shows the same. Rewrites name their section and can be copied.
+- **Recruiter rules** in the prompt: length for the career stage, consistent target title, results-first bullets, field keywords; the uploaded file name is passed as a fact.
+- **Report layout:** one primary action (Edit this resume, or Import into the builder, which opens the import dialog directly), Download PDF as secondary, Delete beside "All reports"; every block is a filled card.
+- **Salary role search:** a searchable role field (names and keywords, both languages). Roles not listed can pick an occupation group for the Indonesian estimate. New role **UI/UX or product designer** with BLS May 2025 data (15-1255, median US$104,000) and ONS 2141.
+- **Analysis speed and reliability:** shorter lists in the answer, and a 270 s budget in which a timed-out attempt is retried.
+
 ### Added (open source)
 - **MIT License** (`LICENSE`), the `license` field in `package.json` and a License section in the README (including the terms of the salary data sources). `/docs` is in `.gitignore`: already tracked documents stay tracked, new files there need `git add -f`.
 

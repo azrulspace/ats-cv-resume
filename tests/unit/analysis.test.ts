@@ -120,6 +120,28 @@ describe('rubric', () => {
 });
 
 describe('model output checks', () => {
+  it('keeps where-to-fix quotes only when they are in the resume, and drops suggestions that add numbers', () => {
+    const plan = (quote: string, suggestion: string) => normalizeAnalysis(aiAnswer({
+      actionPlan: [{ priority: 'high', category: 'experience', action: 'Fix it.', section: 'experience', quote, suggestion }],
+    }), SOURCE_BULLET).report.actionPlan[0];
+    expect(plan('Ran weekly usability tests', 'Led weekly usability tests')).toMatchObject({ quote: 'Ran weekly usability tests', suggestion: 'Led weekly usability tests' });
+    // Not in the resume: no location, no suggestion, but the action stays.
+    const invented = plan('Managed a team of 40', 'Led a team of 40');
+    expect(invented.action).toBe('Fix it.');
+    expect(invented.quote).toBeUndefined();
+    expect(invented.suggestion).toBeUndefined();
+    // A suggestion with a number the resume doesn't have is dropped; the location stays.
+    const padded = plan('Ran weekly usability tests', 'Ran weekly usability tests that lifted retention by 25%');
+    expect(padded.quote).toBe('Ran weekly usability tests');
+    expect(padded.suggestion).toBeUndefined();
+  });
+
+  it('tells the model today\'s date so recent dates are not called future or typos', async () => {
+    const { analysisSystem } = await import('@/lib/analysis/prompt');
+    expect(analysisSystem('en', '2026-12-09')).toContain("Today's date is 2026-12-09");
+    expect(analysisSystem('en')).toMatch(/Today's date is \d{4}-\d{2}-\d{2}/);
+  });
+
   it('the schema rejects unknown categories, an overall score field is ignored, and stray scores are clamped in code', () => {
     // Range limits are not in the schema (Gemini refuses schemas with many bounds); the code clamps instead.
     const stray = AiAnalysisSchema.parse(aiAnswer({ categories: [category('ats', 120)] }));

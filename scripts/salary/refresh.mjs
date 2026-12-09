@@ -65,7 +65,7 @@ const US_TITLES = {
   '13-1161': 'Market Research Analysts and Marketing Specialists', '13-2011': 'Accountants and Auditors', '13-2051': 'Financial and Investment Analysts',
   '15-1211': 'Computer Systems Analysts', '15-1212': 'Information Security Analysts', '15-1232': 'Computer User Support Specialists',
   '15-1242': 'Database Administrators', '15-1244': 'Network and Computer Systems Administrators', '15-1252': 'Software Developers',
-  '15-1254': 'Web Developers', '15-2051': 'Data Scientists', '17-2051': 'Civil Engineers', '17-2071': 'Electrical Engineers',
+  '15-1254': 'Web Developers', '15-1255': 'Web and Digital Interface Designers', '15-2051': 'Data Scientists', '17-2051': 'Civil Engineers', '17-2071': 'Electrical Engineers',
   '17-2141': 'Mechanical Engineers', '25-2031': 'Secondary School Teachers, Except Special and Career/Technical Education',
   '27-1024': 'Graphic Designers', '29-1141': 'Registered Nurses',
   '41-4012': 'Sales Representatives, Wholesale and Manufacturing, Except Technical and Scientific Products',

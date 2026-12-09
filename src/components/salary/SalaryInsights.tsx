@@ -5,7 +5,8 @@ import { AlertTriangleIcon, InfoIcon } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { INTL_LOCALE } from '@/lib/i18n/config';
-import { FAMILIES, findFamily } from '@/lib/salary/benchmarks';
+import { findFamily } from '@/lib/salary/benchmarks';
+import RolePicker from './RolePicker';
 import {
   ALL_INDONESIA, ARRANGEMENTS, EMPLOYMENT_TYPES, INDUSTRIES, LOCAL_COUNTRIES, PROVINCES, SENIORITIES, TARGET_COUNTRIES,
   internationalEstimate, localEstimate,
@@ -44,7 +45,10 @@ export default function SalaryInsights({ initialFamily, suggested = false, now }
   const { t, locale } = useI18n();
   const s = t.salary;
 
-  const [familyId, setFamilyId] = useState<string>(findFamily(initialFamily)?.id ?? '');
+  // "family:<id>" (a listed role) or "group:<code>" (an occupation group, when the role isn't listed).
+  const [role, setRole] = useState<string>(findFamily(initialFamily) ? `family:${findFamily(initialFamily)!.id}` : '');
+  const familyId = role.startsWith('family:') ? role.slice(7) : '';
+  const groupCode = role.startsWith('group:') ? role.slice(6) : null;
   const [seniority, setSeniority] = useState<Seniority>('mid');
   const [employment, setEmployment] = useState<EmploymentType>('employee');
   const [localCountry, setLocalCountry] = useState<LocalCountry>('ID');
@@ -59,18 +63,17 @@ export default function SalaryInsights({ initialFamily, suggested = false, now }
   }, [locale]);
 
   const clock = now ?? new Date();
-  const local = localEstimate({ familyId: familyId || null, country: localCountry, province, industry: industry === 'any' ? null : industry, employment }, clock);
-  const intl = internationalEstimate({ familyId: familyId || null, country: target, arrangement, employment }, clock);
+  const local = localEstimate({ familyId: familyId || null, groupCode, country: localCountry, province, industry: industry === 'any' ? null : industry, employment }, clock);
+  const intl = internationalEstimate({ familyId: familyId || null, groupCode, country: target, arrangement, employment }, clock);
 
-  const familyItems = FAMILIES.map(fam => ({ value: fam.id, label: s.families[fam.id as keyof typeof s.families] ?? fam.id }))
-    .sort((a, b) => a.label.localeCompare(b.label, INTL_LOCALE[locale]));
 
   return (
     <div className="space-y-4" data-testid="salary-insights">
       <div className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-3">
         <div className="sm:col-span-3 space-y-1">
-          <Field label={s.role} value={familyId} items={familyItems} onChange={setFamilyId} testId="salary-role" placeholder={s.rolePlaceholder} />
+          <RolePicker value={role} onChange={setRole} testId="salary-role" />
           {suggested && familyId && familyId === initialFamily && <p className="text-xs text-muted-foreground">{s.roleSuggested}</p>}
+          {groupCode && <p className="text-xs text-muted-foreground" data-testid="salary-group-note">{s.groupChosen}</p>}
         </div>
         <Field label={s.seniority} value={seniority} onChange={v => setSeniority(v as Seniority)} items={SENIORITIES.map(v => ({ value: v, label: s.seniorities[v] }))} />
         <Field label={s.employment} value={employment} onChange={v => setEmployment(v as EmploymentType)} items={EMPLOYMENT_TYPES.map(v => ({ value: v, label: s.employmentTypes[v] }))} />

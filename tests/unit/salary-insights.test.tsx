@@ -2,7 +2,7 @@
 // Salary cards (v1.3.5): numbers from the curated data, source and date beside them, honest
 // insufficient-data states, in both app languages.
 import { describe, it, expect, afterEach } from 'vitest';
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { render } from './i18n-test-utils';
 import SalaryInsights from '@/components/salary/SalaryInsights';
 import { BLS, BPS } from '@/lib/salary/benchmarks';
@@ -56,5 +56,25 @@ describe('salary insights', () => {
     expect(screen.getByText('Perkiraan pasar internasional')).toBeTruthy();
     expect(screen.getByText(/bukan dari AI/)).toBeTruthy();
     expect(screen.getAllByText(/per bulan/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('role search (v1.4.0)', () => {
+  afterEach(cleanup);
+  it('finds a role by any word or keyword, and always offers the occupation groups', async () => {
+    render(<SalaryInsights initialFamily={null} now={NOW} />);
+    const input = screen.getByTestId('salary-role');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Role' })[0]); // open the list (typing opens it in a browser)
+    fireEvent.change(input, { target: { value: 'ux' } });
+    expect(await screen.findByRole('option', { name: 'UI/UX or product designer' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Accountant' })).toBeNull();
+    // A role that isn't listed: no role matches, but every occupation group is still offered.
+    fireEvent.change(input, { target: { value: 'barista' } });
+    expect(await screen.findByRole('option', { name: 'Service workers' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'UI/UX or product designer' })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: 'Service workers' }));
+    expect(screen.getByTestId('salary-group-note')).toBeTruthy();
+    expect(within(screen.getByTestId('salary-local')).getByTestId('salary-estimate')).toBeTruthy();
+    expect(within(screen.getByTestId('salary-international')).getByTestId('salary-insufficient').textContent).toContain('need a role from the list');
   });
 });
