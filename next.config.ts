@@ -21,6 +21,23 @@ const nextConfig: NextConfig = {
   // Development only: keep the Next.js badge away from the builder's "Add Section" button.
   devIndicators: { position: "bottom-right" },
   partialPrefetching: true,
+  poweredByHeader: false,
+  // Baseline security headers (1.4.0). No full CSP yet: the inline theme and locale scripts
+  // would need nonces; framing is blocked with frame-ancestors instead.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+        ],
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

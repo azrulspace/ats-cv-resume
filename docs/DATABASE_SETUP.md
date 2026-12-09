@@ -62,6 +62,24 @@ All four files were run against a local Postgres 14 with a minimal stand-in for 
 
 Supabase runs a newer Postgres, so step 5 on real staging is the authoritative check.
 
+### Migrations since 1.3.2 (release 1.4.0)
+
+Run after the two files above, in this order, on **staging** first:
+
+| # | File | Check afterwards |
+|---|---|---|
+| 6 | `migrations/20261209000000_v1_3_2_ai_usage_and_import_review.sql` | `tests/ai_usage_quota.sql` → `PASS: all AI usage checks` |
+| 7 | `migrations/20261210000000_v1_3_3_locale_preferences.sql` | Settings → Language is remembered after signing out and in |
+| 8 | `migrations/20261211000000_v1_3_4_resume_analyses.sql` | `tests/resume_analyses_rls.sql` → `PASS: all resume_analyses checks`; then `tests/rls_isolation.sql` |
+
+All three are additive and idempotent, with rollback statements in their headers. On 2026-12-09 they were rehearsed on a local Postgres with the Supabase stand-in:
+- applied in order and applied twice;
+- rolled back (3 → 2 → 1);
+- applied again;
+- both SQL tests passed after each step.
+
+Production: see [RELEASE_1.4.0.md](RELEASE_1.4.0.md) and the rules in §5–6.
+
 ## 4. Does the baseline match production?
 
 | Object | Status | How it was checked |

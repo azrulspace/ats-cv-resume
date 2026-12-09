@@ -300,10 +300,10 @@ Source: `docs/ordalincv-v1.3.2-to-v1.4.0/` (owner package, approved for executio
 | Version | Scope | Status |
 |---|---|---|
 | 1.3.2 | Gemini provider (server only, schema-validated), AI usage ledger and quotas, review step before saving, rule-based reader fixes, synthetic corpus and eval | ✅ code done · ⏳ migration on staging, `GEMINI_API_KEY`, paid-tier decision |
-| 1.3.3 | English and Indonesian UI (English default), locale preference | ⏳ |
-| 1.3.4 | AI resume analysis: 8-category weighted rubric (scores computed in code), report history, PDF | ⏳ |
-| 1.3.5 | Salary insights from traceable public sources, dated currency conversion, career positioning | ⏳ |
-| 1.4.0 | QA, security, performance and migration review, docs, final release report | ⏳ |
+| 1.3.3 | English and Indonesian UI (English default), locale preference | ✅ code done · ⏳ migration on staging |
+| 1.3.4 | AI resume analysis: 8-category weighted rubric (scores computed in code), report history, PDF | ✅ code done · ⏳ migration on staging, live Gemini run |
+| 1.3.5 | Salary insights from traceable public sources, dated currency conversion, career positioning | ✅ code done (no migration) · ⏳ live career guidance |
+| 1.4.0 | QA, security, performance and migration review, docs, final release report | ✅ done · release blockers in `FINAL-RELEASE-REPORT.md`; setup in [RELEASE_1.4.0.md](RELEASE_1.4.0.md) |
 
 Decisions:
 - **G1 Provider:** Google Gemini Developer API, default model `gemini-3.5-flash-lite` (stable, lowest cost), configurable. Replaces Claude for import (D1, D2 above).

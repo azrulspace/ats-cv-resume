@@ -7,6 +7,8 @@ No secret values belong in this file, in the repo, in chat or in issue trackers.
 
 ## 1. Variables the app reads
 
+A template with every name and placeholder (no values) is in [`.env.example`](../.env.example).
+
 Checked against the code on 2026-12-04: `grep process.env src`.
 
 | Variable | Read by | Public? | Value type in production |

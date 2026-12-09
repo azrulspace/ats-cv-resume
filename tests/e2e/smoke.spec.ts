@@ -10,6 +10,18 @@ test('landing page shows the product and links to sign-in', async ({ page }) => 
   await expect(page).toHaveURL(/\/login$/);
 });
 
+test('security headers are sent on pages and API routes (1.4.0)', async ({ request }) => {
+  for (const path of ['/', '/login', '/api/imports']) {
+    const res = await request.get(path, { maxRedirects: 0 });
+    const h = res.headers();
+    expect(h['x-content-type-options'], path).toBe('nosniff');
+    expect(h['x-frame-options'], path).toBe('DENY');
+    expect(h['content-security-policy'], path).toContain("frame-ancestors 'none'");
+    expect(h['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
+    expect(h['x-powered-by'], path).toBeUndefined();
+  }
+});
+
 test('landing page anchors exist and the theme switch keeps the choice after reload', async ({ page }) => {
   await page.goto('/');
   for (const id of ['product', 'how-it-works', 'features', 'faq', 'writing-tips']) {

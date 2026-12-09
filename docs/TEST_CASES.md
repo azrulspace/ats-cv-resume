@@ -5,7 +5,9 @@
 >
 > All E, S and SQL tests run against **staging** (Vercel Preview or localhost), never production. Production checks are read-only.
 
-## Automated suites (last full run 2026-12-09, 1.3.5: 233 unit; browser 51 tests)
+## Automated suites (last full run 2026-12-09, 1.4.0: 233 unit; browser 55 tests)
+
+1.4.0 run on 2026-12-09: see the release regression matrix below.
 
 1.3.5 run on 2026-12-09: `npm test` 233/233 (24 files) · lint, typecheck, build ✅ (no prompt, SDK or key name in `.next/static`; salary data chunk 36 KB uncompressed) · `npm run test:e2e` 47 passed, 4 skipped (OCR and both review-step tests need AI or the 1.3.2 migration; the saved-report test needs the 1.3.4 migration). Real bug found and fixed: with a third nav link the top bar overflowed at 375 px; phones now show only the logo mark.
 
@@ -306,6 +308,36 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 | HX4 | `Certificate, Issuer` | Issuer kept | U | ✅ |
 | HX5 | Dated one-line job in the header | Imported as experience, not as the professional title | U | ✅ |
 | HX6 | Two-column CV read as text | Jobs from both columns | Eval | ⛔ rule-based reader can't do it; needs AI (AI8) |
+
+## Release regression matrix (1.4.0)
+
+The 1.4.0 checklist (owner package, doc 08 §1) mapped to the tests that cover it.
+
+| ID | Area | Covered by | Status |
+|---|---|---|---|
+| REL1 | Sign-in, session persistence | Signed-in e2e (password sign-in, cookies, reload in `editor.spec.ts`); Google sign-in and sign-up | ✅ e2e · M Google |
+| REL2 | Sign-out | Full page load to `/`, no state kept (code review). Not automated: it signs out every session of the test user and would break parallel tests | M |
+| REL3 | Landing locale selection | `smoke.spec.ts` (switch to `/id` and back, `/id` not redirected, `lang`) | ✅ |
+| REL4 | Dashboard locale preference | `language.spec.ts`; account storage needs the 1.3.3 migration | ✅ device · ⏳ account (migration) |
+| REL5 | Create, edit, save a resume | `editor.spec.ts`, `mobile.spec.ts`, autosave unit tests | ✅ |
+| REL6 | Upload PDF/DOCX, extraction | `import.spec.ts` (DOCX, text PDF, original deleted), `import-pipeline`, `import-extraction`, `import-corpus` | ✅ |
+| REL7 | Review step | `import-pipeline` (unit); e2e review tests | ✅ unit · ⏳ e2e (1.3.2 migration) |
+| REL8 | AI Auto Fill, complete and incomplete CV | Fake-provider unit tests, grounding, synthetic corpus (rule-based); live eval | ✅ unit · ⛔ live (`GEMINI_API_KEY`) |
+| REL9 | Malformed, unsupported, oversized, too many pages | `import-pipeline`, `import-extraction`, `import.spec.ts` (unsupported) | ✅ |
+| REL10 | Quota reached and reset | `analysis.test.ts`, `import-pipeline`, `ai_usage_quota.sql` Q6–Q9, Q17–Q19 | ✅ unit · ✅ SQL rehearsal · ⏳ staging |
+| REL11 | Duplicate submission | `analysis.test.ts` (same request id → same report, no charge), `ai_usage_quota.sql` Q3 | ✅ |
+| REL12 | Provider timeout, 429, 5xx, invalid output, safety block | `ai-gemini.test.ts` (fake client), `analysis.test.ts` (invalid output not charged) | ✅ fake · ⛔ live |
+| REL13 | Analysis without job description; category scores; deterministic overall | AN1–AN4, AN12 | ✅ |
+| REL14 | Insufficient evidence | AN2 (not assessable), < 60 % coverage → no overall; SAL10 (career guidance) | ✅ |
+| REL15 | Report persistence, history, reopen without AI | AN9; AN15 e2e | ✅ unit · ⏳ e2e (1.3.4 migration) |
+| REL16 | PDF in English and Indonesian | AN13 | ✅ |
+| REL17 | Report deletion and ownership | AN8 (unit + `resume_analyses_rls.sql`) | ✅ unit · ✅ SQL rehearsal · ⏳ staging |
+| REL18 | Local and international salary | SAL3, SAL4, SAL13, SAL14 | ✅ |
+| REL19 | Missing or stale benchmark | SAL5, SAL7 | ✅ |
+| REL20 | Currency conversion source and date | SAL6 | ✅ |
+| REL21 | Responsive phone, tablet, desktop | `responsive.spec.ts` (dashboard, analysis, salary, settings at 375, 768, 1280 px, English and Indonesian), `mobile.spec.ts`, public width checks | ✅ |
+| REL22 | Security headers | `smoke.spec.ts` (pages and API) | ✅ |
+| REL23 | Secrets and bundle | Build output grep (no key name, SDK or prompt); git history pattern scan; `no-admin-key.test.ts` | ✅ |
 
 ## Salary and career insights (1.3.5)
 

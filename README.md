@@ -6,7 +6,7 @@
 
 [**Open the app →**](https://ordalincv.vercel.app)
 
-![Version](https://img.shields.io/badge/version-1.3.5-171717)
+![Version](https://img.shields.io/badge/version-1.4.0-171717)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)
 ![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
@@ -203,7 +203,7 @@ Then turn on Google sign-in and add `http://localhost:3000/auth/callback` to the
 
 ### 3. Add environment variables
 
-Create `.env.local` in the project folder:
+Copy [`.env.example`](.env.example) to `.env.local` (names and placeholders only) and fill in the staging values:
 
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=https://<your-staging-ref>.supabase.co
@@ -326,6 +326,7 @@ The full details are in [CHANGELOG.md](CHANGELOG.md).
 
 | Version | Date | Highlights |
 |---|---|---|
+| **1.4.0** | 2026-12-09 | **Release consolidation:** regression, security, performance and migration review of 1.3.2–1.3.5; security headers; quota rollover tests; `.env.example`; release guide ([docs/RELEASE_1.4.0.md](docs/RELEASE_1.4.0.md)). |
 | **1.3.5** | 2026-12-09 | **Salary and career insights:** local and international pay benchmarks from official statistics with sources, dates and an ECB rupiah conversion, honest "insufficient data", and AI career positioning grounded in CV quotes. |
 | **1.3.4** | 2026-12-09 | **AI resume analysis:** rubric scores with evidence, an overall score computed by the app, rewrites, an action plan, saved reports and a PDF. |
 | **1.3.3** | 2026-12-09 | **English and Indonesian:** the whole app in both languages, a static Indonesian landing page, and a separate resume document language. |
@@ -357,6 +358,8 @@ The full details are in [CHANGELOG.md](CHANGELOG.md).
 | [docs/STAGING_SETUP.md](docs/STAGING_SETUP.md) | Set up the staging Supabase project and Vercel preview |
 | [docs/ENVIRONMENT_CONFIGURATION.md](docs/ENVIRONMENT_CONFIGURATION.md) | Environment variables per environment |
 | [docs/DATABASE_SETUP.md](docs/DATABASE_SETUP.md) | Migrations, backups, production rules |
+| [docs/RELEASE_1.4.0.md](docs/RELEASE_1.4.0.md) | 1.4.0 migrations, AI configuration, quota policy, privacy, known limitations, deployment checklist, rollback |
+| [docs/SALARY_DATA.md](docs/SALARY_DATA.md) | Salary data sources, coverage and refresh |
 | [AGENTS.md](AGENTS.md) | Working rules for AI coding agents |
 
 ---

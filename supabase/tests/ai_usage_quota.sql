@@ -99,6 +99,32 @@ BEGIN
 END $$;
 
 RESET ROLE;
+
+-- Month rollover and stale reservations (1.4.0). As the table owner, move user A's successful
+-- analysis to last month and age A's open reservation past the 10-minute limit.
+UPDATE public.ai_usage
+   SET created_at = (date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') - INTERVAL '1 hour'
+ WHERE user_id = '00000000-0000-4000-8000-0000000000a1' AND feature = 'analysis' AND status = 'succeeded';
+UPDATE public.ai_usage SET created_at = NOW() - INTERVAL '11 minutes'
+ WHERE id = current_setting('quota.open_a')::uuid;
+
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE r jsonb; st text;
+BEGIN
+  r := public.reserve_ai_usage('analysis', 'req-next-month', 1, 20, 1000);
+  IF r->>'status' <> 'reserved' OR (r->>'used')::int <> 0 THEN
+    RAISE EXCEPTION 'FAIL Q17 last month''s success still counted, or a stale reservation still blocks: %', r;
+  END IF;
+  IF (r->>'resets_at')::timestamptz <> (date_trunc('month', NOW() AT TIME ZONE 'UTC') + INTERVAL '1 month') AT TIME ZONE 'UTC' THEN
+    RAISE EXCEPTION 'FAIL Q18 resets_at is not the first of next month (UTC): %', r;
+  END IF;
+  SELECT status INTO st FROM public.ai_usage WHERE id = current_setting('quota.open_a')::uuid;
+  IF st <> 'expired' THEN RAISE EXCEPTION 'FAIL Q19 stale reservation not expired: %', st; END IF;
+END $$;
+
+RESET ROLE;
 SET LOCAL ROLE anon;
 DO $$ BEGIN
   BEGIN

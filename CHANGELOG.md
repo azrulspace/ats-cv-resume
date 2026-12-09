@@ -7,6 +7,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-09 (staging, release candidate) — Consolidation, QA and release readiness
+
+Consolidates 1.3.2–1.3.5. Needs the three migrations listed in [docs/RELEASE_1.4.0.md](docs/RELEASE_1.4.0.md) (none new in 1.4.0). Not released to production: see the release blockers in the final release report.
+
+### Added
+- **Security headers** on every response: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`. `X-Powered-By` removed. An e2e test checks pages and API routes.
+- **Quota rollover tests** (`ai_usage_quota.sql` Q17–Q19): a success from last month no longer counts; `resets_at` is the first of next month (UTC); an unfinished reservation expires after 10 minutes and stops blocking.
+- **`.env.example`** with every variable name and placeholder (no values).
+- **Release guide** [docs/RELEASE_1.4.0.md](docs/RELEASE_1.4.0.md): migrations and rollback, environment variables, AI provider configuration, quota policy, privacy and data handling, security notes, known limitations, deployment checklist.
+
+### Changed
+- Dev tooling: vitest 3 → 5.1.2 and `@types/node` 20 → 22 (clears 2 critical and 1 moderate advisories in dev dependencies; `npm audit` reports 0). The Vitest configs are now `.mts`.
+
+### Verified (2026-12-09)
+- Checks: lint, typecheck, 233 unit tests, production build.
+- e2e: 49 passed, 4 skipped (they need Gemini or the staging migrations).
+- No key, SDK or prompt in the client bundle; no secrets in the git history.
+- Migrations: apply, re-apply, roll back and roll forward on a local rehearsal database.
+- Import parsing: 4–7 ms per resume (median).
+
 ## [1.3.5] — 2026-12-09 (staging) — Salary and career insights
 
 No migration. Analysis reports from this version use report schema 2 and prompt `analysis-v2-2026-12-12`; older reports load unchanged.
