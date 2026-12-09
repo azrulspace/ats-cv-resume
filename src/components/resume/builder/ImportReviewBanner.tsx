@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { FileCheck2Icon, XIcon } from 'lucide-react';
+import { warningText, type ImportWarning } from '@/lib/import/limits';
 
 export interface ImportReview {
-  warnings: string[];
+  warnings: (ImportWarning | string)[];
   usedAi: boolean;
   usedOcr: boolean;
   fileDeleted: boolean;
@@ -42,7 +43,7 @@ export default function ImportReviewBanner({ review }: { review: ImportReview })
           </p>
           {review.warnings.length > 0 && (
             <ul className="mt-2 max-h-24 md:max-h-none overflow-y-auto list-disc pl-5 space-y-0.5 text-xs">
-              {review.warnings.map(w => <li key={w}>{w}</li>)}
+              {review.warnings.map((w, i) => <li key={i}>{warningText(w)}</li>)}
             </ul>
           )}
         </div>

@@ -204,6 +204,27 @@ export interface Database {
           },
         ];
       };
+      ai_usage: {
+        Row: {
+          id: string;
+          user_id: string;
+          feature: 'import' | 'analysis';
+          request_key: string;
+          status: 'reserved' | 'succeeded' | 'failed' | 'released' | 'expired';
+          model: string | null;
+          input_tokens: number | null;
+          output_tokens: number | null;
+          latency_ms: number | null;
+          cost_usd: number | null;
+          error_code: string | null;
+          created_at: string;
+          finished_at: string | null;
+        };
+        // Written only through reserve_ai_usage / finish_ai_usage.
+        Insert: { [_ in never]: never };
+        Update: { [_ in never]: never };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -212,6 +233,17 @@ export interface Database {
       create_resume_with_sections: {
         Args: { p_title: string; p_sections: Json };
         Returns: string;
+      };
+      reserve_ai_usage: {
+        Args: { p_feature: string; p_request_key: string; p_monthly_limit: number; p_daily_attempt_limit: number; p_global_daily_limit: number };
+        Returns: Json;
+      };
+      finish_ai_usage: {
+        Args: {
+          p_id: string; p_outcome: string; p_model: string | null; p_input_tokens: number; p_output_tokens: number;
+          p_latency_ms: number; p_cost_usd: number; p_error_code: string | null;
+        };
+        Returns: boolean;
       };
     };
     Enums: {
@@ -224,4 +256,4 @@ export interface Database {
 }
 
 export type ImportJobStatus =
-  | 'awaiting_upload' | 'validating' | 'extracting' | 'ocr' | 'analyzing' | 'creating' | 'completed' | 'failed';
+  | 'awaiting_upload' | 'validating' | 'extracting' | 'ocr' | 'analyzing' | 'review' | 'creating' | 'completed' | 'failed';

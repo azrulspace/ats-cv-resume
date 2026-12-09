@@ -1,11 +1,14 @@
 # ResumeATS — Test Cases
 
-> Last updated: 2026-12-06
+> Last updated: 2026-12-09
 > Related: [PRODUCT_SPEC.md](PRODUCT_SPEC.md) · [PLANS.md](PLANS.md) · [DATA_MODEL.md](DATA_MODEL.md) · [STAGING_SETUP.md](STAGING_SETUP.md)
 >
 > All E, S and SQL tests run against **staging** (Vercel Preview or localhost), never production. Production checks are read-only.
 
-## Automated suites (last full run 2026-12-06, 1.2.2: 100 unit, 28 browser passed, 1 skipped)
+## Automated suites (last full run 2026-12-09, 1.3.2: 143 unit; browser 30 passed, 3 skipped)
+
+1.3.2 run on 2026-12-09: `npm test` 143/143 (18 files) · `npm run test:e2e` 28 passed, 2 failed (landing smoke test still expected the old "CV" headline; test updated, rerun 16/16 passed), 3 skipped (OCR without `E2E_AI=1`; both review-step tests because the staging database doesn't have the 1.3.2 migration yet) · lint, typecheck, build ✅ · `npm run eval:import` skipped (no `GEMINI_API_KEY`).
+
 
 | Command | What runs | Result |
 |---|---|---|
@@ -241,7 +244,7 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 |---|---|---|---|---|
 | IM1 **P0** | Import a text PDF | Resume created; name, contact, jobs (dates, bullets in order), education, skills, certifications, languages filled; editor shows the review banner | U/E | ✅ unit (`import-extraction`, `import-pipeline`) · ✅ e2e (staging DB, 2026-12-05) |
 | IM2 **P0** | Import a DOCX (Indonesian headings) | Same; text kept in its original language | U/E | ✅ unit · ✅ e2e (staging DB, 2026-12-05) |
-| IM3 **P0** | Scanned PDF, AI reading allowed | Detected as scanned → OCR step → resume created; review says OCR was used | U/E | ✅ unit (OCR adapter mocked) · ⏳ e2e with `ANTHROPIC_API_KEY` (`E2E_AI=1`) |
+| IM3 **P0** | Scanned PDF, AI reading allowed | Detected as scanned → OCR step → resume created; review says OCR was used | U/E | ✅ unit (OCR adapter mocked) · ⏳ e2e with `GEMINI_API_KEY` (`E2E_AI=1`) |
 | IM4 **P0** | Scanned PDF, AI reading not allowed | Refused with a clear message; nothing sent to AI; file deleted | U/E | ✅ unit · ✅ e2e (staging DB, 2026-12-05) |
 | IM5 **P0** | AI output with values not in the file | Removed (grounding check); user told how many | U | ✅ |
 | IM6 **P0** | No consent | AI and OCR are never called | U | ✅ |
@@ -265,6 +268,38 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 | IM20 | Two-column PDF (right-aligned dates/cities, drawn bullets, combined heading, projects inside one job) | Company/city separated, bullets kept as items, client projects stay in their job, volunteer section recognised, "Name by Issuer" split | U | ✅ |
 | IM21 | Import database update missing | "Import isn't set up on this server yet" instead of a generic error; only the error code is logged | U | ✅ |
 | IM19 | Extraction quality on real resumes | ≥ 90 % of name/contact/job fields correct on 10 owner-provided resumes | M | ⏳ Phase 8 |
+
+## AI foundation and import review (1.3.2)
+
+| ID | Scenario | Expected | Level | Status |
+|---|---|---|---|---|
+| AI1 **P0** | Gemini returns valid JSON | Parsed and checked with the Zod schema; usage (tokens, latency, cost) returned | U | ✅ `ai-gemini.test.ts` |
+| AI2 **P0** | Gemini returns invalid JSON, wrong shape, safety block or a truncated answer | `invalid_output`, `blocked` or `truncated` error; nothing used | U | ✅ |
+| AI3 | 429 / 5xx | One retry after a short wait, then `rate_limited` / `unavailable` | U | ✅ |
+| AI4 | Request runs past the timeout | Aborted, `timeout` | U | ✅ |
+| AI5 **P0** | Logs | Only event, feature, model, status, latency and token counts; never the key or resume text | U | ✅ |
+| AI6 **P0** | Key in the browser | No `GEMINI_API_KEY`, Gemini endpoint or SDK in `.next/static` | Build | ✅ grep after `npm run build` (2026-12-09) |
+| AI7 **P0** | Free tier in production | AI off unless `GEMINI_PAID_TIER=true`; test mode elsewhere | U | ✅ |
+| AI8 | Live accuracy on the synthetic corpus | Name, email, phone, job count and school count match `expected.json`; nothing outside the file | Eval | ⛔ needs `GEMINI_API_KEY` (`npm run eval:import`) |
+| Q1 **P0** | Monthly quota | 6th AI import in a month is refused (`quota_exceeded`); only successes count | U/S | ✅ unit · ✅ SQL on local rehearsal DB · ⏳ staging |
+| Q2 **P0** | Concurrency | Second AI task while one is running → `busy` | S | ✅ SQL (rehearsal) · ⏳ staging |
+| Q3 **P0** | Idempotency | Same request key → `duplicate`, no second charge; OCR + extraction of one import count once | U/S | ✅ unit (one use per import) · ✅ SQL (rehearsal) |
+| Q4 **P0** | Users can't change the ledger | Direct insert/update/delete on `ai_usage` denied; select shows own rows only | S | ✅ SQL (rehearsal) · ⏳ staging |
+| Q5 **P0** | Success commit lost | AI output discarded, basic reading used | U | ✅ |
+| Q6 | Daily attempt cap and global daily cap | `daily_limit` / `global_limit`; import falls back to basic reading with a warning (same path as Q1) | S | ✅ SQL (rehearsal) |
+| Q7 | Stale reservation (crash) | Expired after 10 minutes, user not blocked | S | ✅ SQL (rehearsal) |
+| IR1 **P0** | Review step | After reading, the dialog shows found values; nothing saved yet; original already deleted | U/E | ✅ unit · ⏳ e2e skipped until the migration is on staging |
+| IR2 **P0** | Corrections and left-out entries | Edited personal fields and summary saved; unticked entries not created | U/E | ✅ unit · ⏳ e2e (same) |
+| IR3 **P0** | Cancel | No resume; job `failed` / `cancelled`; temporary data cleared | U/E | ✅ unit · ⏳ e2e (same) |
+| IR4 | Review left open | Failed after 60 minutes (own sweep and sweeper) | U | ✅ |
+| IR5 **P0** | Database without the 1.3.2 migration | Review skipped, resume created directly; AI refused with a warning | U/E | ✅ unit · ✅ e2e (staging, 2026-12-09) |
+| IR6 | Another user's job | Not found; can't read, advance, confirm or cancel it | U | ✅ |
+| HX1 | `Title \| Company` + `Date \| City` | City not put in company | U | ✅ `import-corpus.test.ts` |
+| HX2 | `Bachelor of Science in X` | Degree and field separated | U | ✅ |
+| HX3 | Three schools | Three education entries | U | ✅ |
+| HX4 | `Certificate, Issuer` | Issuer kept | U | ✅ |
+| HX5 | Dated one-line job in the header | Imported as experience, not as the professional title | U | ✅ |
+| HX6 | Two-column CV read as text | Jobs from both columns | Eval | ⛔ rule-based reader can't do it; needs AI (AI8) |
 
 ## Themes and design refresh (1.2.2)
 

@@ -56,16 +56,16 @@ export default function LandingPage() {
         {/* Hero: promise · paper object · utility rail */}
         <section className="mx-auto grid max-w-[1448px] items-center gap-10 px-4 pb-16 pt-14 sm:px-6 lg:min-h-[760px] lg:grid-cols-[minmax(0,444px)_minmax(0,1fr)_220px] lg:gap-8 lg:py-0">
           <div>
-            <p className="mb-5 text-sm text-muted-foreground">A clearer way to build your CV</p>
+            <p className="mb-5 text-sm text-muted-foreground">A clearer way to build your CV/Resume</p>
             <h1 className="text-[44px] leading-none font-normal tracking-[-0.06em] text-balance sm:text-[56px] lg:text-[64px]">
-              Build a CV that moves you forward.
+              Build a CV/Resume that moves you forward.
             </h1>
             <p className="mt-6 text-lg leading-7 text-muted-foreground">
-              Create a structured, professional CV from a blank page or bring in the experience you already have.
+              Create a structured, professional CV/Resume from a blank page or bring in the experience you already have.
               Edit every detail and keep your story in your hands.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <LinkButton href="/login" className={capsule}>Create your CV</LinkButton>
+              <LinkButton href="/login" className={capsule}>Create your CV/Resume</LinkButton>
               <LinkButton href="#how-it-works" variant="outline" className={cn(capsule, 'bg-card')}>Explore how it works</LinkButton>
             </div>
           </div>
@@ -111,7 +111,7 @@ export default function LandingPage() {
         {/* Workflow */}
         <section id="how-it-works" className="scroll-mt-20 mx-auto max-w-[1448px] px-4 py-24 sm:px-6 lg:py-36">
           <p className="mb-4 text-sm text-muted-foreground">A simple workflow</p>
-          <h2 className={chapterHeading}>From your experience to a finished CV.</h2>
+          <h2 className={chapterHeading}>From your experience to a finished CV/Resume.</h2>
           <ol className="relative mt-14 grid gap-px overflow-hidden rounded-[2px] border border-panel-edge bg-panel-edge sm:grid-cols-2 lg:grid-cols-4">
             {[
               ['Choose your starting point', 'Start from blank or upload an existing PDF or DOCX.', FileUpIcon],
@@ -139,7 +139,7 @@ export default function LandingPage() {
         {/* Features */}
         <section id="features" className="scroll-mt-20 mx-auto max-w-[1448px] px-4 pb-24 sm:px-6 lg:pb-36">
           <div className="grid gap-6 lg:grid-cols-2 lg:items-end">
-            <h2 className={chapterHeading}>Everything a clear CV needs.</h2>
+            <h2 className={chapterHeading}>Everything a clear CV/Resume needs.</h2>
             <p className="text-lg leading-7 text-muted-foreground lg:max-w-md lg:justify-self-end">
               A single-column document that reads cleanly for people and applicant tracking systems, with the tools to keep it tidy.
             </p>
@@ -175,7 +175,7 @@ export default function LandingPage() {
           <div className="grid gap-12 rounded-[2px] border border-[#2e2e2e] bg-[#0a0a0a] px-6 py-16 text-[#ededed] sm:px-12 lg:grid-cols-[1fr_1fr] lg:px-16 lg:py-28">
             <div>
               <p className="mb-4 text-sm text-[#a1a1a1]">Your information matters</p>
-              <h2 className="text-[40px] leading-none font-[450] tracking-[-0.06em] sm:text-[56px] lg:text-[64px]">Your CV stays yours.</h2>
+              <h2 className="text-[40px] leading-none font-[450] tracking-[-0.06em] sm:text-[56px] lg:text-[64px]">Your CV/Resume stays yours.</h2>
               <FileLifecycle className="mt-10 h-auto w-full max-w-[320px]" />
             </div>
             <ul className="space-y-10 self-center">
@@ -213,12 +213,12 @@ export default function LandingPage() {
 
         {/* Closing call */}
         <section className="mx-auto max-w-[1448px] px-4 py-28 text-center sm:px-6 lg:py-[200px]">
-          <h2 className={cn(chapterHeading, 'mx-auto max-w-3xl')}>Make your next CV a clearer one.</h2>
+          <h2 className={cn(chapterHeading, 'mx-auto max-w-3xl')}>Make your next CV/Resume a clearer one.</h2>
           <p className="mx-auto mt-6 max-w-md text-lg leading-7 text-muted-foreground">
-            Start with a blank page or bring your current CV. The next edit is yours.
+            Start with a blank page or bring your current CV/Resume. The next edit is yours.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <LinkButton href="/login" className={capsule}>Create your CV</LinkButton>
+            <LinkButton href="/login" className={capsule}>Create your CV/Resume</LinkButton>
             <LinkButton href="#main" variant="outline" className={cn(capsule, 'bg-card')}>Back to product</LinkButton>
           </div>
         </section>
@@ -228,7 +228,7 @@ export default function LandingPage() {
         <div className="mx-auto grid max-w-[1448px] gap-10 px-4 py-14 sm:px-6 md:grid-cols-[2fr_1fr_1fr_1fr]">
           <div>
             <Logo />
-            <p className="mt-3 max-w-xs text-sm text-muted-foreground">Build a CV that moves you forward.</p>
+            <p className="mt-3 max-w-xs text-sm text-muted-foreground">Build a CV/Resume that moves you forward.</p>
             <ThemeToggle className="mt-6 sm:hidden" />
           </div>
           {FOOTER.map(([group, links]) => (

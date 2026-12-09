@@ -7,6 +7,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [1.3.2] — 2026-12-09 (staging) — AI foundation and better import
+
+Needs migration `20261209000000_v1_3_2_ai_usage_and_import_review.sql` on the database (idempotent, additive; rollback in its header). Without it the app still works: import skips the review step and AI calls are refused.
+
+### Added
+- **Google Gemini as the AI provider** (server only, `@google/genai`): structured JSON output checked against the same Zod schema, explicit timeout, one bounded retry for rate limits and server errors, safety blocks and truncated answers handled as errors, logs with model, status, latency and token counts only (never resume text or the key). Default model `gemini-3.5-flash-lite`, configurable with `GEMINI_MODEL`.
+- **Review before saving:** after reading the file the user sees what was found, can correct personal details and the summary, untick entries to leave them out, and then creates the resume or cancels. Empty fields say "Not found in your file"; fields the AI marked as uncertain say "Please check". Nothing is saved until the user confirms; the original file is deleted before the review starts.
+- **Fair-use AI quotas** in a new `ai_usage` ledger: 5 AI imports and 3 AI analyses per user per month (only successes count), one AI task at a time, 10 attempts per day per user, 200 AI calls per day for the whole app. Reservations are atomic in the database (`reserve_ai_usage`, `finish_ai_usage`); users can read but not change their own rows. The import dialog shows the remaining AI imports and the reset date.
+- **Free-tier safety switch:** AI stays off in production until billing is enabled (`GEMINI_PAID_TIER=true`), because the Gemini free-tier terms forbid personal data. Elsewhere the free tier runs in test mode with a notice to use sample CVs only.
+- Synthetic CV corpus (`tests/fixtures/import/corpus`, 10 cases) with expected values, a unit test for the rule-based reader and `npm run eval:import` for a live accuracy check with Gemini.
+
+### Fixed
+- Rule-based import reader: `Title | Company` with `Date | City` no longer puts the city in the company; `Bachelor of Science in X` keeps degree and field apart; a third school is no longer merged into the second; certificate issuers after a comma are kept; a dated job written as one line in the header is imported as experience instead of becoming the professional title.
+
+### Changed
+- AI reading and OCR use Gemini instead of Claude (`ANTHROPIC_API_KEY` is no longer read; `@anthropic-ai/sdk` removed). The consent text names Google Gemini.
+- Import warnings are stored as codes so they can be translated (older text warnings still show).
+- Review jobs time out after 60 minutes (sweeper and the user's next import).
+
 ## [1.3.1] — 2026-12-06 (production) — Owner test fixes
 
 ### Fixed

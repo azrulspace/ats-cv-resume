@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { startImport } from '@/lib/import/pipeline';
 import { ImportError } from '@/lib/import/limits';
-import { aiConfigured } from '@/lib/import/providers';
+import { aiPolicy } from '@/lib/ai/config';
+import { quotaStatus } from '@/lib/ai/usage';
 
 const Body = z.object({
   fileName: z.string().min(1).max(255),
@@ -30,7 +31,15 @@ export async function POST(request: Request) {
   }
 }
 
-/** Tells the import screen whether AI reading (and OCR for scanned PDFs) is available. */
+/**
+ * Tells the import screen whether AI reading (and OCR for scanned PDFs) is available,
+ * whether it runs in test mode (free tier: sample CVs only) and how many uses are left this month.
+ */
 export async function GET() {
-  return NextResponse.json({ aiAvailable: aiConfigured() });
+  const policy = aiPolicy();
+  const db = await createClient();
+  const { data: { user } } = await db.auth.getUser();
+  const quota = user && policy.enabled ? await quotaStatus(db, user.id, 'import') : null;
+  const aiAvailable = policy.enabled && (quota?.setUp ?? false);
+  return NextResponse.json({ aiAvailable, testMode: policy.testMode, quota: aiAvailable ? quota : null });
 }

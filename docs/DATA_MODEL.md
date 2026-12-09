@@ -102,6 +102,32 @@ Indexes: `resumes(user_id)`, `resume_sections(resume_id, position)`, `resume_ent
 
 **Grants:** `TRUNCATE`, `TRIGGER` and `REFERENCES` removed from `anon` and `authenticated` on all public tables (part of D6). `anon` keeps `SELECT` for parity with production (RLS returns 0 rows); that is removed with the V1.1 migration.
 
+### Added in 1.3.2 (migration `20261209000000_v1_3_2_ai_usage_and_import_review.sql`; staging first, idempotent, rollback in its header)
+
+**`import_jobs.status`** also allows `review`: `analyzing` → `review` → (user confirms) `creating` → `completed`, or (user cancels) `failed` with `error_code = 'cancelled'`. At `review` the original file is already deleted and `extracted_text` is null; only `result` (the parsed data the user is checking) remains, and it is cleared when the job ends. A job left in `review` for 60 minutes is failed by the sweeper or by the user's next import. Without this migration the app skips the review step (it detects the CHECK violation) and creates the resume directly.
+
+**`warnings`** entries are now `{ "code": "…", "count"?: n }` (translatable codes, see `ImportWarningCode` in `src/lib/import/limits.ts`); older string entries are still shown as they are.
+
+**`ai_usage`**: the AI usage ledger, one row per AI request (import or analysis). No resume content, prompts or outputs are stored.
+
+| Column | Meaning |
+|---|---|
+| id, user_id | Row and owner (`auth.users`, cascade delete) |
+| feature | `import` or `analysis` |
+| request_key | Idempotency key (the import job id, the analysis request id); `UNIQUE (user_id, feature, request_key)` |
+| status | `reserved` → `succeeded` / `failed` / `released`; `expired` if a reservation is older than 10 minutes |
+| model, input_tokens, output_tokens, latency_ms, cost_usd | Usage and estimated cost (no content) |
+| error_code | Safe error code on failure |
+| created_at, finished_at | When reserved and finished |
+
+RLS: a user can **select** their own rows (to see the quota). No insert, update or delete grants for `anon` or `authenticated`: rows change only through the two functions below, so a user can't reset their quota without the service-role key.
+
+**`reserve_ai_usage(p_feature, p_request_key, p_monthly_limit, p_daily_attempt_limit, p_global_daily_limit) → jsonb`**: `SECURITY DEFINER`, `search_path = ''`, executable by `authenticated` only, user = `auth.uid()`. Takes a per-user transaction advisory lock, expires stale reservations, then returns one of `duplicate` (same key; returns its state), `busy` (another AI task running), `quota_exceeded` (monthly successes ≥ limit), `daily_limit`, `global_limit`, or `reserved` with the new row id, plus `used`, `limit`, `resets_at`. Only successes count toward the monthly quota; failures and released reservations don't.
+
+**`finish_ai_usage(p_id, p_outcome, p_model, p_input_tokens, p_output_tokens, p_latency_ms, p_cost_usd, p_error_code) → boolean`**: `SECURITY DEFINER`, the caller's own row only, only from `reserved` and within 10 minutes. The server uses an AI result only when this returns `true` (commit before use), so a lost commit can't give free AI output.
+
+Tests: `supabase/tests/ai_usage_quota.sql` (staging only, always rolls back).
+
 ## 3. Problems in the current model
 
 | # | Problem | Effect |

@@ -74,7 +74,7 @@ Most companies screen CVs with an **Applicant Tracking System (ATS)** before a p
 |---|---|
 | **Start from scratch** | A new resume with the core sections, ready to fill in. |
 | **Import PDF or DOCX** | Upload a file up to 10 MB and 10 pages. The app reads it, fills the editor and shows what to review. It never invents content: empty fields mean the information wasn't in the file. |
-| **AI reading (optional)** | With your consent, Claude reads the file more accurately and can read scanned PDFs (OCR). It's off by default and needs a server key. |
+| **AI reading (optional)** | With your consent, Google Gemini reads the file more accurately and can read scanned PDFs (OCR). Off by default, needs a server key, limited to 5 AI imports a month. You review the result before the resume is created. |
 
 ### Edit
 - **14 section types:** Personal Information, Professional Summary, Work Experience, Education, Projects, Skills, Certifications, Awards, Volunteer, Leadership, Publications, Languages, References and Custom.
@@ -119,7 +119,7 @@ flowchart LR
     ST[("Storage<br/>private 'resume-imports'")]
     SW["Edge Function<br/>import-sweeper"]
   end
-  AI["Claude API<br/>(optional, with consent)"]
+  AI["Google Gemini API<br/>(optional, with consent)"]
 
   UI -- "signed-in user's session" --> DB
   UI --> AUTH
@@ -143,13 +143,14 @@ flowchart TD
   C --> D{Text in the file?}
   D -- yes --> E[Extract text and layout]
   D -- "no, scanned" --> F{AI allowed and set up?}
-  F -- yes --> G[OCR with Claude]
+  F -- yes --> G[OCR with Gemini]
   F -- no --> X[Stop with a clear message]
   G --> E
-  E --> H[Find sections: rule-based reader,<br/>or Claude when allowed]
+  E --> H[Find sections: rule-based reader,<br/>or Gemini when allowed]
   H --> I[Grounding check: drop anything not in the file]
-  I --> J[Create the resume in one transaction]
-  J --> K[Delete the original file and verify it's gone]
+  I --> K[Delete the original file and verify it's gone]
+  K --> R[Review: correct, leave out, confirm]
+  R --> J[Create the resume in one transaction]
   K --> L[Open the editor with a review banner]
 ```
 
@@ -164,7 +165,7 @@ The screen shows the step the server is actually on. If anything fails, the orig
 | State and validation | [Zustand](https://zustand.docs.pmnd.rs), [Zod 4](https://zod.dev) |
 | Drag and drop | [dnd-kit](https://dndkit.com) |
 | Backend | [Supabase](https://supabase.com): Postgres with RLS, Auth (Google), Storage, Edge Functions |
-| Import | [unpdf](https://github.com/unjs/unpdf) (PDF), [mammoth](https://github.com/mwilliamson/mammoth.js) (DOCX), [Anthropic SDK](https://docs.anthropic.com) (optional AI and OCR) |
+| Import | [unpdf](https://github.com/unjs/unpdf) (PDF), [mammoth](https://github.com/mwilliamson/mammoth.js) (DOCX), [Google Gen AI SDK](https://github.com/googleapis/js-genai) (optional AI and OCR) |
 | Export | [@react-pdf/renderer](https://react-pdf.org), [docx](https://docx.js.org) |
 | Tests | [Vitest](https://vitest.dev) + Testing Library, [Playwright](https://playwright.dev) |
 | Hosting and CI | [Vercel](https://vercel.com), GitHub Actions |
@@ -174,7 +175,7 @@ The screen shows the step the server is actually on. If anything fails, the orig
 ### Requirements
 - Node.js 20 or newer, and npm
 - A Supabase project for development. **Use a staging project, never production.**
-- Optional: an Anthropic API key for AI reading and OCR during import
+- Optional: a Google Gemini API key for AI reading and OCR during import
 
 ### 1. Install
 
@@ -200,8 +201,8 @@ Create `.env.local` in the project folder:
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=https://<your-staging-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<staging publishable key>
-# Optional: AI reading and OCR for imports
-ANTHROPIC_API_KEY=<your key>
+# Optional: AI reading and OCR for imports (free tier = test mode, sample CVs only)
+GEMINI_API_KEY=<your key>
 ```
 
 `.env*` files are git-ignored. Never commit keys. All variables are explained in [docs/ENVIRONMENT_CONFIGURATION.md](docs/ENVIRONMENT_CONFIGURATION.md).
@@ -310,7 +311,7 @@ Database changes are new files in `supabase/migrations/`. They're applied on sta
 - **Your data is yours:** Row Level Security on every table and on storage folders. Requests always run as the signed-in user.
 - **Imported files are temporary:** originals go to a private bucket and are deleted, with the deletion verified, as soon as the import ends. A scheduled job removes anything left after 60 minutes. Only the resume details are kept.
 - **AI only with consent:** resume content goes to the AI provider only when you tick "Use AI to read my resume". Resume content is never written to logs.
-- **No secrets in the browser:** the Anthropic key is server-only. The app doesn't use the Supabase admin key.
+- **No secrets in the browser:** the Gemini key is server-only and AI usage is limited per user in the database. The app doesn't use the Supabase admin key.
 
 ## Version history
 
@@ -318,10 +319,11 @@ The full details are in [CHANGELOG.md](CHANGELOG.md).
 
 | Version | Date | Highlights |
 |---|---|---|
+| **1.3.2** | 2026-12-09 | **AI foundation and better import:** Google Gemini for AI reading and OCR, a review step before the resume is created, monthly AI limits per user, a safety switch that keeps AI off in production on the free tier, and fixes to the rule-based reader (company vs city, degree vs field, third school, certificate issuer). |
 | **1.3.1** | 2026-12-06 | **Fixes from owner testing:** Google account chooser on every sign-in, one "New resume" chooser on the dashboard, empty resumes are not kept, dashboard list always fresh, clearer ATS chip and new-resume card, theme switch back in the editor. |
 | **1.3.0** | 2026-12-06 | **Visual and UX overhaul:** calmer editor header with an ATS score popover, section headers, entry cards with menus, lighter bullet editing, skill tags, writing tips in a side sheet, a real preview canvas, and a dashboard with real page thumbnails, search and sort. |
 | **1.2.2** | 2026-12-06 | **Layout refinement:** clearer PDF header, page breaks that keep headings and entries together, no hyphenation, GitHub and other links in the PDF, one spacing system for preview and PDF. **New look:** Ordalincv design system (Vercel-inspired, original artwork), **Light / Dark / System themes** with the CV paper always white, a redesigned landing page (illustrations, product demos, FAQ), new logo and name. Import: *Try again* and *Remove*. Accessibility: contrast and keyboard fixes. |
-| **1.2.0** | 2026-12-06 | **Import** existing PDF/DOCX resumes (rule-based reader, optional Claude AI and OCR, never invents content, original files deleted). **Writing tips** for Summary and Work Experience. **Drag and drop** for sections, entries and bullets (mouse, touch, keyboard). **Autosave v2** (only changes, retry, offline state). **Paginated preview** that matches the PDF, 20/40/40 desktop layout. **Phone layout** for the builder. Security: no admin key, transactional creation, safe redirects. Faster editor loading and a code cleanup. |
+| **1.2.0** | 2026-12-06 | **Import** existing PDF/DOCX resumes (rule-based reader, optional AI and OCR, never invents content, original files deleted). **Writing tips** for Summary and Work Experience. **Drag and drop** for sections, entries and bullets (mouse, touch, keyboard). **Autosave v2** (only changes, retry, offline state). **Paginated preview** that matches the PDF, 20/40/40 desktop layout. **Phone layout** for the builder. Security: no admin key, transactional creation, safe redirects. Faster editor loading and a code cleanup. |
 | 1.2.0-beta.1 | 2026-12-05 | Staging test build: import, writing tips, drag and drop, autosave v2, paginated preview. |
 | 1.2.0-alpha.1 | 2026-12-05 | Staging test build: test suites and CI, admin key removed, three-level drag and drop. |
 | **1.0.0** | 2026-12-04 | First public release: Google sign-in, dashboard (create, rename, duplicate, delete), builder with 14 section types, live preview, PDF and DOCX export, autosave, ATS checks, landing page. |
@@ -329,7 +331,7 @@ The full details are in [CHANGELOG.md](CHANGELOG.md).
 ## Known limitations and roadmap
 
 - **PDF font:** the PDF uses built-in Helvetica or Times, so its page count can differ slightly from the preview.
-- **AI reading and OCR** need `ANTHROPIC_API_KEY` on the server. Without it, scanned PDFs are refused with a clear message.
+- **AI reading and OCR** need `GEMINI_API_KEY` on the server. Without it, scanned PDFs are refused with a clear message. In production AI stays off until Gemini billing is enabled (`GEMINI_PAID_TIER=true`): the free tier must not receive personal data.
 - **Scheduled cleanup** of leftover import files (`supabase/functions/import-sweeper`) isn't deployed yet; files are still deleted at the end of every import.
 - **Terms and Privacy pages** don't exist yet, so the site doesn't link to any.
 - Planned: deleting and renaming sections, multiple custom sections, undo for deletes, more templates.

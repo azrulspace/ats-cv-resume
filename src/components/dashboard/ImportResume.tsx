@@ -9,7 +9,8 @@ import { AlertCircleIcon, CheckCircle2Icon, CircleIcon, FileUpIcon, Loader2Icon,
 import {
   MAX_FILE_BYTES, MIME_TYPES, typeFromName, ERROR_MESSAGES, FAILED_STEP, type ImportErrorCode, type ImportStep,
 } from '@/lib/import/limits';
-import type { PublicJob } from '@/lib/import/pipeline';
+import type { PublicJob, ReviewEdits } from '@/lib/import/pipeline';
+import ImportReview from './ImportReview';
 import type { ImportJobStatus } from '@/types/database';
 import { cn } from '@/lib/utils';
 
@@ -27,6 +28,7 @@ const ORDER: StepKey[] = ['upload', 'validating', 'extracting', 'ocr', 'analyzin
 function stepOf(status: ImportJobStatus | 'uploading'): StepKey | 'done' {
   switch (status) {
     case 'uploading': case 'awaiting_upload': return 'upload';
+    case 'review': return 'analyzing';
     case 'completed': return 'done';
     case 'failed': return 'upload';
     default: return status;
@@ -36,11 +38,18 @@ function stepOf(status: ImportJobStatus | 'uploading'): StepKey | 'done' {
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body?.error?.message ?? ERROR_MESSAGES.internal);
+  if (!res.ok) {
+    const code = body?.error?.code as ImportErrorCode | undefined;
+    throw new Error((code && ERROR_MESSAGES[code]) || body?.error?.message || ERROR_MESSAGES.internal);
+  }
   return body as T;
 }
 
 const TERMINAL = ['completed', 'failed'];
+/** The loop stops here too: the user reviews the result. */
+const STOP = [...TERMINAL, 'review'];
+
+interface AiInfo { aiAvailable: boolean; testMode: boolean; quota: { used: number; limit: number; remaining: number; resetsAt: string } | null }
 
 /**
  * Import Existing Resume: choose a PDF/DOCX, upload it to private storage, then drive
@@ -52,8 +61,11 @@ export default function ImportResume({ onCancel }: { onCancel: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [aiAvailable, setAiAvailable] = useState<boolean | null>(null);
+  const [aiInfo, setAiInfo] = useState<AiInfo | null>(null);
+  const [reviewJob, setReviewJob] = useState<PublicJob | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const [consent, setConsent] = useState(false);
-  const [phase, setPhase] = useState<'choose' | 'running' | 'failed'>('choose');
+  const [phase, setPhase] = useState<'choose' | 'running' | 'review' | 'failed'>('choose');
   const [status, setStatus] = useState<ImportJobStatus | 'uploading'>('uploading');
   const [sawOcr, setSawOcr] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +74,9 @@ export default function ImportResume({ onCancel }: { onCancel: () => void }) {
   const [failedStep, setFailedStep] = useState<StepKey>('upload');
 
   useEffect(() => {
-    api<{ aiAvailable: boolean }>('/api/imports').then(r => setAiAvailable(r.aiAvailable)).catch(() => setAiAvailable(false));
+    api<AiInfo>('/api/imports')
+      .then(r => { setAiInfo(r); setAiAvailable(r.aiAvailable && (r.quota?.remaining ?? 1) > 0); })
+      .catch(() => setAiAvailable(false));
   }, []);
 
   const choose = (f: File | null | undefined) => {
@@ -108,24 +122,29 @@ export default function ImportResume({ onCancel }: { onCancel: () => void }) {
       .upload(job.filePath!, file, { contentType: MIME_TYPES[type], upsert: false });
     if (uploadError) return fail(ERROR_MESSAGES.upload_missing, 'upload');
 
+    await drive(job);
+  };
+
+  /** Runs the server steps until the job finishes or waits for review. */
+  const drive = async (job: PublicJob) => {
     // Poll the real status while the server works on the current step.
     let current = job;
     // The last step seen running: used when an error doesn't belong to one particular step.
-    let lastSeen: StepKey = 'validating';
+    let lastSeen: StepKey = current.status === 'creating' ? 'creating' : 'validating';
     show(current);
     const poll = setInterval(async () => {
       try {
         const r = await api<{ job: PublicJob }>(`/api/imports/${job.id}`);
-        if (!TERMINAL.includes(r.job.status)) { show(r.job); lastSeen = stepOf(r.job.status) as StepKey; }
+        if (!STOP.includes(r.job.status)) { show(r.job); lastSeen = stepOf(r.job.status) as StepKey; }
       } catch { /* the next process call reports problems */ }
     }, 1200);
 
     try {
-      for (let i = 0; i < 12 && !TERMINAL.includes(current.status); i++) {
+      for (let i = 0; i < 12 && !STOP.includes(current.status); i++) {
         const before = current.status;
         current = (await api<{ job: PublicJob }>(`/api/imports/${job.id}/process`, { method: 'POST' })).job;
         show(current);
-        if (!TERMINAL.includes(current.status)) lastSeen = stepOf(current.status) as StepKey;
+        if (!STOP.includes(current.status)) lastSeen = stepOf(current.status) as StepKey;
         // Another tab may be running the step: wait for it instead of spinning.
         if (current.status === before) await new Promise(r => setTimeout(r, 1500));
       }
@@ -135,17 +154,47 @@ export default function ImportResume({ onCancel }: { onCancel: () => void }) {
     }
     clearInterval(poll);
 
+    if (current.status === 'review' && current.review) {
+      setReviewJob(current);
+      setPhase('review');
+      return;
+    }
     if (current.status === 'completed' && current.resumeId) {
       router.push(`/resume/${current.resumeId}/edit?import=${job.id}`);
       return;
     }
-    const failed = FAILED_STEP[current.error?.code as ImportErrorCode] ?? lastSeen;
+    const code = current.error?.code as ImportErrorCode | undefined;
+    const failed = FAILED_STEP[code as ImportErrorCode] ?? lastSeen;
     if (failed === 'ocr') setSawOcr(true);
-    fail(current.error?.message ?? ERROR_MESSAGES.timed_out, failed);
+    fail((code && ERROR_MESSAGES[code]) || current.error?.message || ERROR_MESSAGES.timed_out, failed);
+  };
+
+  const confirmReview = async (edits: ReviewEdits) => {
+    if (!reviewJob) return;
+    setConfirming(true);
+    try {
+      const { job } = await api<{ job: PublicJob }>(`/api/imports/${reviewJob.id}/confirm`, { method: 'POST', body: JSON.stringify(edits) });
+      setPhase('running');
+      await drive(job);
+    } catch (e) {
+      fail((e as Error).message, 'creating');
+    } finally {
+      setConfirming(false);
+    }
+  };
+
+  const cancelReview = async () => {
+    if (reviewJob) await api(`/api/imports/${reviewJob.id}/cancel`, { method: 'POST' }).catch(() => {});
+    setReviewJob(null);
+    setPhase('choose');
   };
 
   const steps = ORDER.filter(s => s !== 'ocr' || sawOcr);
   const active = stepOf(status);
+
+  if (phase === 'review' && reviewJob) {
+    return <ImportReview job={reviewJob} busy={confirming} onConfirm={confirmReview} onCancel={cancelReview} />;
+  }
 
   if (phase !== 'choose') {
     const failedAt = phase === 'failed' ? failedStep : null;
@@ -242,10 +291,22 @@ export default function ImportResume({ onCancel }: { onCancel: () => void }) {
         </label>
         <p id="ai-consent-details" className="text-xs text-muted-foreground leading-relaxed">
           {aiAvailable === false
-            ? 'AI reading isn’t set up yet. Basic reading will be used; scanned PDFs can’t be read.'
-            : 'If ticked, your resume’s text (or the file itself, if it’s a scanned PDF) is sent to Anthropic’s Claude to find your details. Anthropic doesn’t use it to train its models. If not ticked, we use basic reading only, and scanned PDFs can’t be read.'}
-          {' '}Your original file is stored privately and deleted as soon as the import finishes, whether it succeeds or fails. Only the resume details are kept.
+            ? aiInfo?.aiAvailable && aiInfo.quota?.remaining === 0
+              ? `You’ve used all ${aiInfo.quota.limit} AI readings for this month (resets ${new Date(aiInfo.quota.resetsAt).toLocaleDateString()}). Basic reading will be used; scanned PDFs can’t be read.`
+              : 'AI reading isn’t available right now. Basic reading will be used; scanned PDFs can’t be read.'
+            : 'If ticked, your resume’s text (or the file itself, if it’s a scanned PDF) is sent to Google Gemini to find your details. If not ticked, we use basic reading only, and scanned PDFs can’t be read.'}
+          {' '}Your original file is stored privately and deleted as soon as it has been read. Only the resume details are kept.
         </p>
+        {aiAvailable && aiInfo?.quota && (
+          <p className="text-xs text-muted-foreground" data-testid="ai-quota">
+            AI readings left this month: {aiInfo.quota.remaining} of {aiInfo.quota.limit} (resets {new Date(aiInfo.quota.resetsAt).toLocaleDateString()}). A reading counts only when it succeeds.
+          </p>
+        )}
+        {aiAvailable && aiInfo?.testMode && (
+          <p className="rounded-md bg-warning/10 px-2 py-1.5 text-xs text-warning" role="note">
+            Test mode: AI runs on Google’s free tier, which may use submitted content to improve its products. Use sample CVs only, not real personal data.
+          </p>
+        )}
       </div>
 
       <div className="flex justify-end gap-2">

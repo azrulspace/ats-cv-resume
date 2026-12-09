@@ -3,6 +3,7 @@
 // Runs on a schedule (Supabase Cron, every 10 minutes). Removes original resume
 // files that are no longer needed, for ALL users:
 //   1. jobs that stopped progressing for 15+ minutes  -> marked failed (timed_out)
+//      (jobs waiting for the user's review: after 60 minutes; their file is already gone)
 //   2. finished/failed jobs whose file still exists    -> file deleted
 //   3. any file older than 60 minutes                  -> file deleted
 //   4. files in the bucket with no job (orphans)       -> deleted after 60 minutes
@@ -15,6 +16,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const BUCKET = 'resume-imports';
 const STALE_MINUTES = 15;
+const REVIEW_STALE_MINUTES = 60;
 const MAX_AGE_MINUTES = 60;
 
 Deno.serve(async (req) => {
@@ -35,10 +37,16 @@ Deno.serve(async (req) => {
   const { data: stalled } = await db.from('import_jobs')
     .update({ status: 'failed', error_code: 'timed_out', error_message: 'The import took too long and was stopped. Please try again.',
               extracted_text: null, result: null, locked_until: null, updated_at: now })
-    .not('status', 'in', '(completed,failed)')
+    .not('status', 'in', '(completed,failed,review)')
     .lt('updated_at', ago(STALE_MINUTES))
     .select('id');
-  report.timedOut = stalled?.length ?? 0;
+  const { data: stalledReviews } = await db.from('import_jobs')
+    .update({ status: 'failed', error_code: 'timed_out', error_message: 'The import took too long and was stopped. Please try again.',
+              extracted_text: null, result: null, locked_until: null, updated_at: now })
+    .eq('status', 'review')
+    .lt('updated_at', ago(REVIEW_STALE_MINUTES))
+    .select('id');
+  report.timedOut = (stalled?.length ?? 0) + (stalledReviews?.length ?? 0);
 
   // 2 + 3. Files that should be gone.
   const { data: jobs } = await db.from('import_jobs')

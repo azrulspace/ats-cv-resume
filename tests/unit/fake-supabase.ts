@@ -12,13 +12,20 @@ export interface FakeDb {
   client: unknown;
   /** Make storage.remove() silently keep files (to test verified deletion). */
   breakDelete: boolean;
+  /** Simulate a database without the v1.3.2 migration ('review' status rejected, no AI functions). */
+  preV132: boolean;
+  /** Monthly import limit used by the fake reserve_ai_usage (the server passes its own). */
+  calls: { create: number };
 }
 
 export function createFakeDb(userId: string): FakeDb {
-  const db: FakeDb = { tables: { import_jobs: [], profiles: [], resumes: [] }, files: new Map(), rpcCalls: [], client: null, breakDelete: false };
+  const db: FakeDb = {
+    tables: { import_jobs: [], profiles: [], resumes: [], ai_usage: [] }, files: new Map(), rpcCalls: [], client: null,
+    breakDelete: false, preV132: false, calls: { create: 0 },
+  };
 
   function query(table: string) {
-    const filters: ((r: Row) => boolean)[] = [(r) => table !== 'import_jobs' || r.user_id === userId];
+    const filters: ((r: Row) => boolean)[] = [(r) => !['import_jobs', 'ai_usage'].includes(table) || r.user_id === userId];
     let op: 'select' | 'insert' | 'update' | 'upsert' = 'select';
     let payload: Row | null = null;
     let returning = false;
@@ -42,6 +49,9 @@ export function createFakeDb(userId: string): FakeDb {
       }
       const matched = rows().filter(r => filters.every(f => f(r))).slice(0, limit);
       if (op === 'update') {
+        if (table === 'import_jobs' && db.preV132 && payload?.status === 'review') {
+          return { data: null, error: { code: '23514', message: 'check constraint' } };
+        }
         for (const r of matched) Object.assign(r, payload);
         return { data: returning ? matched.map(r => ({ ...r })) : null, error: null };
       }
@@ -68,6 +78,7 @@ export function createFakeDb(userId: string): FakeDb {
           const [col, operator, ...rest] = p.split('.');
           const value = rest.join('.');
           if (operator === 'is') return (r[col] ?? null) === null;
+          if (operator === 'eq') return String(r[col]) === value;
           if (operator === 'lt') return r[col] != null && Date.parse(String(r[col])) < Date.parse(value);
           return false;
         }));
@@ -76,6 +87,7 @@ export function createFakeDb(userId: string): FakeDb {
       limit(n: number) { limit = n; return builder; },
       single: async () => {
         const res = run();
+        if (res.error) return { data: null, error: res.error };
         const list = (res.data ?? []) as Row[];
         return list.length === 1 ? { data: list[0], error: null } : { data: null, error: { message: 'not one row' } };
       },
@@ -96,9 +108,31 @@ export function createFakeDb(userId: string): FakeDb {
     from: (table: string) => query(table),
     rpc: async (name: string, args: Row) => {
       db.rpcCalls.push({ name, args });
-      const id = `resume-${db.rpcCalls.length}`;
-      db.tables.resumes.push({ id, user_id: userId, title: args.p_title, sections: args.p_sections });
-      return { data: id, error: null };
+      if (name === 'create_resume_with_sections') {
+        const id = `resume-${++db.calls.create}`;
+        db.tables.resumes.push({ id, user_id: userId, title: args.p_title, sections: args.p_sections });
+        return { data: id, error: null };
+      }
+      if (db.preV132) return { data: null, error: { code: 'PGRST202', message: 'function not found' } };
+      const usage = db.tables.ai_usage;
+      if (name === 'reserve_ai_usage') {
+        // Same rules as the SQL function (idempotency, one running task, monthly successes).
+        const used = usage.filter(r => r.feature === args.p_feature && r.status === 'succeeded').length;
+        const existing = usage.find(r => r.feature === args.p_feature && r.request_key === args.p_request_key);
+        if (existing) return { data: { status: 'duplicate', id: existing.id, state: existing.status, used, limit: args.p_monthly_limit }, error: null };
+        if (usage.some(r => r.status === 'reserved')) return { data: { status: 'busy', used, limit: args.p_monthly_limit }, error: null };
+        if (used >= (args.p_monthly_limit as number)) return { data: { status: 'quota_exceeded', used, limit: args.p_monthly_limit }, error: null };
+        const id = `usage-${usage.length + 1}`;
+        usage.push({ id, user_id: userId, feature: args.p_feature, request_key: args.p_request_key, status: 'reserved', created_at: new Date().toISOString() });
+        return { data: { status: 'reserved', id, state: 'reserved', used, limit: args.p_monthly_limit }, error: null };
+      }
+      if (name === 'finish_ai_usage') {
+        const row = usage.find(r => r.id === args.p_id && r.status === 'reserved');
+        if (!row) return { data: false, error: null };
+        Object.assign(row, { status: args.p_outcome, model: args.p_model, input_tokens: args.p_input_tokens, output_tokens: args.p_output_tokens, cost_usd: args.p_cost_usd, error_code: args.p_error_code });
+        return { data: true, error: null };
+      }
+      return { data: null, error: { code: 'PGRST202', message: 'unknown function' } };
     },
     storage: {
       from: () => ({
