@@ -347,6 +347,18 @@ The full details are in [CHANGELOG.md](CHANGELOG.md).
 - **Terms and Privacy pages** don't exist yet, so the site doesn't link to any.
 - Planned: deleting and renaming sections, multiple custom sections, undo for deletes, more templates.
 
+## License
+
+The code is released under the [MIT License](LICENSE).
+
+The salary data in `src/lib/salary/data/` comes from official statistics and keeps its own terms, which the MIT License does not change:
+- **BLS OEWS** (United States): public domain; cite BLS as the source.
+- **ONS ASHE** (United Kingdom): [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+- **ECB euro reference rates**: free to reuse with attribution; published for information only.
+- **BPS Sakernas** (Indonesia): attribute Badan Pusat Statistik (bps.go.id) as the source.
+
+The name and logo "Ordalincv" are not licensed for use as the name of a derived product.
+
 ## Documentation
 
 | Document | What's inside |
@@ -365,5 +377,5 @@ The full details are in [CHANGELOG.md](CHANGELOG.md).
 ---
 
 <div align="center">
-<sub>Built with Next.js and Supabase · © 2026 Ordalincv</sub>
+<sub>Built with Next.js and Supabase · © 2026 Ordalincv · MIT License</sub>
 </div>

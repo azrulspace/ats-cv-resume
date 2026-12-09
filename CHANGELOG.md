@@ -17,6 +17,9 @@ Consolidates 1.3.2–1.3.5. Needs the three migrations listed in [docs/RELEASE_1
 
 - **Analysis failed on staging** ("The AI couldn't complete the analysis"): `gemini-3.5-flash-lite` answered 503 "high demand" to every request, and the app gave up after one retry. Overloaded or rate-limited calls now switch to a fallback model (`GEMINI_FALLBACK_MODEL`, default `gemini-3.5-flash`) for up to two more tries. A live end-to-end analysis test (`E2E_AI=1`) covers the whole path.
 
+### Added (open source)
+- **MIT License** (`LICENSE`), the `license` field in `package.json` and a License section in the README (including the terms of the salary data sources). `/docs` is in `.gitignore`: already tracked documents stay tracked, new files there need `git add -f`.
+
 ### Changed
 - **Header:** the main links (Resumes, Analysis, Salary) are centred, with the active page highlighted; logo left, account menu right.
 - **Analysis page:** wider form column and a "How it works" panel that says where reports are saved. The report page says it is saved under Your reports and stays until deleted (downloading the PDF keeps it).
