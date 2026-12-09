@@ -7,6 +7,133 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-09 (staging, release candidate) — Consolidation, QA and release readiness
+
+Consolidates 1.3.2–1.3.5. Needs the three migrations listed in [docs/RELEASE_1.4.0.md](docs/RELEASE_1.4.0.md) (none new in 1.4.0). Not released to production: see the release blockers in the final release report.
+
+### Fixed (found by the first live Gemini run)
+- **Analysis was rejected by Gemini** ("too many states for serving"): the response schema carried many length, count and range limits. The limits are no longer sent to Gemini (`toGeminiSchema` strips them) and no longer live in the analysis schema; `normalizeAnalysis` already truncates and caps every field, and now also clamps scores to 0 to 100. The prompt asks for short output instead (rule 14, prompt version `analysis-v2-2026-12-13`).
+- Live evals (`npm run eval:import`) retry on the provider's temporary 503, and a new live analysis eval checks the full path on fictional CVs.
+
+- **Analysis failed on staging** ("The AI couldn't complete the analysis"): `gemini-3.5-flash-lite` answered 503 "high demand" to every request, and the app gave up after one retry. Overloaded or rate-limited calls now switch to a fallback model (`GEMINI_FALLBACK_MODEL`, default `gemini-3.5-flash`) for up to two more tries. A live end-to-end analysis test (`E2E_AI=1`) covers the whole path.
+
+### Added (open source)
+- **MIT License** (`LICENSE`), the `license` field in `package.json` and a License section in the README (including the terms of the salary data sources). `/docs` is in `.gitignore`: already tracked documents stay tracked, new files there need `git add -f`.
+
+### Changed
+- **Header:** the main links (Resumes, Analysis, Salary) are centred, with the active page highlighted; logo left, account menu right.
+- **Analysis page:** wider form column and a "How it works" panel that says where reports are saved. The report page says it is saved under Your reports and stays until deleted (downloading the PDF keeps it).
+- **No free-tier notice** in the analysis and import dialogs (the owner's decision). Production stays protected: AI is off there without `GEMINI_PAID_TIER=true`.
+### Added
+- **Security headers** on every response: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`. `X-Powered-By` removed. An e2e test checks pages and API routes.
+- **Quota rollover tests** (`ai_usage_quota.sql` Q17–Q19): a success from last month no longer counts; `resets_at` is the first of next month (UTC); an unfinished reservation expires after 10 minutes and stops blocking.
+- **`.env.example`** with every variable name and placeholder (no values).
+- **Release guide** [docs/RELEASE_1.4.0.md](docs/RELEASE_1.4.0.md): migrations and rollback, environment variables, AI provider configuration, quota policy, privacy and data handling, security notes, known limitations, deployment checklist.
+
+### Changed
+- Dev tooling: vitest 3 → 5.1.2 and `@types/node` 20 → 22 (clears 2 critical and 1 moderate advisories in dev dependencies; `npm audit` reports 0). The Vitest configs are now `.mts`.
+
+### Verified (2026-12-09)
+- Checks: lint, typecheck, 233 unit tests, production build.
+- e2e: 49 passed, 4 skipped (they need Gemini or the staging migrations).
+- No key, SDK or prompt in the client bundle; no secrets in the git history.
+- Migrations: apply, re-apply, roll back and roll forward on a local rehearsal database.
+- Import parsing: 4–7 ms per resume (median).
+
+## [1.3.5] — 2026-12-09 (staging) — Salary and career insights
+
+No migration. Analysis reports from this version use report schema 2 and prompt `analysis-v2-2026-12-12`; older reports load unchanged.
+
+### Added
+- **Salary** page (`/salary`, in the top navigation) and a salary section on every analysis report: separate **Local market estimate** (Indonesia, by province, optional industry comparison) and **International market estimate** (United States or United Kingdom, national) cards. Role (27 job families, pre-filled from the resume title or the analysis), experience level, employment type, target country and relocation or remote work are chosen by the user.
+- **Official data only**, calculated in code (no AI, no network call when viewing):
+  - BPS Sakernas, average net monthly wage by province and occupation group (February 2026) and by industry (August 2025);
+  - US BLS OEWS national annual percentiles (May 2025);
+  - UK ONS ASHE Table 14.7a annual gross percentiles for full-time employees (2025 revised).
+
+  Every number shows its source and link, period, retrieval date, geography, occupation, currency, pay period, net/gross, population, licence, confidence and caveats.
+- **Insufficient data** instead of a number for other countries, contractors, unmatched roles and cells the source doesn't publish. US figures are never shown as a universal international salary.
+- **Currency conversion** to IDR with the ECB euro reference rates of 8 December 2026, cross-converted in code. The rate, its date and source are shown, labelled indicative.
+- **Freshness flags:** benchmarks older than 18 months (BPS) or 30 months (BLS, ONS) and exchange rates older than 14 days show a warning.
+- **Career positioning** in analysis reports, from the same AI call:
+  - what the resume shows today, with CV quotes;
+  - up to three possible next roles with the gaps to close;
+  - the missing context that would sharpen the guidance.
+
+  Labelled as guidance, not a prediction. Dropped when it can't be backed by quotes from the CV.
+- **What could strengthen market positioning?**: up to five concrete actions with reasons. AI text mentioning pay figures is removed (`salary_removed`).
+- Career and market positioning in the report PDF.
+- `npm run salary:refresh` (BLS, ECB, BPS) and `scripts/salary/ashe_extract.py` (ONS) to refresh the data by pull request; `docs/SALARY_DATA.md` documents the sources, licences, coverage gaps, refresh cadence and data owner.
+- Tests: data contract, estimates, insufficient data, conversion, freshness, role suggestion, grounded career guidance, old reports, salary cards in both languages, report order, PDF, and an e2e for the salary page (desktop and 375 px).
+
+### Changed
+- Navigation: **Resumes**, **Analysis**, **Salary**. On phones the top bar shows only the logo mark so the links fit at 375 px.
+- `/salary` is protected in the proxy.
+
+### Data coverage gaps
+Indonesia only by broad occupation group and only as an average (no range published). International: the US and UK nationally only; Singapore, Australia, Malaysia, Japan, Germany, the Netherlands, Canada and the UAE show insufficient data. No source splits pay by experience level or covers contractors.
+
+## [1.3.4] — 2026-12-09 (staging) — AI resume analysis
+
+Needs migration `20261211000000_v1_3_4_resume_analyses.sql` (new table; idempotent; rollback in its header) and the 1.3.2 AI quota migration. Without them the Analysis page says the feature isn't set up; nothing else changes.
+
+### Added
+- **Analysis** page (`/analysis`): a general AI review of one of your resumes or an uploaded PDF/DOCX, without a job description. Choose the report language (English or Indonesian); consent to send the text to Google Gemini is required. Also from *Analyze with AI* on each dashboard card.
+- **Rubric `rubric-v1-2026-12`** (Ordalincv's own, not an official ATS score): ATS compatibility 20 %, Professional summary 15 %, Work experience 20 %, Skills 10 %, Education and certifications 10 %, Grammar 10 %, Visual structure 10 %, Career positioning 5 %. The model scores each category with evidence or marks it not assessable; **the app computes the overall score** (weighted mean of assessable categories, coverage shown, no overall score below 60 % coverage). Labels: Excellent, Very good, Good, Needs improvement, Weak.
+- **Report** (`/analysis/[id]`): overall score, coverage and limitations, eight category scores with rationale, evidence, strengths, issues and recommendations, strengths and weaknesses, fact-preserving rewrites (missing numbers as `[placeholders]`; rewrites not grounded in the CV or adding numbers are removed), a prioritized action plan with links into the builder section, score definitions. Saved in `resume_analyses` (no raw CV text); reopening never calls the AI or uses quota; reports can be deleted.
+- **Report PDF** generated in the browser from the saved report, in the report's language, with date, rubric version, limitations and score definitions. Uses the standard Helvetica font: characters outside Western European text (e.g. emoji, arrows) are replaced.
+- **Quota:** 3 successful analyses per user per month (`AI_ANALYSIS_MONTHLY_LIMIT`), reserved atomically; failed runs are recorded but not charged; a repeated request returns the saved report.
+- Builder deep links: `/resume/<id>/edit?section=<type>` opens that section.
+- Tests: rubric, output validation, prompt rules, service flow (consent, quota, idempotency, commit-before-keep, ownership, upload deletion), report view in both languages, PDF in both languages, SQL RLS test, e2e for the page and a saved report.
+
+### Changed
+- App navigation shows **Resumes** and **Analysis**.
+- `/analysis` is protected in the proxy like the other signed-in pages.
+- The editor's loading text is translated.
+
+### Report schema
+`resume_analyses.report` (schema version 1): `overview`, `categories[8]` (`id`, `assessable`, `score|null`, `confidence`, `rationale`, `evidence[]`, `strengths[]`, `issues[]`, `recommendations[]`, `limitations`), `strengths[]`, `weaknesses[]`, `rewrites[]`, `actionPlan[]`, `limitations[]`, `checks[]`.
+
+## [1.3.3] — 2026-12-09 (staging) — English and Indonesian
+
+Needs migration `20261210000000_v1_3_3_locale_preferences.sql` (idempotent, additive; rollback in its header). Without it the app works in both languages, but the account doesn't remember the language and resumes stay English documents.
+
+### Added
+- **Bahasa Indonesia** for the whole app: landing page, login, dashboard, new-resume and import dialogs, import review, editor (navigation, sidebar, section forms, entries, drag and drop, ATS checks, writing tips), settings and error messages. English stays the default and the fallback.
+- **Language switch** on the landing page, the login page and in *Settings → Language*. Signed-in users' choice is saved to their account (`profiles.locale`) and restored at sign-in on any device.
+- **Static Indonesian landing page** at `/id`; visitors who chose Indonesian are sent there from `/`. `<html lang>` follows the page language.
+- **Resume document language** (`resumes.language`, English or Indonesian), chosen when creating or importing and in the editor's Document menu. It sets the default section titles and the words the document adds (Present/Sekarang, months, employment types, language levels) in the preview, PDF and DOCX. The app language never changes resume content; switching the resume language renames only sections that still have their default title.
+- Locale-aware dates, numbers and currency (`en-GB`, `id-ID`).
+- i18n checks in the unit suite: both languages have the same keys, the same `{placeholders}`, non-empty values and untranslated brand names; every key is used; client components never import the message files; formatting and document-language helpers.
+
+### Changed
+- Messages live in typed per-namespace dictionaries (`src/lib/i18n/messages/`). The server picks the language and sends the browser only that language's messages; landing and login copy never ships as client data.
+- Dashboard errors from server actions are shown as translated messages instead of raw error text.
+- The Google sign-in error shows our own sentence instead of the provider's English message.
+- Removed the unused `date-fns` dependency.
+
+### Not translated (by design)
+User-entered text; Ordalincv, Google, Gemini, LinkedIn, GitHub; PDF, DOCX, Word; A4, US Letter; ATS; fictional sample names in the landing demos.
+
+## [1.3.2] — 2026-12-09 (staging) — AI foundation and better import
+
+Needs migration `20261209000000_v1_3_2_ai_usage_and_import_review.sql` on the database (idempotent, additive; rollback in its header). Without it the app still works: import skips the review step and AI calls are refused.
+
+### Added
+- **Google Gemini as the AI provider** (server only, `@google/genai`): structured JSON output checked against the same Zod schema, explicit timeout, one bounded retry for rate limits and server errors, safety blocks and truncated answers handled as errors, logs with model, status, latency and token counts only (never resume text or the key). Default model `gemini-3.5-flash-lite`, configurable with `GEMINI_MODEL`.
+- **Review before saving:** after reading the file the user sees what was found, can correct personal details and the summary, untick entries to leave them out, and then creates the resume or cancels. Empty fields say "Not found in your file"; fields the AI marked as uncertain say "Please check". Nothing is saved until the user confirms; the original file is deleted before the review starts.
+- **Fair-use AI quotas** in a new `ai_usage` ledger: 5 AI imports and 3 AI analyses per user per month (only successes count), one AI task at a time, 10 attempts per day per user, 200 AI calls per day for the whole app. Reservations are atomic in the database (`reserve_ai_usage`, `finish_ai_usage`); users can read but not change their own rows. The import dialog shows the remaining AI imports and the reset date.
+- **Free-tier safety switch:** AI stays off in production until billing is enabled (`GEMINI_PAID_TIER=true`), because the Gemini free-tier terms forbid personal data. Elsewhere the free tier runs in test mode with a notice to use sample CVs only.
+- Synthetic CV corpus (`tests/fixtures/import/corpus`, 10 cases) with expected values, a unit test for the rule-based reader and `npm run eval:import` for a live accuracy check with Gemini.
+
+### Fixed
+- Rule-based import reader: `Title | Company` with `Date | City` no longer puts the city in the company; `Bachelor of Science in X` keeps degree and field apart; a third school is no longer merged into the second; certificate issuers after a comma are kept; a dated job written as one line in the header is imported as experience instead of becoming the professional title.
+
+### Changed
+- AI reading and OCR use Gemini instead of Claude (`ANTHROPIC_API_KEY` is no longer read; `@anthropic-ai/sdk` removed). The consent text names Google Gemini.
+- Import warnings are stored as codes so they can be translated (older text warnings still show).
+- Review jobs time out after 60 minutes (sweeper and the user's next import).
+
 ## [1.3.1] — 2026-12-06 (production) — Owner test fixes
 
 ### Fixed

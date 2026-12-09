@@ -61,11 +61,45 @@ Fixes and gaps found in the 2026-12-04 audit:
 ### V1.2.0 (in progress on staging; see PLANS.md §8)
 
 - **Two ways to create a resume.** "Create New Resume" asks: **Start from scratch** (six default sections) or **Import existing resume**.
-- **Import (PDF or DOCX, up to 10 MB and 10 pages).** The user picks or drops a file and may tick **"Use AI to read my resume"** (off by default). The privacy text says what is sent to Anthropic and that the original is deleted when the import ends, whether it succeeds or fails. The file goes straight from the browser to private storage. A progress list shows the step the server reports: Upload file, Check the file, Read the text, Read scanned pages (OCR, only for scanned PDFs), Find your information, Create your resume. Errors name the problem and what to do (password-protected, damaged, scanned without AI, too many pages, too large, wrong type, nothing found, too many imports in an hour).
-- **Hybrid reading:** a rule-based reader (English and Indonesian headings) always runs; with consent, Claude extracts structured data and reads scanned PDFs. Only text found in the file is kept: anything the AI returns that isn't in the file is dropped and the user is told. Nothing is translated, rewritten or guessed; missing data stays empty.
+- **Import (PDF or DOCX, up to 10 MB and 10 pages).** The user picks or drops a file and may tick **"Use AI to read my resume"** (off by default). The privacy text says what is sent to the AI provider (Google Gemini since 1.3.2) and that the original is deleted when the import ends, whether it succeeds or fails. The file goes straight from the browser to private storage. A progress list shows the step the server reports: Upload file, Check the file, Read the text, Read scanned pages (OCR, only for scanned PDFs), Find your information, Create your resume. Errors name the problem and what to do (password-protected, damaged, scanned without AI, too many pages, too large, wrong type, nothing found, too many imports in an hour).
+- **Hybrid reading:** a rule-based reader (English and Indonesian headings) always runs; with consent, the AI (Google Gemini since 1.3.2) extracts structured data and reads scanned PDFs. Only text found in the file is kept: anything the AI returns that isn't in the file is dropped and the user is told. Nothing is translated, rewritten or guessed; missing data stays empty.
 - **Review:** the new resume opens in the editor with a banner listing what to check (missing name or contact, entries without dates, OCR used, values left out) and confirming the original file was deleted. Everything is editable as usual.
 - **Writing tips:** a "Writing tips" button beside Professional Summary and in Work Experience opens a dialog with the formula, tips and examples for beginners and fresh graduates (detailed with each part marked, and concise). Summary: Professional Identity + Years/Scope of Experience + Core Expertise + Business/User Impact + Leadership. Work Experience: PRAQ, Problem + Role/Responsibility + Action + Qualitative Result. Examples are never inserted into the resume.
 - **Three-level drag and drop** (sections, entries, bullets) with mouse, touch and keyboard; autosave v2.
+
+### V1.3.2 (AI foundation and import review)
+
+- **Review before saving.** After the file is read, the dialog shows what was found: personal details and summary (editable), one line per entry with a checkbox to leave it out, skills count, warnings. Empty fields say "Not found in your file"; fields the AI marked as uncertain say "Please check: …". **Create resume** saves; **Cancel import** saves nothing. The original file is already deleted at this point. A review left open for 60 minutes expires.
+- **AI limits.** 5 AI imports and 3 AI analyses per user per calendar month (UTC; only successful runs count), one AI task at a time, 10 attempts per day. The import dialog shows "AI readings left this month: n of 5 (resets <date>)". When the limit is reached the file is still imported with basic reading and the user is told why.
+- **Free tier.** Without Gemini billing, AI is off in production; on staging and locally it runs in test mode: testers use sample CVs only. From 1.4.0 the app shows no free-tier notice to users (the owner's decision: users don't need to know the billing tier); production stays protected because AI is off there without `GEMINI_PAID_TIER=true`.
+
+### V1.3.5 (salary and career insights)
+
+- **Salary** (top navigation, and on every analysis report): a **Local market estimate** (Indonesia, by province, with an optional industry comparison) and an **International market estimate** (United States or United Kingdom, national), shown as separate cards. The user confirms the role (27 job families, pre-filled from the resume title or the analysis), experience level and employment type; for international, the target country and whether they'd relocate or work remotely from Indonesia.
+- **Numbers only from official statistics** (BPS Sakernas, US BLS OEWS, UK ONS ASHE), calculated in code; never from AI. Next to every number: source and link, data period and retrieval date, geography, benchmark occupation, currency, pay period, net or gross, population covered, licence, confidence and caveats. Indonesia shows an average (no range is published); the US and UK show the median, the middle 50 % and the 10th–90th percentile.
+- **Insufficient data** instead of a number when a country, role, employment type or cell isn't covered (other countries, contractors, suppressed cells). US figures are never shown as a universal international salary.
+- **Currency conversion** to IDR with a dated ECB reference rate, computed in code; the rate, its date and source are shown, and the conversion is labelled indicative (not a cost-of-living or market adjustment).
+- **Experience level** is context only: the sources don't split pay by experience, so the card gives a rule of thumb, never an adjusted number.
+- **Freshness:** stale benchmarks (older than the refresh window) and stale exchange rates (older than 14 days) show a warning. Sources, coverage and refresh cadence: [SALARY_DATA.md](SALARY_DATA.md).
+- **Career positioning** (analysis reports from 1.3.5, same AI call, no extra request): what the resume shows today, the CV quotes it is based on, up to three possible next roles with the gaps to close, and the context that would sharpen the guidance. Labelled as guidance, not a prediction; no promises of roles, promotions or pay. Kept only when backed by quotes found in the CV.
+- **What could strengthen market positioning?** Up to five concrete changes, each with a reason. AI text that mentions pay figures is removed.
+- Reports saved before 1.3.5 show the salary cards and a note to run a new analysis for career guidance. The report PDF includes career positioning and market positioning; it doesn't include salary estimates.
+
+### V1.3.4 (AI resume analysis)
+
+- **Analysis** (top navigation, or *Analyze with AI* on a resume card): a general review of one of the user's resumes or an uploaded PDF/DOCX (up to 10 MB). No job description. The user picks the report language (English or Indonesian) and must tick consent to send the text to Google Gemini. 3 successful analyses per month (`AI_ANALYSIS_MONTHLY_LIMIT`); failures aren't counted.
+- **Report:** overall score and label, assessment coverage and limitations, eight category scores with rationale, evidence, strengths, issues and recommendations, overall strengths and weaknesses, fact-preserving rewrites (missing numbers as `[placeholders]`), a prioritized action plan, links to the matching builder section (resume sources), and score label definitions. Ordalincv's own rubric: never presented as an official ATS score or a hiring guarantee.
+- **History:** saved reports are listed newest first; opening one reads the database only (no AI, no quota). Reports can be deleted. **Download PDF** builds a print-friendly PDF from the saved report in the report's language (standard Helvetica font; characters outside Western European text are replaced).
+- Score labels: 90–100 Excellent, 80–89 Very good, 70–79 Good, 60–69 Needs improvement, 0–59 Weak.
+- Not available when AI is off (no key, kill switch, free tier in production) or before the 1.3.4 migration; the page says so.
+
+### V1.3.3 (English and Indonesian)
+
+- **App language:** English (default and fallback) or Bahasa Indonesia. Switch on the landing page header, the login page, or *Settings → Language*. Signed in, the choice is saved to the account (`profiles.locale`) and follows the user to other devices at the next sign-in; signed out, it is remembered on the device (cookie `ordalincv-locale`).
+- **Landing page** is static in both languages: `/` (English) and `/id` (Indonesian). Visitors who chose Indonesian are sent from `/` to `/id`; `/id` is never redirected. `<html lang>` follows the page.
+- **Resume language is separate:** each resume has its own document language (English or Indonesian), chosen when creating or importing and in the editor's Document menu. The app language never changes resume content. Switching the resume language renames only sections that still have their default title, and changes the words the document adds (Present/Sekarang, month names, employment types, language levels).
+- **Not translated:** user text, brand and product names (Ordalincv, Google, Gemini, LinkedIn, GitHub), file formats (PDF, DOCX, Word), paper sizes (A4, US Letter), the ATS abbreviation, and fictional sample names in demos.
+- Dates, numbers and money use the app language's format (`en-GB`, `id-ID`).
 
 ### V1.2.2 (design refresh; see docs/version 1.2.2/)
 
@@ -77,18 +111,21 @@ Fixes and gaps found in the 2026-12-04 audit:
 
 ### Out of scope (V1.x)
 
-Multiple visual templates, AI writing (generating or rewriting resume text), public share links, cover letters, payments, team accounts, import from LinkedIn.
+Multiple visual templates, AI writing into the resume (analysis rewrites are suggestions the user copies; nothing is written automatically), public share links, cover letters, payments, team accounts, import from LinkedIn.
 
 ## 4. Routes
 
 | Route | Purpose | Auth | Rendering |
 |---|---|---|---|
-| `/` | Landing page | Public | Static |
-| `/login` | Google sign-in; logo links to `/` | Public; signed-in users are redirected to `/dashboard` | Static |
+| `/` | Landing page (English) | Public | Static |
+| `/id` | Landing page (Indonesian) | Public | Static |
+| `/login` | Google sign-in in the visitor's language; logo links to the landing page in that language | Public; signed-in users are redirected to `/dashboard` | Dynamic (reads the language cookie) |
 | `/auth/callback` | OAuth code exchange | Public | Dynamic route handler |
 | `/dashboard` | Resume list and management | Required | Partial prerender |
 | `/resume/[id]/edit` | Builder | Required, owner only | Partial prerender |
-| `/settings` | Profile and sign out | Required | Partial prerender |
+| `/settings` | Profile, appearance, language, AI usage, sign out | Required | Partial prerender |
+| `/analysis` | New AI analysis and saved reports | Required | Partial prerender |
+| `/analysis/[id]` | One saved report (no AI call), PDF, delete | Required, owner only | Partial prerender |
 | `/resume/new` | **Remove in V1.1** (creates data on GET, see finding F7) | Required | — |
 
 Unauthenticated access to a protected route redirects to `/login` (in `src/proxy.ts` and again in the `(auth)` layout). Sign out does a full page load to `/`.

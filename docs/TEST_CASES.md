@@ -1,11 +1,22 @@
 # ResumeATS — Test Cases
 
-> Last updated: 2026-12-06
+> Last updated: 2026-12-09
 > Related: [PRODUCT_SPEC.md](PRODUCT_SPEC.md) · [PLANS.md](PLANS.md) · [DATA_MODEL.md](DATA_MODEL.md) · [STAGING_SETUP.md](STAGING_SETUP.md)
 >
 > All E, S and SQL tests run against **staging** (Vercel Preview or localhost), never production. Production checks are read-only.
 
-## Automated suites (last full run 2026-12-06, 1.2.2: 100 unit, 28 browser passed, 1 skipped)
+## Automated suites (last full run 2026-12-09, 1.4.0: 233 unit; browser 55 tests)
+
+1.4.0 run on 2026-12-09: see the release regression matrix below.
+
+1.3.5 run on 2026-12-09: `npm test` 233/233 (24 files) · lint, typecheck, build ✅ (no prompt, SDK or key name in `.next/static`; salary data chunk 36 KB uncompressed) · `npm run test:e2e` 47 passed, 4 skipped (OCR and both review-step tests need AI or the 1.3.2 migration; the saved-report test needs the 1.3.4 migration). Real bug found and fixed: with a third nav link the top bar overflowed at 375 px; phones now show only the logo mark.
+
+1.3.4 run on 2026-12-09: `npm test` 200/200 (24 files) · lint, typecheck, build ✅ (no prompt, SDK or key name in `.next/static`) · `npm run test:e2e` 44 passed, 1 failed, 3 skipped. The failure was the saved-report test not skipping on a missing table: a HEAD request returns no error code. Fixed in the test, in the service's table check and in the quota count (`usage.ts`); rerun: page test ✅, saved-report test skipped until the 1.3.4 migration is on staging. Both import tests passed again (hourly limit reset). SQL: all five migrations apply in order on a local rehearsal database, 1.3.3 and 1.3.4 apply twice, `ai_usage_quota.sql` and `resume_analyses_rls.sql` PASS.
+
+1.3.3 run on 2026-12-09: `npm test` 163/163 (19 files) · lint, typecheck, build ✅ · `npm run test:e2e` first run 31 passed, 4 failed, 3 skipped. Real bug found and fixed: `<html lang>` didn't follow an in-app language switch (`HtmlLang`). The others were staging network errors (`fetch failed`) and a count race in `empty-resume.spec.ts` (fixed: it now checks its own resume). After the fixes: all public tests pass on desktop and phone (L5, L6, L13), signed-in editor, phone builder, language (L7), theme and empty-resume pass. The DOCX/PDF import tests last passed in the first run; the rerun got `429` because the test user hit the import limit (10 per hour) after three runs. Rerun pending.
+
+1.3.2 run on 2026-12-09: `npm test` 143/143 (18 files) · `npm run test:e2e` 28 passed, 2 failed (landing smoke test still expected the old "CV" headline; test updated, rerun 16/16 passed), 3 skipped (OCR without `E2E_AI=1`; both review-step tests because the staging database doesn't have the 1.3.2 migration yet) · lint, typecheck, build ✅ · `npm run eval:import` skipped (no `GEMINI_API_KEY`).
+
 
 | Command | What runs | Result |
 |---|---|---|
@@ -241,7 +252,7 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 |---|---|---|---|---|
 | IM1 **P0** | Import a text PDF | Resume created; name, contact, jobs (dates, bullets in order), education, skills, certifications, languages filled; editor shows the review banner | U/E | ✅ unit (`import-extraction`, `import-pipeline`) · ✅ e2e (staging DB, 2026-12-05) |
 | IM2 **P0** | Import a DOCX (Indonesian headings) | Same; text kept in its original language | U/E | ✅ unit · ✅ e2e (staging DB, 2026-12-05) |
-| IM3 **P0** | Scanned PDF, AI reading allowed | Detected as scanned → OCR step → resume created; review says OCR was used | U/E | ✅ unit (OCR adapter mocked) · ⏳ e2e with `ANTHROPIC_API_KEY` (`E2E_AI=1`) |
+| IM3 **P0** | Scanned PDF, AI reading allowed | Detected as scanned → OCR step → resume created; review says OCR was used | U/E | ✅ unit (OCR adapter mocked) · ⏳ e2e with `GEMINI_API_KEY` (`E2E_AI=1`) |
 | IM4 **P0** | Scanned PDF, AI reading not allowed | Refused with a clear message; nothing sent to AI; file deleted | U/E | ✅ unit · ✅ e2e (staging DB, 2026-12-05) |
 | IM5 **P0** | AI output with values not in the file | Removed (grounding check); user told how many | U | ✅ |
 | IM6 **P0** | No consent | AI and OCR are never called | U | ✅ |
@@ -265,6 +276,129 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 | IM20 | Two-column PDF (right-aligned dates/cities, drawn bullets, combined heading, projects inside one job) | Company/city separated, bullets kept as items, client projects stay in their job, volunteer section recognised, "Name by Issuer" split | U | ✅ |
 | IM21 | Import database update missing | "Import isn't set up on this server yet" instead of a generic error; only the error code is logged | U | ✅ |
 | IM19 | Extraction quality on real resumes | ≥ 90 % of name/contact/job fields correct on 10 owner-provided resumes | M | ⏳ Phase 8 |
+
+## AI foundation and import review (1.3.2)
+
+| ID | Scenario | Expected | Level | Status |
+|---|---|---|---|---|
+| AI1 **P0** | Gemini returns valid JSON | Parsed and checked with the Zod schema; usage (tokens, latency, cost) returned | U | ✅ `ai-gemini.test.ts` |
+| AI2 **P0** | Gemini returns invalid JSON, wrong shape, safety block or a truncated answer | `invalid_output`, `blocked` or `truncated` error; nothing used | U | ✅ |
+| AI3 | 429 / 5xx | One retry after a short wait, then `rate_limited` / `unavailable` | U | ✅ |
+| AI4 | Request runs past the timeout | Aborted, `timeout` | U | ✅ |
+| AI5 **P0** | Logs | Only event, feature, model, status, latency and token counts; never the key or resume text | U | ✅ |
+| AI6 **P0** | Key in the browser | No `GEMINI_API_KEY`, Gemini endpoint or SDK in `.next/static` | Build | ✅ grep after `npm run build` (2026-12-09) |
+| AI7 **P0** | Free tier in production | AI off unless `GEMINI_PAID_TIER=true`; test mode elsewhere | U | ✅ |
+| AI8 | Live accuracy on the synthetic corpus | Name, email, phone, job count and school count match `expected.json`; nothing outside the file | Eval | ⛔ needs `GEMINI_API_KEY` (`npm run eval:import`) |
+| Q1 **P0** | Monthly quota | 6th AI import in a month is refused (`quota_exceeded`); only successes count | U/S | ✅ unit · ✅ SQL on local rehearsal DB · ⏳ staging |
+| Q2 **P0** | Concurrency | Second AI task while one is running → `busy` | S | ✅ SQL (rehearsal) · ⏳ staging |
+| Q3 **P0** | Idempotency | Same request key → `duplicate`, no second charge; OCR + extraction of one import count once | U/S | ✅ unit (one use per import) · ✅ SQL (rehearsal) |
+| Q4 **P0** | Users can't change the ledger | Direct insert/update/delete on `ai_usage` denied; select shows own rows only | S | ✅ SQL (rehearsal) · ⏳ staging |
+| Q5 **P0** | Success commit lost | AI output discarded, basic reading used | U | ✅ |
+| Q6 | Daily attempt cap and global daily cap | `daily_limit` / `global_limit`; import falls back to basic reading with a warning (same path as Q1) | S | ✅ SQL (rehearsal) |
+| Q7 | Stale reservation (crash) | Expired after 10 minutes, user not blocked | S | ✅ SQL (rehearsal) |
+| IR1 **P0** | Review step | After reading, the dialog shows found values; nothing saved yet; original already deleted | U/E | ✅ unit · ⏳ e2e skipped until the migration is on staging |
+| IR2 **P0** | Corrections and left-out entries | Edited personal fields and summary saved; unticked entries not created | U/E | ✅ unit · ⏳ e2e (same) |
+| IR3 **P0** | Cancel | No resume; job `failed` / `cancelled`; temporary data cleared | U/E | ✅ unit · ⏳ e2e (same) |
+| IR4 | Review left open | Failed after 60 minutes (own sweep and sweeper) | U | ✅ |
+| IR5 **P0** | Database without the 1.3.2 migration | Review skipped, resume created directly; AI refused with a warning | U/E | ✅ unit · ✅ e2e (staging, 2026-12-09) |
+| IR6 | Another user's job | Not found; can't read, advance, confirm or cancel it | U | ✅ |
+| HX1 | `Title \| Company` + `Date \| City` | City not put in company | U | ✅ `import-corpus.test.ts` |
+| HX2 | `Bachelor of Science in X` | Degree and field separated | U | ✅ |
+| HX3 | Three schools | Three education entries | U | ✅ |
+| HX4 | `Certificate, Issuer` | Issuer kept | U | ✅ |
+| HX5 | Dated one-line job in the header | Imported as experience, not as the professional title | U | ✅ |
+| HX6 | Two-column CV read as text | Jobs from both columns | Eval | ⛔ rule-based reader can't do it; needs AI (AI8) |
+
+## Release regression matrix (1.4.0)
+
+The 1.4.0 checklist (owner package, doc 08 §1) mapped to the tests that cover it.
+
+| ID | Area | Covered by | Status |
+|---|---|---|---|
+| REL1 | Sign-in, session persistence | Signed-in e2e (password sign-in, cookies, reload in `editor.spec.ts`); Google sign-in and sign-up | ✅ e2e · M Google |
+| REL2 | Sign-out | Full page load to `/`, no state kept (code review). Not automated: it signs out every session of the test user and would break parallel tests | M |
+| REL3 | Landing locale selection | `smoke.spec.ts` (switch to `/id` and back, `/id` not redirected, `lang`) | ✅ |
+| REL4 | Dashboard locale preference | `language.spec.ts`; account storage needs the 1.3.3 migration | ✅ device · ⏳ account (migration) |
+| REL5 | Create, edit, save a resume | `editor.spec.ts`, `mobile.spec.ts`, autosave unit tests | ✅ |
+| REL6 | Upload PDF/DOCX, extraction | `import.spec.ts` (DOCX, text PDF, original deleted), `import-pipeline`, `import-extraction`, `import-corpus` | ✅ |
+| REL7 | Review step | `import-pipeline` (unit); e2e review tests | ✅ unit · ⏳ e2e (1.3.2 migration) |
+| REL8 | AI Auto Fill, complete and incomplete CV | Fake-provider unit tests, grounding, synthetic corpus (rule-based); live eval | ✅ unit · ⛔ live (`GEMINI_API_KEY`) |
+| REL9 | Malformed, unsupported, oversized, too many pages | `import-pipeline`, `import-extraction`, `import.spec.ts` (unsupported) | ✅ |
+| REL10 | Quota reached and reset | `analysis.test.ts`, `import-pipeline`, `ai_usage_quota.sql` Q6–Q9, Q17–Q19 | ✅ unit · ✅ SQL rehearsal · ⏳ staging |
+| REL11 | Duplicate submission | `analysis.test.ts` (same request id → same report, no charge), `ai_usage_quota.sql` Q3 | ✅ |
+| REL12 | Provider timeout, 429, 5xx, invalid output, safety block | `ai-gemini.test.ts` (fake client), `analysis.test.ts` (invalid output not charged) | ✅ fake · ⛔ live |
+| REL13 | Analysis without job description; category scores; deterministic overall | AN1–AN4, AN12 | ✅ |
+| REL14 | Insufficient evidence | AN2 (not assessable), < 60 % coverage → no overall; SAL10 (career guidance) | ✅ |
+| REL15 | Report persistence, history, reopen without AI | AN9; AN15 e2e | ✅ unit · ⏳ e2e (1.3.4 migration) |
+| REL16 | PDF in English and Indonesian | AN13 | ✅ |
+| REL17 | Report deletion and ownership | AN8 (unit + `resume_analyses_rls.sql`) | ✅ unit · ✅ SQL rehearsal · ⏳ staging |
+| REL18 | Local and international salary | SAL3, SAL4, SAL13, SAL14 | ✅ |
+| REL19 | Missing or stale benchmark | SAL5, SAL7 | ✅ |
+| REL20 | Currency conversion source and date | SAL6 | ✅ |
+| REL21 | Responsive phone, tablet, desktop | `responsive.spec.ts` (dashboard, analysis, salary, settings at 375, 768, 1280 px, English and Indonesian), `mobile.spec.ts`, public width checks | ✅ |
+| REL22 | Security headers | `smoke.spec.ts` (pages and API) | ✅ |
+| REL23 | Secrets and bundle | Build output grep (no key name, SDK or prompt); git history pattern scan; `no-admin-key.test.ts` | ✅ |
+
+## Salary and career insights (1.3.5)
+
+| ID | Scenario | Expected | Level | Status |
+|---|---|---|---|---|
+| SAL1 **P0** | Benchmark data contract | Every source records name, URL, licence, period, reference and retrieval dates, currency, pay period, basis and population; every mapped occupation exists; percentiles ordered; 38 provinces + national; 17 industries | U | ✅ `salary.test.ts` |
+| SAL2 **P0** | No AI, no network | Salary code imports no AI module and makes no `fetch`; viewing estimates sends no AI request | U · E | ✅ unit · ✅ `salary.spec.ts` |
+| SAL3 **P0** | Local estimate | Indonesia: the published BPS average for the occupation group and province, net monthly IDR, with caveats; industry average as context | U | ✅ |
+| SAL4 **P0** | International estimate | US and UK: published annual percentiles, monthly equivalent (÷ 12), suppressed percentiles `null` and flagged; remote arrangement adds the "not a remote-hire rate" caveat | U | ✅ |
+| SAL5 **P0** | Insufficient data | No role, another local country, unsupported target countries (never US numbers), contractors, no matching occupation, cells BPS didn't publish → `insufficient_data`, no number | U · C | ✅ |
+| SAL6 **P0** | Currency conversion | Cross rates through the ECB EUR snapshot, deterministic; the rate, date, source and "indicative" note shown | U · C | ✅ |
+| SAL7 | Freshness | Benchmarks stale after 18 (BPS) or 30 months (BLS, ONS), rates after 14 days; stale data shows a warning | U · C | ✅ |
+| SAL8 | Traceability | Every available estimate for every family, province and country has a source URL and date | U | ✅ |
+| SAL9 | Role suggestion | Resume titles in English and Indonesian map to the most specific job family; unknown titles → none (user picks) | U | ✅ |
+| SAL10 **P0** | Career positioning grounded | Evidence quotes not found in the CV are dropped; no evidence → no guidance (`career_no_evidence`); next roles and market advice with pay figures removed (`salary_removed`); job family must be a listed id | U | ✅ |
+| SAL11 | Old reports | Reports saved before 1.3.5 (schema 1) load and say "Run a new analysis" for career guidance | U · C · E | ✅ unit and component · ⏳ e2e skipped until the 1.3.4 migration is on staging |
+| SAL12 | Report page | Local, international, career and market sections in this order; guidance labelled "not a prediction"; AI job family pre-selects the role | C | ✅ `analysis-report-view.test.tsx` |
+| SAL13 | Salary cards | Numbers, sources and links, conversion, caveats; English and Indonesian | C | ✅ `salary-insights.test.tsx` |
+| SAL14 | Salary page on staging | Nav link, role choice, BPS / BLS / ONS sources, Singapore → insufficient data, province change, no sideways scroll at 1440 and 375 px; signed-out visit redirects | E | ✅ 2026-12-09 |
+| SAL15 | Live career guidance quality | Grounded, non-guaranteeing guidance on the synthetic corpus | Eval | ⛔ needs `GEMINI_API_KEY` |
+
+## AI resume analysis (1.3.4)
+
+| ID | Scenario | Expected | Level | Status |
+|---|---|---|---|---|
+| AN1 **P0** | Rubric | Weights add to 100; all assessable → Σ(score × weight)/100; unassessable left out and rescaled; < 60 % coverage → no overall; bands at edges | U | ✅ `analysis.test.ts` |
+| AN2 **P0** | Model output is untrusted | Out-of-range scores and unknown categories rejected; an `overall` field from the model ignored; missing categories and scores without evidence → not assessable; control/bidi characters removed | U | ✅ |
+| AN3 **P0** | Fact-preserving rewrites | Rewrites whose original isn't in the CV, or that add numbers, are removed; `[placeholders]` allowed | U | ✅ |
+| AN4 **P0** | Prompt | Report language; no overall score; no protected characteristics; CV wrapped as data, `</resume>` stripped; length cap | U | ✅ |
+| AN5 **P0** | Consent | Request without consent refused (`consent_required`) | U | ✅ |
+| AN6 **P0** | Quota | 4th analysis in a month refused without an AI call; failures (invalid output, failed save) not charged; duplicate request returns the saved report with no second charge | U · S | ✅ unit · ✅ SQL rehearsal (`ai_usage_quota.sql`) |
+| AN7 **P0** | Commit before keeping output | If the quota commit fails, the saved report is deleted | U | ✅ |
+| AN8 **P0** | Ownership | Another user's resume → `not_found` (no AI call); another user's report can't be read or deleted; can't insert for another user or link their resume; no updates; anon nothing | U · S | ✅ unit · ✅ `resume_analyses_rls.sql` on local rehearsal (2026-12-09) · ⏳ staging |
+| AN9 **P0** | Reopen without AI | Opening and listing reports makes no AI call and uses no quota | U | ✅ |
+| AN10 **P0** | Uploaded file | Read, deleted and verified before the AI call; deletion failure stops before AI; deleted even when the request stops early; wrong content type and scanned PDFs refused | U | ✅ |
+| AN11 | No raw CV text stored | The saved row has no CV text beyond short evidence quotes; hidden sections aren't sent | U | ✅ |
+| AN12 | Report page | Every required section; plain-text rendering (no HTML); builder links only for resume sources; "no overall score" state; Indonesian chrome | C | ✅ `analysis-report-view.test.tsx` |
+| AN13 | PDF | PDF in English and Indonesian with the report's labels and rubric version; unsupported characters replaced; from 1.3.5 also career and market positioning | U | ✅ `analysis-pdf.test.ts` |
+| AN14 | Analysis page on staging | Nav link; form or a clear "not available" notice; consent needed before the button works; signed-out visit redirects; fits 375 px in both languages; "How it works" panel; no free-tier notice | E | ✅ 2026-12-09 |
+| AN15 | Saved report on staging | Opens, 8 categories, PDF downloads, delete works; "saved under Your reports" note | E | ✅ 2026-12-09 |
+| AN16 | Live analysis quality | Grounded feedback on the synthetic corpus | Eval | ✅ 2026-12-09 `analysis-ai.eval.test.ts` (en, id) |
+| AN17 | Live analysis end to end | Upload a fictional CV → quota → Gemini → save → report opens (`E2E_AI=1`) | E | ✅ 2026-12-09, after adding the fallback model (main model returned 503 to every request) |
+| AI8 | Fallback model | 503/429 twice on the main model → fallback model; at most 4 attempts; `none` turns it off | U | ✅ `ai-gemini.test.ts` |
+
+## English and Indonesian (1.3.3)
+
+| ID | Scenario | Expected | Level | Status |
+|---|---|---|---|---|
+| L1 **P0** | Translation completeness | Indonesian has exactly the English keys; every value non-empty; same `{placeholders}`; plurals carry `{count}` | U + TypeScript | ✅ `i18n.test.ts` (and `Messages<typeof en>` makes a missing key a compile error) |
+| L2 | Unused keys | Every message key is read somewhere in `src` (keys picked by a runtime value are listed as dynamic) | U | ✅ |
+| L3 **P0** | Messages stay on the server | No client component imports the message files or the dictionary; landing/login copy and the other language not in `.next/static` | U + Build | ✅ unit · ✅ grep after `npm run build` (2026-12-09) |
+| L4 **P0** | English default and fallback | No cookie or an unknown value → English; `/` is English | U/E | ✅ |
+| L5 **P0** | Landing switch (signed out) | Choosing Bahasa Indonesia opens `/id`, `<html lang="id">`; `/` then redirects to `/id`; login is in Indonesian; back to English opens `/` | E | ✅ desktop + phone (2026-12-09) |
+| L6 | `/id` without a saved choice | Indonesian, never redirected | E | ✅ |
+| L7 **P0** | Settings switch (signed in) | Settings → Language translates the app at once; dashboard in Indonesian; saved to `profiles.locale` | E | ✅ app switch · ⏳ account save needs the 1.3.3 migration on staging (`PGRST204` until then) |
+| L8 **P0** | Preference survives login | Sign-in copies `profiles.locale` into the cookie, or saves the device cookie to an empty profile | M | ⏳ needs the 1.3.3 migration on staging |
+| L9 **P0** | App language never changes resume content | Switching the app language leaves titles, entries and section titles unchanged | U/E | ✅ (the app language is not read by the store, preview or exports) |
+| L10 **P0** | Resume language | New/imported resume gets the chosen language; default section titles and document words (Present, months, employment types, levels) follow it in preview, PDF and DOCX; stored values stay English | U | ✅ `i18n.test.ts` |
+| L11 | Changing the resume language | Renames only sections that still have a default title in some language | U | ✅ |
+| L12 | Locale formatting | Numbers, IDR currency and dates in `en-GB` / `id-ID` | U | ✅ |
+| L13 | Indonesian labels on a phone | Header, buttons and forms fit at 390 px | M/E | ✅ `/`, `/id`, `/login` (Indonesian) have no sideways scroll on Pixel 7 · signed-in phone builder ✅ in English |
 
 ## Themes and design refresh (1.2.2)
 

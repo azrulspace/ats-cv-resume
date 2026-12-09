@@ -6,11 +6,11 @@
 const INK = '#171717';
 
 /** Hero: a resume sheet being structured, with alignment marks and a folded corner revealing a blueprint grid. */
-export function StructuredPage({ className }: { className?: string }) {
+export function StructuredPage({ className, title, desc }: { className?: string; title: string; desc: string }) {
   return (
     <svg viewBox="0 0 420 480" className={className} role="img" aria-labelledby="hero-art-title hero-art-desc">
-      <title id="hero-art-title">A CV page taking shape</title>
-      <desc id="hero-art-desc">A white sheet with a name, section headings and text lines, alignment marks around it, and a folded corner that reveals a blue engineering grid.</desc>
+      <title id="hero-art-title">{title}</title>
+      <desc id="hero-art-desc">{desc}</desc>
       <defs>
         <linearGradient id="bp-fill" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#52aeff" />
@@ -79,11 +79,10 @@ export function StructuredPage({ className }: { className?: string }) {
 }
 
 /** Trust chapter: upload → read → resume created → original deleted. Drawn for the dark inset. */
-export function FileLifecycle({ className }: { className?: string }) {
-  const steps = ['Upload', 'Read', 'Resume created', 'Original deleted'];
+export function FileLifecycle({ className, title, steps }: { className?: string; title: string; steps: readonly string[] }) {
   return (
     <svg viewBox="0 0 320 300" className={className} role="img" aria-labelledby="life-title">
-      <title id="life-title">An uploaded file is read, turned into your resume, and then deleted.</title>
+      <title id="life-title">{title}</title>
       <path d="M40 40V256" stroke="#2e2e2e" strokeWidth="1" />
       <path d="M40 40V184" stroke="#ededed" strokeWidth="1" />
       {steps.map((label, i) => {

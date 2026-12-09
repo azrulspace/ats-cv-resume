@@ -7,7 +7,8 @@ import { moveItem } from '@/lib/listOps';
 import type { ResumeEntry, ResumeSection } from '@/types/resume';
 import { SortableList } from '../dnd/SortableList';
 import EntryCard from './EntryCard';
-import { entryMeta as defaultMeta } from '@/lib/entryMeta';
+import { entryMeta as defaultMeta, type MetaWords } from '@/lib/entryMeta';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 /**
  * The sortable list of entries for one section, as an accordion: one card open at a time
@@ -27,6 +28,12 @@ export default function EntryList({
   children: (entry: ResumeEntry) => ReactNode;
 }) {
   const { reorderEntries, addEntry, removeEntry, setSaveStatus } = useResumeStore();
+  const { t, f, plural, locale } = useI18n();
+  const words: MetaWords = {
+    lang: locale,
+    bullets: n => plural(n, t.editor.entries.bullets),
+    degreeIn: (degree, field) => f(t.editor.entries.degreeIn, { degree, field }),
+  };
   const ids = section.entries.map(e => e.id);
   const [openId, setOpenId] = useState<string | null>(() => (section.entries.length === 1 ? section.entries[0].id : null));
   // Entry ids seen so far: an id that wasn't there before was just added, so open it and focus it.
@@ -70,7 +77,7 @@ export default function EntryList({
 
   const describe = (id: string) => {
     const entry = section.entries.find(e => e.id === id);
-    return `${section.title}: ${(entry && entryLabel(entry)) || 'untitled entry'}`;
+    return f(t.editor.entries.describe, { section: section.title, label: (entry && entryLabel(entry)) || t.editor.entries.untitledEntry });
   };
 
   return (
@@ -81,7 +88,7 @@ export default function EntryList({
             key={entry.id}
             entry={entry}
             label={entryLabel(entry)}
-            meta={entryMeta ? entryMeta(entry) : defaultMeta(section.section_type, entry)}
+            meta={entryMeta ? entryMeta(entry) : defaultMeta(section.section_type, entry, words)}
             canDrag={section.entries.length > 1}
             expanded={openId === entry.id}
             autoFocus={focusId === entry.id}

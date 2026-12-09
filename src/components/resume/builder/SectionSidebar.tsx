@@ -9,6 +9,7 @@ import { DragHandle, SortableList, useSortableItem } from '../dnd/SortableList';
 import { CheckCircle2Icon, CircleIcon, EyeIcon, EyeOffIcon, LockIcon } from 'lucide-react';
 import type { Resume, ResumeSection } from '@/types/resume';
 import { cn } from '@/lib/utils';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 const isPinned = (s: ResumeSection) => s.section_type === 'personal_info';
 
@@ -29,6 +30,7 @@ export default function SectionSidebar({
   onSelected?: () => void;
 }) {
   const { activeSectionId, setActiveSectionId, reorderSections, updateSection, setSaveStatus } = useResumeStore();
+  const { t, f } = useI18n();
 
   const move = async (from: number, to: number) => {
     // Personal Information always stays first, whatever is dropped above it.
@@ -40,16 +42,16 @@ export default function SectionSidebar({
     setSaveStatus(results.every(Boolean) ? 'saved' : 'error');
   };
 
-  const describe = (id: string) => `section ${resume.sections.find(s => s.id === id)?.title ?? ''}`;
+  const describe = (id: string) => f(t.editor.sidebar.describe, { title: resume.sections.find(s => s.id === id)?.title ?? '' });
 
   return (
     <div className={cn('flex shrink-0 flex-col bg-background', className)}>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {showHeading && (
-          <div className="px-4 pb-2 pt-4 text-[11px] font-medium uppercase tracking-[0.08em] text-text-tertiary">Sections</div>
+          <div className="px-4 pb-2 pt-4 text-[11px] font-medium uppercase tracking-[0.08em] text-text-tertiary">{t.editor.sidebar.heading}</div>
         )}
         <SortableList ids={resume.sections.map(s => s.id)} onMove={move} describe={describe}>
-          <nav aria-label="Resume sections" className="flex flex-col gap-0.5 px-2 pb-2">
+          <nav aria-label={t.editor.sidebar.nav} className="flex flex-col gap-0.5 px-2 pb-2">
             {resume.sections.map(section => (
               <SortableSectionItem
                 key={section.id}
@@ -80,6 +82,8 @@ function SortableSectionItem({
   onSelect: () => void;
   onToggleVisible: () => void;
 }) {
+  const { t, f, plural } = useI18n();
+  const sb = t.editor.sidebar;
   const locked = isPinned(section);
   const { setNodeRef, style, isDragging, handleProps } = useSortableItem(section.id, { disabled: locked });
   const filled = isSectionFilled(section);
@@ -101,7 +105,7 @@ function SortableSectionItem({
       {/* One 16 px slot for every row, so all names line up. */}
       <span className="relative flex size-4 shrink-0 items-center justify-center pointer-coarse:size-8">
         {locked ? (
-          <LockIcon className="size-3.5 text-text-tertiary" aria-label="Always first" />
+          <LockIcon className="size-3.5 text-text-tertiary" aria-label={sb.locked} />
         ) : (
           <>
             {/* Idle: whether the section has content. Hover or focus: the drag handle. Touch: always the handle. */}
@@ -115,13 +119,13 @@ function SortableSectionItem({
             </span>
             <DragHandle
               handleProps={handleProps}
-              label={`Reorder section ${section.title}`}
+              label={f(sb.reorder, { title: section.title })}
               className="absolute inset-0 flex items-center justify-center p-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:p-0 pointer-coarse:opacity-100"
             />
           </>
         )}
       </span>
-      <span className="sr-only">{filled ? 'Completed:' : 'Not filled yet:'}</span>
+      <span className="sr-only">{filled ? sb.completed : sb.notFilled}</span>
 
       <button
         type="button"
@@ -133,7 +137,7 @@ function SortableSectionItem({
       </button>
 
       {count !== null && count > 0 && (
-        <span className="shrink-0 text-xs tabular-nums text-text-tertiary" aria-label={`${count} ${count === 1 ? 'item' : 'items'}`}>{count}</span>
+        <span className="shrink-0 text-xs tabular-nums text-text-tertiary" aria-label={plural(count, sb.items)}>{count}</span>
       )}
 
       {!locked && (
@@ -145,7 +149,7 @@ function SortableSectionItem({
             'shrink-0 rounded-sm pointer-coarse:p-2 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
             !section.is_visible && 'pointer-fine:opacity-100',
           )}
-          aria-label={section.is_visible ? `Hide ${section.title} from the resume` : `Show ${section.title} on the resume`}
+          aria-label={f(section.is_visible ? sb.hideSection : sb.show, { title: section.title })}
           aria-pressed={!section.is_visible}
         >
           {section.is_visible

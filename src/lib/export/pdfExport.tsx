@@ -23,7 +23,9 @@ import type {
   CustomEntryContent,
 } from '@/types/resume';
 import { getResumePdfFont } from '@/lib/fonts';
-import { getPersonalInfo, getVisibleSections, formatDateRange } from '@/lib/resumeHelpers';
+import { getPersonalInfo, getVisibleSections, formatDateRange as formatRange } from '@/lib/resumeHelpers';
+import { DocLangContext, useDocLang } from '@/components/resume/preview/docLang';
+import { degreeLine, displayMonth, docWords, valueLabel } from '@/lib/i18n/document';
 import { DOC, contactLines } from './documentLayout';
 
 // Never split words with hyphens ("develop-ment"): wrap whole words, as the preview does.
@@ -217,6 +219,7 @@ function PdfLineSection({ title, lines, styles }: { title: string; lines: React.
 
 function PdfSectionRenderer({ section, styles }: { section: ResumeSection; styles: Styles }) {
   const type = section.section_type;
+  const lang = useDocLang();
   const bold = getFontBold(styles.page.fontFamily as PdfFont);
 
   if (type === 'summary') {
@@ -247,7 +250,7 @@ function PdfSectionRenderer({ section, styles }: { section: ResumeSection; style
         return (
           <Text key={entry.id} style={styles.langRow}>
             <Text style={{ fontFamily: bold }}>{c.language}</Text>
-            {c.proficiency ? `: ${c.proficiency}` : ''}
+            {c.proficiency ? `: ${valueLabel(c.proficiency, lang)}` : ''}
           </Text>
         );
       })} />
@@ -287,15 +290,19 @@ function PdfEntryRenderer({
   heading?: React.ReactNode;
 }) {
   const base = { styles, isFirst, heading };
+  const lang = useDocLang();
+  const w = docWords(lang);
+  const formatDateRange = (sm: string, sy: string, em: string, ey: string, cur: boolean) => formatRange(sm, sy, em, ey, cur, lang);
+  const month = (m: string) => displayMonth(m, lang);
   switch (sectionType) {
     case 'experience': {
       const c = entry.content as ExperienceContent;
       const dateStr = formatDateRange(c.start_month, c.start_year, c.end_month, c.end_year, c.is_current);
-      const titleParts = [c.job_title, c.employment_type].filter(Boolean).join(', ');
+      const titleParts = [c.job_title, valueLabel(c.employment_type, lang)].filter(Boolean).join(', ');
       const subParts = [c.company, c.location].filter(Boolean).join(' | ');
       return (
         <PdfEntry {...base} bullets={c.bullets} head={<>
-          <PdfEntryHeader left={titleParts || 'Untitled'} right={dateStr} styles={styles} />
+          <PdfEntryHeader left={titleParts || w.ph.untitled} right={dateStr} styles={styles} />
           {subParts ? <Text style={styles.entrySubtitle}>{subParts}</Text> : null}
         </>} />
       );
@@ -303,12 +310,12 @@ function PdfEntryRenderer({
 
     case 'education': {
       const c = entry.content as EducationContent;
-      const degreeStr = [c.degree, c.field].filter(Boolean).join(' in ');
+      const degreeStr = degreeLine(c.degree, c.field, lang);
       const dateStr = formatDateRange('', c.start_year, '', c.end_year, false);
       const subParts = [c.institution, c.location].filter(Boolean).join(', ');
       return (
         <PdfEntry {...base} bullets={c.achievements} head={<>
-          <PdfEntryHeader left={degreeStr || 'Degree'} right={dateStr} styles={styles} />
+          <PdfEntryHeader left={degreeStr || w.ph.degree} right={dateStr} styles={styles} />
           {subParts ? <Text style={styles.entrySubtitle}>{subParts}</Text> : null}
           {c.gpa ? <Text style={styles.bodyText}>GPA: {c.gpa}</Text> : null}
         </>} tail={c.details ? <Text style={styles.bodyText}>{c.details}</Text> : null} />
@@ -322,12 +329,12 @@ function PdfEntryRenderer({
       const subParts = [c.client].filter(Boolean).join(' | ');
       return (
         <PdfEntry {...base} bullets={c.contributions} head={<>
-          <PdfEntryHeader left={headerLeft || 'Project'} right={dateStr} styles={styles} />
+          <PdfEntryHeader left={headerLeft || w.ph.project} right={dateStr} styles={styles} />
           {subParts ? <Text style={styles.entrySubtitle}>{subParts}</Text> : null}
           {c.description ? <Text style={styles.bodyText}>{c.description}</Text> : null}
         </>} tail={<>
           {c.technologies && c.technologies.length > 0 ? (
-            <Text style={styles.bodyText}>Technologies: {c.technologies.join(', ')}</Text>
+            <Text style={styles.bodyText}>{w.technologies}: {c.technologies.join(', ')}</Text>
           ) : null}
           {c.url ? <Link src={c.url} style={styles.link}>{c.url}</Link> : null}
         </>} />
@@ -336,13 +343,13 @@ function PdfEntryRenderer({
 
     case 'certifications': {
       const c = entry.content as CertificationContent;
-      const issueDate = [c.issue_month, c.issue_year].filter(Boolean).join(' ');
-      const expiryDate = [c.expiry_month, c.expiry_year].filter(Boolean).join(' ');
+      const issueDate = [month(c.issue_month), c.issue_year].filter(Boolean).join(' ');
+      const expiryDate = [month(c.expiry_month), c.expiry_year].filter(Boolean).join(' ');
       const dateStr = expiryDate ? `${issueDate} – ${expiryDate}` : issueDate;
       const subParts = [c.issuer, c.credential_id ? `ID: ${c.credential_id}` : ''].filter(Boolean).join(' · ');
       return (
         <PdfEntry {...base} head={<>
-          <PdfEntryHeader left={c.name || 'Certification'} right={dateStr} styles={styles} />
+          <PdfEntryHeader left={c.name || w.ph.certification} right={dateStr} styles={styles} />
           {subParts ? <Text style={styles.entrySubtitle}>{subParts}</Text> : null}
         </>} />
       );
@@ -353,7 +360,7 @@ function PdfEntryRenderer({
       const headerLeft = [c.name, c.issuer].filter(Boolean).join(' | ');
       return (
         <PdfEntry {...base} head={<>
-          <PdfEntryHeader left={headerLeft || 'Award'} right={c.date} styles={styles} />
+          <PdfEntryHeader left={headerLeft || w.ph.award} right={c.date} styles={styles} />
           {c.description ? <Text style={styles.bodyText}>{c.description}</Text> : null}
         </>} />
       );
@@ -365,7 +372,7 @@ function PdfEntryRenderer({
       const headerLeft = [c.role, c.organization].filter(Boolean).join(' — ');
       return (
         <PdfEntry {...base} bullets={c.bullets} head={<>
-          <PdfEntryHeader left={headerLeft || 'Volunteer'} right={dateStr} styles={styles} />
+          <PdfEntryHeader left={headerLeft || w.ph.volunteer} right={dateStr} styles={styles} />
           {c.location ? <Text style={styles.entrySubtitle}>{c.location}</Text> : null}
         </>} />
       );
@@ -377,7 +384,7 @@ function PdfEntryRenderer({
       const headerLeft = [c.position, c.organization].filter(Boolean).join(' — ');
       return (
         <PdfEntry {...base} head={<>
-          <PdfEntryHeader left={headerLeft || 'Leadership'} right={dateStr} styles={styles} />
+          <PdfEntryHeader left={headerLeft || w.ph.leadership} right={dateStr} styles={styles} />
           {c.description ? <Text style={styles.bodyText}>{c.description}</Text> : null}
         </>} />
       );
@@ -387,7 +394,7 @@ function PdfEntryRenderer({
       const c = entry.content as PublicationContent;
       return (
         <PdfEntry {...base} head={<>
-          <PdfEntryHeader left={c.title || 'Publication'} right={c.date} styles={styles} />
+          <PdfEntryHeader left={c.title || w.ph.publication} right={c.date} styles={styles} />
           {c.publisher ? <Text style={styles.entrySubtitle}>{c.publisher}</Text> : null}
           {c.description ? <Text style={styles.bodyText}>{c.description}</Text> : null}
         </>} tail={c.url ? <Link src={c.url} style={styles.link}>{c.url}</Link> : null} />
@@ -400,7 +407,7 @@ function PdfEntryRenderer({
       const contact = [c.email, c.phone].filter(Boolean).join(' | ');
       return (
         <PdfEntry {...base} head={<>
-          <Text style={styles.entryTitle}>{nameTitle || 'Reference'}</Text>
+          <Text style={styles.entryTitle}>{nameTitle || w.ph.reference}</Text>
           {contact ? <Text style={styles.entrySubtitle}>{contact}</Text> : null}
           {c.relationship ? <Text style={[styles.bodyText, { fontSize: DOC.link.size, color: '#555555' }]}>{c.relationship}</Text> : null}
         </>} />
@@ -412,7 +419,7 @@ function PdfEntryRenderer({
       const headerLeft = [c.heading, c.subheading].filter(Boolean).join(' | ');
       return (
         <PdfEntry {...base} head={<>
-          <PdfEntryHeader left={headerLeft || 'Entry'} right={c.date_range} styles={styles} />
+          <PdfEntryHeader left={headerLeft || w.ph.entry} right={c.date_range} styles={styles} />
           {c.description ? <Text style={styles.bodyText}>{c.description}</Text> : null}
         </>} />
       );
@@ -433,6 +440,7 @@ export function ResumePdfDocument({ resume }: { resume: Resume }) {
   const contact = contactLines(pi);
 
   return (
+    <DocLangContext.Provider value={resume.language ?? 'en'}>
     <Document>
       <Page size={pageSize} style={styles.page}>
         {pi?.full_name ? <Text style={styles.name}>{pi.full_name}</Text> : null}
@@ -446,6 +454,7 @@ export function ResumePdfDocument({ resume }: { resume: Resume }) {
           ))}
       </Page>
     </Document>
+    </DocLangContext.Provider>
   );
 }
 

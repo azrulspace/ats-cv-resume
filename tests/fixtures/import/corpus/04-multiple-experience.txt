@@ -1,0 +1,25 @@
+Mei Lin Tan
+Software Engineer
+meilin.tan@example.com | +65 9123 4567 | Singapore
+
+EXPERIENCE
+Staff Software Engineer | Fabrikam Payments
+Jan 2023 – Present | Singapore
+• Owns the settlement service processing 2 million transactions per day.
+Senior Software Engineer | Fabrikam Payments
+Apr 2020 – Dec 2022 | Singapore
+• Migrated the ledger from a monolith to 6 services with zero downtime.
+Software Engineer | Tailspin Travel
+Jul 2017 – Mar 2020 | Kuala Lumpur
+• Built the booking search API used by the mobile apps.
+Software Engineering Intern | Tailspin Travel
+Jan 2017 – Jun 2017 | Kuala Lumpur
+• Wrote integration tests for the payments module.
+
+EDUCATION
+National University of Singapore
+Bachelor of Computing in Computer Science
+2013 – 2017
+
+SKILLS
+Go, Java, PostgreSQL, Kafka, Kubernetes

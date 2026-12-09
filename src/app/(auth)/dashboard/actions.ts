@@ -4,18 +4,20 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import type { SectionType, EntryContent } from '@/types/resume';
 import { createResumeWithSections, defaultSections, ensureProfile, type NewSection } from '@/lib/resumes/create';
+import { docWords, toResumeLanguage } from '@/lib/i18n/document';
 
 // All writes use the signed-in user's own session, so Row Level Security enforces ownership.
 // (The admin key, which bypasses RLS, is not used: finding F2.)
 
-export async function createResumeAction(): Promise<{ id: string } | { error: string }> {
+export async function createResumeAction(language: string = 'en'): Promise<{ id: string } | { error: string }> {
+  const lang = toResumeLanguage(language);
   const db = await createClient();
   const { data: { user } } = await db.auth.getUser();
   if (!user) return { error: 'Not authenticated' };
 
   await ensureProfile(db, user);
   // One transaction: a failure can't leave a resume with missing sections.
-  const created = await createResumeWithSections(db, 'Untitled Resume', defaultSections());
+  const created = await createResumeWithSections(db, docWords(lang).untitled, defaultSections(lang), lang);
   // The dashboard list is rendered on the server: drop the client's cached copy.
   if ('id' in created) revalidatePath('/dashboard');
   return created;
@@ -28,7 +30,7 @@ export async function duplicateResumeAction(resumeId: string): Promise<{ id: str
 
   const { data: src } = await db
     .from('resumes')
-    .select('title, template_id, page_size, font, resume_sections(section_type, title, position, is_visible, resume_entries(content, position, created_at))')
+    .select('*, resume_sections(section_type, title, position, is_visible, resume_entries(content, position, created_at))')
     .eq('id', resumeId)
     .eq('user_id', user.id)
     .single();
@@ -48,7 +50,8 @@ export async function duplicateResumeAction(resumeId: string): Promise<{ id: str
         .map(e => e.content as EntryContent),
     }));
 
-  const created = await createResumeWithSections(db, `${src.title} (Copy)`, sections);
+  const lang = toResumeLanguage((src as { language?: string }).language);
+  const created = await createResumeWithSections(db, `${src.title} (${docWords(lang).copy})`, sections, lang);
   if ('error' in created) return created;
 
   // Formatting choices are copied after the transactional create.

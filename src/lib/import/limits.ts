@@ -3,6 +3,8 @@ export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_PAGES = 10;
 /** A job that hasn't progressed for this long is treated as abandoned. */
 export const STALE_JOB_MINUTES = 15;
+/** A job waiting for the user's review is kept this long (its original file is already deleted). */
+export const REVIEW_STALE_MINUTES = 60;
 /** Per-user limit, to protect the AI budget. */
 export const MAX_IMPORTS_PER_HOUR = 10;
 /** Below this many characters per page a PDF is treated as scanned (image only). */
@@ -42,7 +44,8 @@ export function sniffType(bytes: Uint8Array): ImportFileType | null {
 export type ImportErrorCode =
   | 'unsupported_type' | 'too_large' | 'too_many_pages' | 'empty_file' | 'encrypted' | 'malformed'
   | 'no_text' | 'scanned_needs_ai' | 'ocr_unavailable' | 'ocr_failed' | 'ai_failed' | 'nothing_found'
-  | 'upload_missing' | 'create_failed' | 'timed_out' | 'rate_limited' | 'not_set_up' | 'internal';
+  | 'upload_missing' | 'create_failed' | 'timed_out' | 'rate_limited' | 'not_set_up' | 'internal'
+  | 'ai_quota_exceeded' | 'ai_busy' | 'ai_limit' | 'cancelled';
 
 /** Messages shown to the user. No file content is ever included. */
 export const ERROR_MESSAGES: Record<ImportErrorCode, string> = {
@@ -64,7 +67,55 @@ export const ERROR_MESSAGES: Record<ImportErrorCode, string> = {
   rate_limited: 'You’ve started many imports in the last hour. Please wait a while and try again.',
   not_set_up: 'Import isn’t set up on this server yet (its database update hasn’t been applied). Please try again later or start from scratch.',
   internal: 'Something went wrong. Please try again.',
+  ai_quota_exceeded: 'You’ve used all AI readings for this month. Upload a PDF with selectable text or a DOCX, which basic reading can handle, or try again next month.',
+  ai_busy: 'Another AI task is still running for your account. Wait for it to finish and try again.',
+  ai_limit: 'AI reading has reached today’s limit. Please try again tomorrow, or upload a PDF with selectable text or a DOCX.',
+  cancelled: 'Import cancelled. Nothing was saved.',
 };
+
+/**
+ * Notes shown with the result (review step and editor banner). Stored as codes, so the
+ * interface can show them in the user's language.
+ */
+export type ImportWarningCode =
+  | 'grounding_removed' | 'ai_failed' | 'ai_not_set_up' | 'ai_declined' | 'ai_quota' | 'ai_busy' | 'ai_limit'
+  | 'ocr_used' | 'no_name' | 'no_contact' | 'undated' | 'no_experience';
+
+export interface ImportWarning { code: ImportWarningCode; count?: number }
+
+export const WARNING_MESSAGES: Record<ImportWarningCode, (n: number) => string> = {
+  grounding_removed: n => `We left out ${n} value${n > 1 ? 's' : ''} that we couldn’t find word for word in your file. Add anything that’s missing.`,
+  ai_failed: () => 'AI reading wasn’t available, so we used basic reading. Some details may be in the wrong place or missing.',
+  ai_not_set_up: () => 'AI reading isn’t available, so we used basic reading. Some details may be in the wrong place or missing.',
+  ai_declined: () => 'You chose not to use AI reading, so we used basic reading. Some details may be in the wrong place or missing.',
+  ai_quota: () => 'You’ve used all AI readings for this month, so we used basic reading. Some details may be in the wrong place or missing.',
+  ai_busy: () => 'Another AI task was running, so we used basic reading. Some details may be in the wrong place or missing.',
+  ai_limit: () => 'AI reading reached today’s limit, so we used basic reading. Some details may be in the wrong place or missing.',
+  ocr_used: () => 'Your file was a scanned image, so its text was read with OCR. Check names, numbers and spelling.',
+  no_name: () => 'We couldn’t find your name. Add it in Personal Information.',
+  no_contact: () => 'We couldn’t find an email or phone number. Add them in Personal Information.',
+  undated: n => `${n} entr${n > 1 ? 'ies have' : 'y has'} no dates. Add them if they were in your file.`,
+  no_experience: () => 'We didn’t find any work experience. If your file has some, add it in Work Experience.',
+};
+
+/** Text of a stored warning in English (older jobs stored plain English text). */
+export function warningText(w: ImportWarning | string): string {
+  if (typeof w === 'string') return w;
+  return WARNING_MESSAGES[w.code]?.(w.count ?? 1) ?? '';
+}
+
+type PluralForms = { one: string; other: string };
+/** Text of a stored warning in the user's language (messages from `t.importer.warnings`). */
+export function localizedWarning(
+  messages: Record<ImportWarningCode, string | PluralForms>,
+  plural: (count: number, forms: PluralForms) => string,
+  w: ImportWarning | string,
+): string {
+  if (typeof w === 'string') return w;
+  const m = messages[w.code];
+  if (!m) return '';
+  return typeof m === 'string' ? m : plural(w.count ?? 1, m);
+}
 
 export class ImportError extends Error {
   constructor(public code: ImportErrorCode, message?: string) {
@@ -93,4 +144,7 @@ export const FAILED_STEP: Partial<Record<ImportErrorCode, ImportStep>> = {
   ai_failed: 'analyzing',
   nothing_found: 'analyzing',
   create_failed: 'creating',
+  ai_quota_exceeded: 'ocr',
+  ai_busy: 'ocr',
+  ai_limit: 'ocr',
 };

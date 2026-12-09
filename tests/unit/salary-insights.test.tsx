@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+// Salary cards (v1.3.5): numbers from the curated data, source and date beside them, honest
+// insufficient-data states, in both app languages.
+import { describe, it, expect, afterEach } from 'vitest';
+import { cleanup, screen, within } from '@testing-library/react';
+import { render } from './i18n-test-utils';
+import SalaryInsights from '@/components/salary/SalaryInsights';
+import { BLS, BPS } from '@/lib/salary/benchmarks';
+import { formatCurrency } from '@/lib/i18n/format';
+
+afterEach(cleanup);
+const NOW = new Date('2026-12-09T12:00:00Z');
+const national = BPS.occupation.provinces.find(p => p.code === '9999')!;
+
+describe('salary insights', () => {
+  it('shows the Indonesian average and US percentiles with sources, dates, conversion and caveats', () => {
+    render(<SalaryInsights initialFamily="software_developer" now={NOW} />);
+    const local = screen.getByTestId('salary-local');
+    // Testing Library normalizes the DOM's no-break space to a space, but not the expected string.
+    const idr = formatCurrency('en', national.values['744'], 'IDR', { maximumFractionDigits: 0 }).replace(/\s/g, ' ');
+    expect(within(local).getByText(`${idr} per month`)).toBeTruthy();
+    expect(within(local).getByText(/broad occupation groups/)).toBeTruthy();
+    expect(within(local).getByRole('link', { name: BPS.occupation.source })).toBeTruthy();
+
+    const intl = screen.getByTestId('salary-international');
+    const usd = formatCurrency('en', BLS.occupations['15-1252'].median!, 'USD', { maximumFractionDigits: 0 });
+    expect(within(intl).getByText(`${usd} per year`)).toBeTruthy();
+    expect(within(intl).getByText(/^1 USD = .*ECB reference rate of/)).toBeTruthy();
+    expect(within(intl).getByText(/not a cost-of-living or market adjustment/)).toBeTruthy();
+    expect(within(intl).getByRole('link', { name: BLS.source })).toBeTruthy();
+    expect(screen.getByText(/not from AI/)).toBeTruthy();
+  });
+
+  it('without a role both cards say insufficient data, with no numbers', () => {
+    render(<SalaryInsights initialFamily={null} now={NOW} />);
+    expect(screen.getAllByTestId('salary-insufficient')).toHaveLength(2);
+    expect(screen.getAllByText('Choose a role to see an estimate.')).toHaveLength(2);
+    expect(screen.queryByTestId('salary-estimate')).toBeNull();
+  });
+
+  it('a source without a matching occupation shows insufficient data for that market only', () => {
+    render(<SalaryInsights initialFamily="data_analyst" now={NOW} />);
+    expect(within(screen.getByTestId('salary-local')).getByTestId('salary-estimate')).toBeTruthy();
+    expect(within(screen.getByTestId('salary-international')).getByText(/no occupation that matches/)).toBeTruthy();
+  });
+
+  it('flags stale data and a stale exchange rate', () => {
+    render(<SalaryInsights initialFamily="accountant" now={new Date('2030-06-01T00:00:00Z')} />);
+    expect(screen.getAllByText(/older than our refresh window/)).toHaveLength(2);
+    expect(screen.getByText(/may be out of date/)).toBeTruthy();
+  });
+
+  it('is fully translated to Indonesian', () => {
+    render(<SalaryInsights initialFamily="software_developer" now={NOW} />, { locale: 'id' });
+    expect(screen.getByText('Perkiraan pasar lokal')).toBeTruthy();
+    expect(screen.getByText('Perkiraan pasar internasional')).toBeTruthy();
+    expect(screen.getByText(/bukan dari AI/)).toBeTruthy();
+    expect(screen.getAllByText(/per bulan/).length).toBeGreaterThan(0);
+  });
+});

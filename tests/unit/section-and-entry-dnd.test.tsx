@@ -2,7 +2,8 @@
 // Level 1 (sections) and level 2 (entries): keyboard reordering, Personal Information pinned first,
 // and every drop saved straight away.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, screen } from '@testing-library/react';
+import { render } from './i18n-test-utils';
 import type { Resume, ResumeEntry, ResumeSection } from '@/types/resume';
 import { keyboardMove, stubLayout } from './dnd-test-utils';
 

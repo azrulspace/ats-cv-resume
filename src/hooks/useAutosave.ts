@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useCallback } from 'react';
 import { useResumeStore } from '@/lib/store/resumeStore';
-import { saveResumeSection, saveEntry, savePageSize, saveFontPreference } from '@/lib/supabase/resumeApi';
+import { saveResumeSection, saveEntry, savePageSize, saveFontPreference, saveResumeLanguage } from '@/lib/supabase/resumeApi';
 import type { Resume } from '@/types/resume';
 
 /**
@@ -18,6 +18,8 @@ type Snapshot = Map<string, string>;
 export function snapshotOf(resume: Resume): Snapshot {
   const snap: Snapshot = new Map();
   snap.set('resume', JSON.stringify([resume.page_size, resume.font]));
+  // Only on databases that have the column (v1.3.3); kept apart so it can't block other settings.
+  if (resume.language) snap.set('lang', resume.language);
   for (const s of resume.sections) {
     snap.set(`s:${s.id}`, JSON.stringify([s.position, s.is_visible, s.is_collapsed, s.title]));
     for (const e of s.entries) snap.set(`e:${s.id}:${e.id}`, JSON.stringify([e.content, e.position]));
@@ -62,6 +64,8 @@ export function useAutosave(resume: Resume | null, delay = 800) {
         jobs.push({ key, value, run: async () => (await Promise.all([
           savePageSize(current.id, current.page_size), saveFontPreference(current.id, current.font),
         ])).every(Boolean) });
+      } else if (key === 'lang') {
+        jobs.push({ key, value, run: () => saveResumeLanguage(current.id, current.language!) });
       } else if (key.startsWith('s:')) {
         const section = current.sections.find(s => `s:${s.id}` === key)!;
         jobs.push({ key, value, run: () => saveResumeSection(section.id, {

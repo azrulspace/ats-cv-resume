@@ -292,3 +292,21 @@ Decisions and open items for the owner:
 - **Wording**: the app keeps "resume" in the editor; the landing page uses "CV" as in the approved copy.
 - **Scheduled sweeper** not deployed on staging or production, so no "within 1 hour" promise is shown.
 - **Terms and Privacy pages** are needed before linking them; none are linked now.
+
+## 10. Versions 1.3.2 → 1.4.0 plan (AI roadmap, 2026-12-09)
+
+Source: `docs/ordalincv-v1.3.2-to-v1.4.0/` (owner package, approved for execution on 2026-12-09). Audit: `AUDIT-REPORT.md`; live progress: `EXECUTION-STATUS.md`; final verdict: `FINAL-RELEASE-REPORT.md` (same folder). Branch `feature/1.4.0-ai-roadmap` → `staging`; nothing goes to `main` without approval.
+
+| Version | Scope | Status |
+|---|---|---|
+| 1.3.2 | Gemini provider (server only, schema-validated), AI usage ledger and quotas, review step before saving, rule-based reader fixes, synthetic corpus and eval | ✅ code done · ⏳ migration on staging, `GEMINI_API_KEY`, paid-tier decision |
+| 1.3.3 | English and Indonesian UI (English default), locale preference | ✅ code done · ⏳ migration on staging |
+| 1.3.4 | AI resume analysis: 8-category weighted rubric (scores computed in code), report history, PDF | ✅ code done · ⏳ migration on staging, live Gemini run |
+| 1.3.5 | Salary insights from traceable public sources, dated currency conversion, career positioning | ✅ code done (no migration) · ⏳ live career guidance |
+| 1.4.0 | QA, security, performance and migration review, docs, final release report | ✅ done · release blockers in `FINAL-RELEASE-REPORT.md`; setup in [RELEASE_1.4.0.md](RELEASE_1.4.0.md) |
+
+Decisions:
+- **G1 Provider:** Google Gemini Developer API, default model `gemini-3.5-flash-lite` (stable, lowest cost), configurable. Replaces Claude for import (D1, D2 above).
+- **G2 Free tier:** the unpaid-tier terms (effective 2026-03-23) forbid personal information and allow human review, and EEA/UK/CH users may only be served through paid services. So AI is off in production until billing is approved (`GEMINI_PAID_TIER=true`); the free tier runs only as test mode on staging and locally with synthetic CVs.
+- **G3 Quotas without the service-role key:** a SECURITY DEFINER ledger (`reserve_ai_usage` / `finish_ai_usage`) with a per-user advisory lock; the server uses AI output only after the success is committed.
+- **G4 Limits:** upload limits stay 10 MB and 10 pages (already promised in the product); AI input is capped at 40,000 characters.

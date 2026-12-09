@@ -1,5 +1,6 @@
 'use client';
 
+import { useFormText } from './useFormText';
 import { useState } from 'react';
 import { useResumeStore } from '@/lib/store/resumeStore';
 import { addEntry as addEntryApi } from '@/lib/supabase/resumeApi';
@@ -14,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import EntryList from '../builder/EntryList';
 import SortableTextList from '../dnd/SortableTextList';
 import { PlusIcon, XIcon } from 'lucide-react';
-import { MONTHS, YEARS } from '@/types/resume';
+import { YEARS } from '@/types/resume';
 import type { ResumeSection, ResumeEntry, ProjectContent } from '@/types/resume';
 
 const EMPTY: ProjectContent = {
@@ -25,6 +26,7 @@ const EMPTY: ProjectContent = {
 
 export default function ProjectsForm({ section }: { section: ResumeSection }) {
   const { addEntry } = useResumeStore();
+  const { fm } = useFormText();
 
   const handleAdd = async () => {
     const newEntry = await addEntryApi(section.id, 'projects', EMPTY, nextEntryPosition(section.entries));
@@ -33,11 +35,11 @@ export default function ProjectsForm({ section }: { section: ResumeSection }) {
 
   return (
     <div className="space-y-3">
-      <EntryList section={section} entryLabel={entry => (entry.content as ProjectContent).name || 'New Project'}>
+      <EntryList section={section} entryLabel={entry => (entry.content as ProjectContent).name || fm.projects.newItem}>
         {entry => <ProjectEntryForm entry={entry} sectionId={section.id} />}
       </EntryList>
       <Button variant="outline" size="sm" onClick={handleAdd} className="w-full">
-        <PlusIcon className="size-4 mr-1" /> Add Project
+        <PlusIcon className="size-4 mr-1" /> {fm.projects.add}
       </Button>
     </div>
   );
@@ -45,6 +47,7 @@ export default function ProjectsForm({ section }: { section: ResumeSection }) {
 
 function ProjectEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId: string }) {
   const { updateEntry } = useResumeStore();
+  const { t, f, fm, monthItems } = useFormText();
   const content = entry.content as ProjectContent;
   const [techInput, setTechInput] = useState('');
 
@@ -66,81 +69,81 @@ function ProjectEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId:
     <div className="space-y-3">
       <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
-          <Label>Project Name *</Label>
-          <Input value={content.name} onChange={e => update('name', e.target.value)} placeholder="e.g. My Awesome App" className="mt-1.5" />
+          <Label>{fm.projects.name}</Label>
+          <Input value={content.name} onChange={e => update('name', e.target.value)} placeholder={fm.projects.namePh} className="mt-1.5" />
         </div>
         <div>
-          <Label>Your Role</Label>
-          <Input value={content.role} onChange={e => update('role', e.target.value)} placeholder="e.g. Lead Developer" className="mt-1.5" />
-        </div>
-      </div>
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
-        <div>
-          <Label>Client (optional)</Label>
-          <Input value={content.client} onChange={e => update('client', e.target.value)} placeholder="e.g. Client name" className="mt-1.5" />
-        </div>
-        <div>
-          <Label>URL (optional)</Label>
-          <Input value={content.url} onChange={e => update('url', e.target.value)} placeholder="https://..." className="mt-1.5" />
+          <Label>{fm.projects.role}</Label>
+          <Input value={content.role} onChange={e => update('role', e.target.value)} placeholder={fm.projects.rolePh} className="mt-1.5" />
         </div>
       </div>
       <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
-          <Label>Start Date</Label>
+          <Label>{fm.projects.client}</Label>
+          <Input value={content.client} onChange={e => update('client', e.target.value)} placeholder={fm.projects.clientPh} className="mt-1.5" />
+        </div>
+        <div>
+          <Label>{fm.urlOptional}</Label>
+          <Input value={content.url} onChange={e => update('url', e.target.value)} placeholder={fm.urlPh} className="mt-1.5" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
+        <div>
+          <Label>{fm.startDate}</Label>
           <div className="flex gap-2 mt-1.5">
-            <Select value={content.start_month} onValueChange={v => update('start_month', v)}>
-              <SelectTrigger className="flex-1"><SelectValue placeholder="Month" /></SelectTrigger>
-              <SelectContent>{MONTHS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+            <Select items={monthItems} value={content.start_month} onValueChange={v => update('start_month', v)}>
+              <SelectTrigger className="flex-1"><SelectValue placeholder={fm.month} /></SelectTrigger>
+              <SelectContent>{monthItems.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent>
             </Select>
             <Select value={content.start_year} onValueChange={v => update('start_year', v)}>
-              <SelectTrigger className="w-20"><SelectValue placeholder="Year" /></SelectTrigger>
+              <SelectTrigger className="w-20"><SelectValue placeholder={fm.year} /></SelectTrigger>
               <SelectContent>{YEARS.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent>
             </Select>
           </div>
         </div>
         <div>
-          <Label>End Date</Label>
+          <Label>{fm.endDate}</Label>
           {content.is_current ? (
-            <p className="mt-1.5 flex h-8 items-center text-sm text-muted-foreground pointer-coarse:h-10">Present</p>
+            <p className="mt-1.5 flex h-8 items-center text-sm text-muted-foreground pointer-coarse:h-10">{t.common.present}</p>
           ) : (
             <div className="flex gap-2 mt-1.5">
-              <Select value={content.end_month} onValueChange={v => update('end_month', v)}>
-                <SelectTrigger className="flex-1"><SelectValue placeholder="Month" /></SelectTrigger>
-                <SelectContent>{MONTHS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+              <Select items={monthItems} value={content.end_month} onValueChange={v => update('end_month', v)}>
+                <SelectTrigger className="flex-1"><SelectValue placeholder={fm.month} /></SelectTrigger>
+                <SelectContent>{monthItems.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent>
               </Select>
               <Select value={content.end_year} onValueChange={v => update('end_year', v)}>
-                <SelectTrigger className="w-20"><SelectValue placeholder="Year" /></SelectTrigger>
+                <SelectTrigger className="w-20"><SelectValue placeholder={fm.year} /></SelectTrigger>
                 <SelectContent>{YEARS.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent>
               </Select>
             </div>
           )}
           <label className="flex items-center gap-1.5 mt-2 text-xs text-muted-foreground cursor-pointer">
             <Checkbox checked={content.is_current} onCheckedChange={checked => update('is_current', checked)} />
-            Current project
+            {fm.projects.current}
           </label>
         </div>
       </div>
       <div>
-        <Label>Description</Label>
-        <Textarea value={content.description} onChange={e => update('description', e.target.value)} placeholder="Briefly describe the project..." rows={3} className="mt-1 resize-none" />
+        <Label>{fm.description}</Label>
+        <Textarea value={content.description} onChange={e => update('description', e.target.value)} placeholder={fm.projects.descriptionPh} rows={3} className="mt-1 resize-none" />
       </div>
       <div className="border-t border-border pt-5">
         <SortableTextList
-          label="Key Contributions"
+          label={fm.projects.contributions}
           values={content.contributions}
           onChange={values => update('contributions', values)}
           itemName="contribution"
-          placeholder="Implemented feature X..."
+          placeholder={fm.projects.contributionsPh}
           minItems={1}
         />
       </div>
       <div>
-        <Label>Technologies</Label>
+        <Label>{fm.projects.technologies}</Label>
         <div className="flex flex-wrap gap-1.5 mt-2 mb-2">
           {content.technologies.map(tech => (
             <Badge key={tech} variant="secondary" className="flex items-center gap-1">
               {tech}
-              <button onClick={() => removeTech(tech)} className="hover:text-destructive ml-0.5">
+              <button type="button" onClick={() => removeTech(tech)} aria-label={f(fm.projects.removeTech, { name: tech })} className="hover:text-destructive ml-0.5">
                 <XIcon className="size-3" />
               </button>
             </Badge>
@@ -156,7 +159,7 @@ function ProjectEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId:
             }
           }}
           onBlur={() => { if (techInput.trim()) addTech(techInput); }}
-          placeholder="Type a technology and press Enter..."
+          placeholder={fm.projects.technologiesPh}
         />
       </div>
     </div>

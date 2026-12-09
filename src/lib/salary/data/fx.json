@@ -1,0 +1,14 @@
+{
+ "source": "European Central Bank, euro foreign exchange reference rates",
+ "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",
+ "licence": "Free to reuse with attribution; ECB reference rates are published for information purposes only.",
+ "base": "EUR",
+ "date": "2026-12-08",
+ "retrievedAt": "2026-12-09",
+ "rates": {
+  "EUR": 1,
+  "IDR": 19955.01,
+  "USD": 1.0846,
+  "GBP": 0.8349
+ }
+}

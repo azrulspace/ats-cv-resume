@@ -1,0 +1,230 @@
+'use client';
+
+import { useMemo, useState, type ReactNode } from 'react';
+import { AlertTriangleIcon, InfoIcon } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useI18n } from '@/components/i18n/I18nProvider';
+import { INTL_LOCALE } from '@/lib/i18n/config';
+import { FAMILIES, findFamily } from '@/lib/salary/benchmarks';
+import {
+  ALL_INDONESIA, ARRANGEMENTS, EMPLOYMENT_TYPES, INDUSTRIES, LOCAL_COUNTRIES, PROVINCES, SENIORITIES, TARGET_COUNTRIES,
+  internationalEstimate, localEstimate,
+  type Arrangement, type EmploymentType, type Estimate, type LocalCountry, type Percentiles, type Seniority, type TargetCountry,
+} from '@/lib/salary/estimate';
+
+type Option = { value: string; label: string };
+
+function Field({ label, value, items, onChange, testId, placeholder }: { label: string; value: string; items: Option[]; onChange: (v: string) => void; testId?: string; placeholder?: string }) {
+  return (
+    <div className="space-y-1">
+      <span className="text-xs font-medium text-muted-foreground" aria-hidden>{label}</span>
+      <Select items={items} value={value} onValueChange={v => onChange(String(v ?? ''))}>
+        <SelectTrigger className="w-full" aria-label={label} data-testid={testId}>
+          <SelectValue placeholder={placeholder ?? label} />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map(i => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/**
+ * Local and international salary estimates from curated official benchmarks (v1.3.5).
+ * Everything here is computed in the browser from committed data: no AI and no network call.
+ */
+export default function SalaryInsights({ initialFamily, suggested = false, now }: {
+  initialFamily: string | null;
+  /** The role was suggested from the resume (the user is asked to confirm it). */
+  suggested?: boolean;
+  /** Fixed clock for tests. */
+  now?: Date;
+}) {
+  const { t, locale } = useI18n();
+  const s = t.salary;
+
+  const [familyId, setFamilyId] = useState<string>(findFamily(initialFamily)?.id ?? '');
+  const [seniority, setSeniority] = useState<Seniority>('mid');
+  const [employment, setEmployment] = useState<EmploymentType>('employee');
+  const [localCountry, setLocalCountry] = useState<LocalCountry>('ID');
+  const [province, setProvince] = useState<string>(ALL_INDONESIA);
+  const [industry, setIndustry] = useState<string>('any');
+  const [target, setTarget] = useState<TargetCountry>('US');
+  const [arrangement, setArrangement] = useState<Arrangement>('relocate');
+
+  const regionName = useMemo(() => {
+    const names = new Intl.DisplayNames([INTL_LOCALE[locale]], { type: 'region' });
+    return (code: string) => names.of(code) ?? code;
+  }, [locale]);
+
+  const clock = now ?? new Date();
+  const local = localEstimate({ familyId: familyId || null, country: localCountry, province, industry: industry === 'any' ? null : industry, employment }, clock);
+  const intl = internationalEstimate({ familyId: familyId || null, country: target, arrangement, employment }, clock);
+
+  const familyItems = FAMILIES.map(fam => ({ value: fam.id, label: s.families[fam.id as keyof typeof s.families] ?? fam.id }))
+    .sort((a, b) => a.label.localeCompare(b.label, INTL_LOCALE[locale]));
+
+  return (
+    <div className="space-y-4" data-testid="salary-insights">
+      <div className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-3">
+        <div className="sm:col-span-3 space-y-1">
+          <Field label={s.role} value={familyId} items={familyItems} onChange={setFamilyId} testId="salary-role" placeholder={s.rolePlaceholder} />
+          {suggested && familyId && familyId === initialFamily && <p className="text-xs text-muted-foreground">{s.roleSuggested}</p>}
+        </div>
+        <Field label={s.seniority} value={seniority} onChange={v => setSeniority(v as Seniority)} items={SENIORITIES.map(v => ({ value: v, label: s.seniorities[v] }))} />
+        <Field label={s.employment} value={employment} onChange={v => setEmployment(v as EmploymentType)} items={EMPLOYMENT_TYPES.map(v => ({ value: v, label: s.employmentTypes[v] }))} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="rounded-xl border border-border bg-card p-4" aria-labelledby="salary-local" data-testid="salary-local">
+          <h3 id="salary-local" className="font-semibold">{s.localTitle}</h3>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Field label={s.country} value={localCountry} onChange={v => setLocalCountry(v as LocalCountry)}
+              items={LOCAL_COUNTRIES.map(c => ({ value: c, label: c === 'OTHER' ? s.otherCountry : regionName(c) }))} />
+            {localCountry === 'ID' && (
+              <Field label={s.province} value={province} onChange={setProvince} testId="salary-province"
+                items={PROVINCES.map(p => ({ value: p.code, label: p.code === ALL_INDONESIA ? s.allIndonesia : p.name }))} />
+            )}
+            {localCountry === 'ID' && (
+              <div className="sm:col-span-2">
+                <Field label={s.industry} value={industry} onChange={setIndustry}
+                  items={[{ value: 'any', label: s.anyIndustry }, ...INDUSTRIES.map(k => ({ value: k, label: s.industries[k as keyof typeof s.industries] ?? k }))]} />
+              </div>
+            )}
+          </div>
+          <EstimateView estimate={local} seniority={seniority} regionName={regionName} />
+        </section>
+
+        <section className="rounded-xl border border-border bg-card p-4" aria-labelledby="salary-intl" data-testid="salary-international">
+          <h3 id="salary-intl" className="font-semibold">{s.internationalTitle}</h3>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Field label={s.targetCountry} value={target} onChange={v => setTarget(v as TargetCountry)} testId="salary-target"
+              items={TARGET_COUNTRIES.map(c => ({ value: c, label: regionName(c) }))} />
+            <Field label={s.arrangement} value={arrangement} onChange={v => setArrangement(v as Arrangement)}
+              items={ARRANGEMENTS.map(v => ({ value: v, label: s.arrangements[v] }))} />
+          </div>
+          <EstimateView estimate={intl} seniority={seniority} regionName={regionName} />
+        </section>
+      </div>
+
+      <div className="space-y-1 text-xs text-muted-foreground">
+        <p>{s.disclaimer}</p>
+        <p>{s.coverage}</p>
+      </div>
+    </div>
+  );
+
+}
+
+function EstimateView({ estimate, seniority, regionName }: { estimate: Estimate; seniority: Seniority; regionName: (c: string) => string }) {
+  const { t, f, currency, date } = useI18n();
+  const s = t.salary;
+  if (estimate.status === 'insufficient_data') {
+    return (
+      <div className="mt-4 rounded-lg border border-dashed border-border p-3 text-sm" data-testid="salary-insufficient" role="status">
+        <p className="font-medium">{s.insufficientTitle}</p>
+        <p className="mt-1 text-muted-foreground">{s.insufficient[estimate.reason]}</p>
+        {estimate.source && <p className="mt-2 text-xs text-muted-foreground">{s.source}: <a className="underline" href={estimate.source.url} target="_blank" rel="noreferrer">{estimate.source.name}</a> · {estimate.source.period}</p>}
+      </div>
+    );
+  }
+
+  const money = (n: number | null) => (n === null ? s.notPublished : currency(Math.round(n), estimate.currency, { maximumFractionDigits: 0 }));
+  const idr = (n: number) => currency(n, 'IDR', { notation: 'compact', maximumSignificantDigits: 3 });
+  const range = (lo: number | null, hi: number | null) => (lo === null || hi === null ? s.notPublished : `${money(lo)} – ${money(hi)}`);
+  const v = estimate.values;
+  const geography = estimate.geography.kind === 'province' ? `${estimate.geography.name}, ${regionName('ID')}` : regionName(estimate.country);
+
+  return (
+    <div className="mt-4 space-y-3 text-sm" data-testid="salary-estimate">
+      {'mean' in v ? (
+        <div>
+          <p className="text-xs text-muted-foreground">{s.average}</p>
+          <p className="text-2xl font-semibold tabular-nums">{f(s.perMonth, { amount: money(v.mean) })}</p>
+        </div>
+      ) : (
+        <PercentileBlock v={v} money={money} range={range} monthly={estimate.monthly ?? null} />
+      )}
+
+      <p className="text-xs text-muted-foreground">{'mean' in v ? s.seniorityHintMean : s.seniorityHint[seniority]}</p>
+
+      {estimate.conversion && !('mean' in estimate.conversion.idr) && (
+        <div className="rounded-lg bg-muted/50 p-3">
+          <p className="text-xs font-medium">{s.inRupiah}</p>
+          {estimate.conversion.idr.median !== null && (
+            <p className="tabular-nums">{f(s.inRupiahValue, { amount: idr(estimate.conversion.idr.median), monthly: idr(estimate.conversion.idr.median / 12) })}</p>
+          )}
+          <p className="mt-1 text-xs text-muted-foreground">
+            {f(s.fxNote, { currency: estimate.conversion.from, rate: currency(estimate.conversion.rate, 'IDR'), date: date(estimate.conversion.date) })}
+          </p>
+          {estimate.conversion.stale && <p className="mt-1 text-xs text-warning">{f(s.fxStale, { date: date(estimate.conversion.date) })}</p>}
+        </div>
+      )}
+
+      {estimate.industry && (
+        <p className="text-xs text-muted-foreground">
+          {f(s.industryContext, { industry: s.industries[estimate.industry.key as keyof typeof s.industries] ?? estimate.industry.key, period: date(estimate.industry.source.referenceDate, { month: 'long', year: 'numeric' }), amount: money(estimate.industry.mean) })}
+        </p>
+      )}
+
+      {estimate.source.stale && (
+        <p className="flex items-start gap-1.5 text-xs text-warning" role="note"><AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />{s.stale}</p>
+      )}
+
+      <ul className="space-y-1 text-xs text-muted-foreground">
+        {estimate.caveats.map(c => (
+          <li key={c} className="flex gap-1.5"><InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />{s.caveats[c]}</li>
+        ))}
+      </ul>
+
+      <details className="rounded-lg border border-border p-3 text-xs">
+        <summary className="cursor-pointer font-medium">{s.details}</summary>
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          <Row label={s.occupation}>
+            {estimate.occupation.system === 'BPS'
+              ? s.groups[estimate.occupation.code as keyof typeof s.groups] ?? estimate.occupation.title
+              : `${estimate.occupation.title} (${estimate.occupation.system} ${estimate.occupation.code})`}
+          </Row>
+          <Row label={s.geography}>{geography}</Row>
+          <Row label={s.payBasis}>{s.bases[estimate.basis]} · {estimate.currency}</Row>
+          <Row label={s.period}>{date(estimate.source.referenceDate, { month: 'long', year: 'numeric' })} ({estimate.source.period})</Row>
+          <Row label={s.source}>
+            <a className="underline" href={estimate.source.url} target="_blank" rel="noreferrer">{estimate.source.name}</a>
+            {' · '}{f(s.retrieved, { date: date(estimate.source.retrievedAt) })}
+          </Row>
+          <Row label={s.covers}>{estimate.source.population}</Row>
+          <Row label={s.licence}>{estimate.source.licence}</Row>
+        </dl>
+        <p className="mt-2">{f(s.confidence, { level: s.confidenceLevels[estimate.confidence] })}</p>
+      </details>
+    </div>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
+    </>
+  );
+}
+
+function PercentileBlock({ v, money, range, monthly }: {
+  v: Percentiles; money: (n: number | null) => string; range: (lo: number | null, hi: number | null) => string; monthly: Percentiles | null;
+}) {
+  const { t, f } = useI18n();
+  const s = t.salary;
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-muted-foreground">{s.median}</p>
+      <p className="text-2xl font-semibold tabular-nums">{f(s.perYear, { amount: money(v.median) })}</p>
+      {monthly?.median != null && <p className="text-xs text-muted-foreground">{f(s.monthlyEquivalent, { amount: money(monthly.median) })}</p>}
+      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+        <dt className="text-muted-foreground">{s.middleRange}</dt><dd className="tabular-nums">{range(v.p25, v.p75)}</dd>
+        <dt className="text-muted-foreground">{s.wideRange}</dt><dd className="tabular-nums">{range(v.p10, v.p90)}</dd>
+      </dl>
+    </div>
+  );
+}

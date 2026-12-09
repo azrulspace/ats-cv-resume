@@ -1,5 +1,6 @@
 'use client';
 
+import { useFormText } from './useFormText';
 import { useResumeStore } from '@/lib/store/resumeStore';
 import { addEntry as addEntryApi } from '@/lib/supabase/resumeApi';
 import { nextEntryPosition } from '@/lib/resumeHelpers';
@@ -9,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import EntryList from '../builder/EntryList';
 import { PlusIcon } from 'lucide-react';
-import { MONTHS, YEARS } from '@/types/resume';
+import { YEARS } from '@/types/resume';
 import type { ResumeSection, ResumeEntry, CertificationContent } from '@/types/resume';
 
 const EMPTY: CertificationContent = {
@@ -19,6 +20,7 @@ const EMPTY: CertificationContent = {
 
 export default function CertificationsForm({ section }: { section: ResumeSection }) {
   const { addEntry } = useResumeStore();
+  const { fm } = useFormText();
 
   const handleAdd = async () => {
     const newEntry = await addEntryApi(section.id, 'certifications', EMPTY, nextEntryPosition(section.entries));
@@ -27,11 +29,11 @@ export default function CertificationsForm({ section }: { section: ResumeSection
 
   return (
     <div className="space-y-3">
-      <EntryList section={section} entryLabel={entry => (entry.content as CertificationContent).name || 'New Certification'}>
+      <EntryList section={section} entryLabel={entry => (entry.content as CertificationContent).name || fm.certifications.newItem}>
         {entry => <CertEntryForm entry={entry} sectionId={section.id} />}
       </EntryList>
       <Button variant="outline" size="sm" onClick={handleAdd} className="w-full">
-        <PlusIcon className="size-4 mr-1" /> Add Certification
+        <PlusIcon className="size-4 mr-1" /> {fm.certifications.add}
       </Button>
     </div>
   );
@@ -44,16 +46,17 @@ function DatePicker({ label, content, update, monthField, yearField }: {
   monthField: keyof CertificationContent;
   yearField: keyof CertificationContent;
 }) {
+  const { fm, monthItems } = useFormText();
   return (
     <div>
       <Label>{label}</Label>
       <div className="flex gap-2 mt-1.5">
         <Select value={content[monthField] as string} onValueChange={v => update(monthField, v ?? '')}>
-          <SelectTrigger className="flex-1"><SelectValue placeholder="Month" /></SelectTrigger>
-          <SelectContent>{MONTHS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+          <SelectTrigger className="flex-1"><SelectValue placeholder={fm.month} /></SelectTrigger>
+          <SelectContent>{monthItems.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent>
         </Select>
         <Select value={content[yearField] as string} onValueChange={v => update(yearField, v ?? '')}>
-          <SelectTrigger className="w-20"><SelectValue placeholder="Year" /></SelectTrigger>
+          <SelectTrigger className="w-20"><SelectValue placeholder={fm.year} /></SelectTrigger>
           <SelectContent>{YEARS.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent>
         </Select>
       </div>
@@ -63,32 +66,33 @@ function DatePicker({ label, content, update, monthField, yearField }: {
 
 function CertEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId: string }) {
   const { updateEntry } = useResumeStore();
+  const { fm } = useFormText();
   const content = entry.content as CertificationContent;
   const update = (field: keyof CertificationContent, value: string) => updateEntry(sectionId, entry.id, { ...content, [field]: value });
 
   return (
     <div className="space-y-3">
       <div>
-        <Label>Certification Name *</Label>
-        <Input value={content.name} onChange={e => update('name', e.target.value)} placeholder="e.g. AWS Solutions Architect" className="mt-1.5" />
+        <Label>{fm.certifications.name}</Label>
+        <Input value={content.name} onChange={e => update('name', e.target.value)} placeholder={fm.certifications.namePh} className="mt-1.5" />
       </div>
       <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
-          <Label>Issuing Organization</Label>
-          <Input value={content.issuer} onChange={e => update('issuer', e.target.value)} placeholder="e.g. Amazon Web Services" className="mt-1.5" />
+          <Label>{fm.certifications.issuer}</Label>
+          <Input value={content.issuer} onChange={e => update('issuer', e.target.value)} placeholder={fm.certifications.issuerPh} className="mt-1.5" />
         </div>
         <div>
-          <Label>Credential ID</Label>
-          <Input value={content.credential_id} onChange={e => update('credential_id', e.target.value)} placeholder="e.g. ABC-123" className="mt-1.5" />
+          <Label>{fm.certifications.credential}</Label>
+          <Input value={content.credential_id} onChange={e => update('credential_id', e.target.value)} placeholder={fm.certifications.credentialPh} className="mt-1.5" />
         </div>
       </div>
       <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
-        <DatePicker label="Issue Date" content={content} update={update} monthField="issue_month" yearField="issue_year" />
-        <DatePicker label="Expiry Date (optional)" content={content} update={update} monthField="expiry_month" yearField="expiry_year" />
+        <DatePicker label={fm.certifications.issueDate} content={content} update={update} monthField="issue_month" yearField="issue_year" />
+        <DatePicker label={fm.certifications.expiryDate} content={content} update={update} monthField="expiry_month" yearField="expiry_year" />
       </div>
       <div>
-        <Label>Certificate URL (optional)</Label>
-        <Input value={content.url} onChange={e => update('url', e.target.value)} placeholder="https://..." className="mt-1.5" />
+        <Label>{fm.certifications.url}</Label>
+        <Input value={content.url} onChange={e => update('url', e.target.value)} placeholder={fm.urlPh} className="mt-1.5" />
       </div>
     </div>
   );

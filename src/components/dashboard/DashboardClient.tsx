@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { formatDistanceToNow } from 'date-fns';
 import { createResumeAction, duplicateResumeAction, deleteResumeAction, renameResumeAction } from '@/app/(auth)/dashboard/actions';
 import { downloadPdf } from '@/lib/export/pdfExport';
 import { calculateCompletion } from '@/lib/resumeHelpers';
@@ -15,16 +14,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import NewResumeDialog from './NewResumeDialog';
-import { AlertCircle, Copy, Download, FileText, MoreHorizontal, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { AlertCircle, Copy, Download, FileText, Gauge, MoreHorizontal, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Resume } from '@/types/resume';
+import { useI18n } from '@/components/i18n/I18nProvider';
+import type { ResumeLanguage } from '@/lib/i18n/document';
 
 type SortKey = 'edited' | 'name' | 'created';
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: 'edited', label: 'Last edited' },
-  { value: 'name', label: 'Name' },
-  { value: 'created', label: 'Created' },
-];
 const DOT = { success: 'bg-success', warning: 'bg-warning', danger: 'bg-danger' } as const;
 
 interface DashboardClientProps {
@@ -34,6 +30,12 @@ interface DashboardClientProps {
 
 export default function DashboardClient({ initialResumes, firstName }: DashboardClientProps) {
   const router = useRouter();
+  const { t, f, plural, locale } = useI18n();
+  const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+    { value: 'edited', label: t.dashboard.sortEdited },
+    { value: 'name', label: t.dashboard.sortName },
+    { value: 'created', label: t.dashboard.sortCreated },
+  ];
   const [resumes, setResumes] = useState(initialResumes);
   const [syncedFrom, setSyncedFrom] = useState(initialResumes);
   // New data from the server (after router.refresh) replaces the local list.
@@ -57,19 +59,20 @@ export default function DashboardClient({ initialResumes, firstName }: Dashboard
     const q = query.trim().toLowerCase();
     const list = q ? resumes.filter(r => r.title.toLowerCase().includes(q)) : resumes.slice();
     return list.sort((a, b) =>
-      sort === 'name' ? a.title.localeCompare(b.title)
+      sort === 'name' ? a.title.localeCompare(b.title, locale)
       : sort === 'created' ? b.created_at.localeCompare(a.created_at)
       : b.updated_at.localeCompare(a.updated_at));
-  }, [resumes, query, sort]);
+  }, [resumes, query, sort, locale]);
 
-  const handleCreate = async () => {
+  const handleCreate = async (language: ResumeLanguage) => {
     setCreating(true);
     setCreateError(null);
-    const result = await createResumeAction();
+    const result = await createResumeAction(language);
     if ('id' in result) {
       router.push(`/resume/${result.id}/edit`);
     } else {
-      setCreateError(result.error);
+      // Server action errors are fixed English codes; show them in the app language.
+      setCreateError(result.error === 'Not authenticated' ? t.common.notAuthenticated : result.error === 'Resume not found' ? t.common.notFound : t.common.genericError);
       setCreating(false);
       setNewOpen(false);
     }
@@ -99,10 +102,10 @@ export default function DashboardClient({ initialResumes, firstName }: Dashboard
       {/* Page header */}
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          {firstName && <p className="mb-1 text-sm text-muted-foreground">Welcome back, {firstName}</p>}
+          {firstName && <p className="mb-1 text-sm text-muted-foreground">{f(t.dashboard.welcomeBack, { name: firstName })}</p>}
           <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-[-0.02em]">
-            Your resumes
-            <span className="rounded-full border border-border bg-surface-subtle px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground" aria-label={`${resumes.length} resumes`}>
+            {t.dashboard.yourResumes}
+            <span className="rounded-full border border-border bg-surface-subtle px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground" aria-label={plural(resumes.length, t.dashboard.resumeCount)}>
               {resumes.length}
             </span>
           </h1>
@@ -112,10 +115,10 @@ export default function DashboardClient({ initialResumes, firstName }: Dashboard
             <>
               <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-text-tertiary" aria-hidden />
-                <Input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search resumes" aria-label="Search resumes" className="pl-8" />
+                <Input value={query} onChange={e => setQuery(e.target.value)} placeholder={t.dashboard.searchResumes} aria-label={t.dashboard.searchResumes} className="pl-8" />
               </div>
               <Select value={sort} onValueChange={v => setSort(v as SortKey)} items={SORT_OPTIONS}>
-                <SelectTrigger className="w-36" aria-label="Sort by">
+                <SelectTrigger className="w-36" aria-label={t.dashboard.sortBy}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -125,7 +128,7 @@ export default function DashboardClient({ initialResumes, firstName }: Dashboard
             </>
           )}
           <Button onClick={() => setNewOpen(true)} disabled={creating} className="gap-1.5">
-            <Plus className="size-4" /> New resume
+            <Plus className="size-4" /> {t.dashboard.newResume}
           </Button>
         </div>
       </div>
@@ -133,7 +136,7 @@ export default function DashboardClient({ initialResumes, firstName }: Dashboard
       {createError && (
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
           <AlertCircle className="size-4 shrink-0" />
-          <span>Failed to create resume: {createError}</span>
+          <span>{f(t.dashboard.createFailed, { error: createError })}</span>
         </div>
       )}
 
@@ -142,14 +145,14 @@ export default function DashboardClient({ initialResumes, firstName }: Dashboard
           <span className="mb-4 flex size-12 items-center justify-center rounded-xl border border-border bg-card">
             <FileText className="size-5 text-muted-foreground" aria-hidden />
           </span>
-          <h2 className="text-lg font-semibold">No resumes yet</h2>
-          <p className="mt-1 max-w-sm text-sm text-muted-foreground">Start from a blank page or import the resume you already have.</p>
+          <h2 className="text-lg font-semibold">{t.dashboard.emptyTitle}</h2>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">{t.dashboard.emptyText}</p>
           <Button onClick={() => setNewOpen(true)} className="mt-6 gap-1.5">
-            <Plus className="size-4" /> Create your first resume
+            <Plus className="size-4" /> {t.dashboard.createFirst}
           </Button>
         </div>
       ) : visible.length === 0 ? (
-        <p className="py-16 text-center text-sm text-muted-foreground">No resumes match “{query}”.</p>
+        <p className="py-16 text-center text-sm text-muted-foreground">{f(t.dashboard.noMatch, { query })}</p>
       ) : (
         <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]">
           <li>
@@ -163,8 +166,8 @@ export default function DashboardClient({ initialResumes, firstName }: Dashboard
                 <Plus className="size-4" aria-hidden />
               </span>
               <span>
-                <span className="block text-sm font-medium text-foreground">New resume</span>
-                <span className="mt-0.5 block text-xs text-text-tertiary">Start blank or import a file</span>
+                <span className="block text-sm font-medium text-foreground">{t.dashboard.newResume}</span>
+                <span className="mt-0.5 block text-xs text-text-tertiary">{t.dashboard.newResumeHint}</span>
               </span>
             </button>
           </li>
@@ -185,12 +188,12 @@ export default function DashboardClient({ initialResumes, firstName }: Dashboard
       <Dialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Delete “{deleteTarget?.title}”?</DialogTitle>
-            <DialogDescription>The resume and all its content will be permanently deleted. This can’t be undone.</DialogDescription>
+            <DialogTitle>{f(t.dashboard.deleteTitle, { title: deleteTarget?.title ?? '' })}</DialogTitle>
+            <DialogDescription>{t.dashboard.deleteText}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button>
-            <Button variant="destructive" onClick={handleDelete}>Delete resume</Button>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>{t.common.cancel}</Button>
+            <Button variant="destructive" onClick={handleDelete}>{t.dashboard.deleteConfirm}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -198,18 +201,18 @@ export default function DashboardClient({ initialResumes, firstName }: Dashboard
       <Dialog open={!!renameId} onOpenChange={() => setRenameId(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Rename resume</DialogTitle>
+            <DialogTitle>{t.dashboard.renameTitle}</DialogTitle>
           </DialogHeader>
           <Input
             value={renamingTitle}
             onChange={e => setRenamingTitle(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleRename()}
-            placeholder="Resume title"
-            aria-label="Resume title"
+            placeholder={t.dashboard.resumeTitle}
+            aria-label={t.dashboard.resumeTitle}
           />
           <DialogFooter>
-            <Button variant="outline" onClick={() => setRenameId(null)}>Cancel</Button>
-            <Button onClick={handleRename}>Rename</Button>
+            <Button variant="outline" onClick={() => setRenameId(null)}>{t.common.cancel}</Button>
+            <Button onClick={handleRename}>{t.common.rename}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -220,6 +223,8 @@ export default function DashboardClient({ initialResumes, firstName }: Dashboard
 function ResumeCard({ resume, onRename, onDuplicate, onDelete }: {
   resume: Resume; onRename: () => void; onDuplicate: () => void; onDelete: () => void;
 }) {
+  const { t, f, relative } = useI18n();
+  const [editedPre, editedPost = ''] = t.dashboard.edited.split('{when}');
   const score = calculateCompletion(resume);
   const href = `/resume/${resume.id}/edit`;
   return (
@@ -242,27 +247,28 @@ function ResumeCard({ resume, onRename, onDuplicate, onDelete }: {
             {resume.title}
           </Link>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
-            Edited <time dateTime={resume.updated_at} suppressHydrationWarning>{formatDistanceToNow(new Date(resume.updated_at), { addSuffix: true })}</time>
+            {editedPre}<time dateTime={resume.updated_at} suppressHydrationWarning>{relative(resume.updated_at)}</time>{editedPost}
           </p>
           {/* Neutral chip with a status dot: readable on both themes, and never covers the paper. */}
           <div className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-2 py-0.5 font-medium tabular-nums text-foreground" aria-label={`ATS score ${score}%`}>
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-2 py-0.5 font-medium tabular-nums text-foreground" aria-label={f(t.dashboard.atsScore, { score })}>
               <span className={cn('size-1.5 rounded-full', DOT[scoreTone(score)])} aria-hidden />
               ATS {score}%
             </span>
-            <span>{resume.page_size === 'A4' ? 'A4' : 'US Letter'}</span>
+            <span>{resume.page_size === 'A4' ? 'A4' : t.dashboard.usLetter}</span>
           </div>
         </div>
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="relative -mr-1 shrink-0" aria-label={`More actions for ${resume.title}`} />}>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="relative -mr-1 shrink-0" aria-label={f(t.dashboard.moreActionsFor, { title: resume.title })} />}>
             <MoreHorizontal className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem onClick={onRename}><Pencil className="size-4" /> Rename</DropdownMenuItem>
-            <DropdownMenuItem onClick={onDuplicate}><Copy className="size-4" /> Duplicate</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => downloadPdf(resume)}><Download className="size-4" /> Download PDF</DropdownMenuItem>
+            <DropdownMenuItem onClick={onRename}><Pencil className="size-4" /> {t.common.rename}</DropdownMenuItem>
+            <DropdownMenuItem onClick={onDuplicate}><Copy className="size-4" /> {t.common.duplicate}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => downloadPdf(resume)}><Download className="size-4" /> {t.dashboard.downloadPdf}</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={`/analysis?resume=${resume.id}`} />}><Gauge className="size-4" /> {t.dashboard.analyze}</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onClick={onDelete}><Trash2 className="size-4" /> Delete</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onClick={onDelete}><Trash2 className="size-4" /> {t.common.delete}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

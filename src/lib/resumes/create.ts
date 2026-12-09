@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '@/types/database';
 import type { EntryContent, SectionType } from '@/types/resume';
 import { DEFAULT_SECTIONS } from '@/types/resume';
+import { sectionTitle, type ResumeLanguage } from '@/lib/i18n/document';
 import { emptyContent, parseContent, SINGLE_ENTRY_SECTIONS } from '@/lib/sections/registry';
 
 export interface NewSection {
@@ -12,11 +13,11 @@ export interface NewSection {
   entries: EntryContent[];
 }
 
-/** The sections of a resume created from scratch. */
-export function defaultSections(): NewSection[] {
+/** The sections of a resume created from scratch, with headings in the resume's language. */
+export function defaultSections(lang: ResumeLanguage = 'en'): NewSection[] {
   return DEFAULT_SECTIONS.map(def => ({
     section_type: def.type,
-    title: def.title,
+    title: sectionTitle(def.type, lang),
     position: def.position,
     is_visible: def.is_visible,
     entries: SINGLE_ENTRY_SECTIONS.includes(def.type) ? [emptyContent(def.type)] : [],
@@ -32,6 +33,7 @@ export async function createResumeWithSections(
   db: SupabaseClient<Database>,
   title: string,
   sections: NewSection[],
+  language: ResumeLanguage = 'en',
 ): Promise<{ id: string } | { error: string }> {
   const personal = sections.filter(s => s.section_type === 'personal_info');
   if (personal.length !== 1) return { error: 'A resume needs exactly one Personal Information section' };
@@ -51,6 +53,12 @@ export async function createResumeWithSections(
     p_sections: payload as unknown as Json,
   });
   if (error || !data) return { error: error?.message ?? 'Failed to create resume' };
+  // The resume's language (column from v1.3.3, default 'en'). Cosmetic, so a failure (older
+  // database) leaves an English-dated resume rather than failing the creation.
+  if (language !== 'en') {
+    const { error: langError } = await db.from('resumes').update({ language }).eq('id', data);
+    if (langError) console.error('[resume] language not saved:', langError.code);
+  }
   return { id: data };
 }
 

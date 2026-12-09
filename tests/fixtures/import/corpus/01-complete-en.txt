@@ -1,0 +1,34 @@
+Jordan Avery
+Senior Data Analyst
+jordan.avery@example.com | +1 555 010 2030 | Austin, USA
+linkedin.com/in/jordan-avery-sample | github.com/javery-sample
+
+PROFESSIONAL SUMMARY
+Data analyst with eight years of experience turning messy operational data into dashboards and forecasts that product and finance teams use every week.
+
+WORK EXPERIENCE
+Senior Data Analyst | Northwind Logistics
+March 2021 – Present | Austin, TX
+• Built a demand forecast that cut overstock by 18% across 40 warehouses.
+• Led a team of 3 analysts and set up weekly KPI reviews with operations.
+Data Analyst | Contoso Retail
+June 2017 – February 2021 | Dallas, TX
+• Automated monthly sales reporting with SQL and Python, saving 20 hours per month.
+• Designed the first customer churn dashboard used by 12 regional managers.
+
+EDUCATION
+University of Texas at Austin
+Bachelor of Science in Statistics
+2013 – 2017
+GPA: 3.7/4.0
+
+SKILLS
+Analytics: SQL, Python, R, Excel
+Visualization: Tableau, Power BI
+
+CERTIFICATIONS
+Google Data Analytics Certificate, Google, 2020
+
+LANGUAGES
+English (Native)
+Spanish (Professional working)

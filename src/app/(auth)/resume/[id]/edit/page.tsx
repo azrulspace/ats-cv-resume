@@ -5,6 +5,7 @@ import ResumeBuilder from '@/components/resume/builder/ResumeBuilder';
 import type { ImportReview } from '@/components/resume/builder/ImportReviewBanner';
 import { getJob } from '@/lib/import/pipeline';
 import type { Resume, ResumeSection, SectionType, EntryContent, PageSize } from '@/types/resume';
+import { toResumeLanguage } from '@/lib/i18n/document';
 import { DEFAULT_RESUME_FONT } from '@/lib/fonts';
 import type { ResumeFont } from '@/lib/fonts';
 
@@ -13,10 +14,10 @@ export const instant = false;
 
 export default async function ResumeEditPage({
   params, searchParams,
-}: { params: Promise<{ id: string }>; searchParams: Promise<{ import?: string }> }) {
+}: { params: Promise<{ id: string }>; searchParams: Promise<{ import?: string; section?: string }> }) {
   await connection();
   const { id } = await params;
-  const { import: importId } = await searchParams;
+  const { import: importId, section } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
@@ -47,6 +48,7 @@ export default async function ResumeEditPage({
     ...resumeData,
     page_size: resumeData.page_size as PageSize,
     font: (resumeData.font ?? DEFAULT_RESUME_FONT) as ResumeFont,
+    language: resumeData.language === undefined ? undefined : toResumeLanguage(resumeData.language),
     sections,
   };
 
@@ -62,7 +64,7 @@ export default async function ResumeEditPage({
   return (
     // h-dvh: on phones the browser's address bar is not counted, so the bottom bar stays visible.
     <div className="flex flex-col h-dvh overflow-hidden bg-background">
-      <ResumeBuilder initialResume={resume} importReview={importReview} />
+      <ResumeBuilder initialResume={resume} importReview={importReview} initialSectionType={section && /^[a-z_]{3,20}$/.test(section) ? section : null} />
     </div>
   );
 }

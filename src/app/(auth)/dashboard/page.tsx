@@ -6,6 +6,7 @@ import AppNav from '@/components/layout/AppNav';
 import DashboardClient from '@/components/dashboard/DashboardClient';
 import type { Profile, Resume, PageSize, SectionType, EntryContent } from '@/types/resume';
 import { splitEmptyResumes } from '@/lib/resumes/emptyResumes';
+import { toResumeLanguage } from '@/lib/i18n/document';
 import { DEFAULT_RESUME_FONT, type ResumeFont } from '@/lib/fonts';
 
 export default function DashboardPage() {
@@ -46,6 +47,7 @@ async function DashboardContent() {
     ...r,
     page_size: r.page_size as PageSize,
     font: (r.font ?? DEFAULT_RESUME_FONT) as ResumeFont,
+    language: r.language === undefined ? undefined : toResumeLanguage(r.language),
     sections: resume_sections.map(({ resume_entries, ...s }) => ({
       ...s,
       section_type: s.section_type as SectionType,

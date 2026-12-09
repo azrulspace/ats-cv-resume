@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // Writing tips sheet: formula steps, do/don't, examples by persona; never changes the resume, and the form stays usable.
 import { describe, it, expect, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { render } from './i18n-test-utils';
 import WritingTipsSheet from '@/components/resume/guidance/WritingTipsSheet';
 import SummaryForm from '@/components/resume/forms/SummaryForm';
 import { SUMMARY_GUIDE, EXPERIENCE_GUIDE } from '@/lib/guidance';

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { render } from './i18n-test-utils';
 import { useState } from 'react';
 import SortableTextList from '@/components/resume/dnd/SortableTextList';
 import { keyboardMove, stubLayout } from './dnd-test-utils';
