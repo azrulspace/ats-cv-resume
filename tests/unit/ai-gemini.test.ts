@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { z } from 'zod';
 import { ApiError } from '@google/genai';
 import { generateStructured, setGeminiClientForTests, toGeminiSchema } from '@/lib/ai/gemini';
-import { aiPolicy, aiModel, estimateCostUsd, quotaLimits, DEFAULT_MODEL } from '@/lib/ai/config';
+import { aiPolicy, aiModel, aiFallbackModel, estimateCostUsd, quotaLimits, DEFAULT_MODEL, DEFAULT_FALLBACK_MODEL } from '@/lib/ai/config';
 import { wrapResumeText, MAX_AI_INPUT_CHARS } from '@/lib/ai/prompts/import';
 import { AiError } from '@/lib/ai/errors';
 
@@ -40,6 +40,7 @@ afterEach(() => {
   vi.useRealTimers();
   delete process.env.GEMINI_API_KEY;
   delete process.env.GEMINI_MODEL;
+  delete process.env.GEMINI_FALLBACK_MODEL;
   delete process.env.GEMINI_PAID_TIER;
   delete process.env.AI_FEATURES_ENABLED;
   delete process.env.VERCEL_ENV;
@@ -80,15 +81,42 @@ describe('Gemini adapter', () => {
     await expect(ask()).rejects.toMatchObject({ code: 'blocked' });
   });
 
-  it('retries a 429 or 5xx once, then gives up (no retry storm)', async () => {
+  const down = () => { throw new ApiError({ message: 'down', status: 503 }); };
+
+  it('retries a 429 or 5xx once on the main model', async () => {
     answers.push(() => { throw new ApiError({ message: 'rate', status: 429 }); }, () => response('{"name":"Ada","score":1}'));
-    await expect(ask()).resolves.toMatchObject({ data: { name: 'Ada' } });
-    expect(calls).toHaveLength(2);
+    await expect(ask()).resolves.toMatchObject({ data: { name: 'Ada' }, usage: { model: DEFAULT_MODEL } });
+    expect(calls.map(c => c.model)).toEqual([DEFAULT_MODEL, DEFAULT_MODEL]);
+  });
+
+  it('switches to the fallback model when the main model stays overloaded, at most 4 attempts', { timeout: 15_000 }, async () => {
+    answers.push(down, down, () => response('{"name":"Ada","score":1}'));
+    await expect(ask()).resolves.toMatchObject({ usage: { model: DEFAULT_FALLBACK_MODEL } });
+    expect(calls.map(c => c.model)).toEqual([DEFAULT_MODEL, DEFAULT_MODEL, DEFAULT_FALLBACK_MODEL]);
 
     calls = [];
-    answers.push(() => { throw new ApiError({ message: 'down', status: 503 }); }, () => { throw new ApiError({ message: 'down', status: 503 }); });
+    answers.push(down, down, down, down);
+    await expect(ask()).rejects.toMatchObject({ code: 'unavailable' });
+    expect(calls).toHaveLength(4);
+  });
+
+  it('without a fallback model it gives up after one retry (no retry storm)', async () => {
+    process.env.GEMINI_FALLBACK_MODEL = 'none';
+    answers.push(down, down);
     await expect(ask()).rejects.toMatchObject({ code: 'unavailable' });
     expect(calls).toHaveLength(2);
+  });
+
+  it('reads the fallback model safely', () => {
+    expect(aiFallbackModel()).toBe(DEFAULT_FALLBACK_MODEL);
+    process.env.GEMINI_FALLBACK_MODEL = 'gemini-3.6-flash';
+    expect(aiFallbackModel()).toBe('gemini-3.6-flash');
+    process.env.GEMINI_FALLBACK_MODEL = 'bad model; rm -rf';
+    expect(aiFallbackModel()).toBe(DEFAULT_FALLBACK_MODEL);
+    process.env.GEMINI_FALLBACK_MODEL = DEFAULT_MODEL;
+    expect(aiFallbackModel()).toBeNull();
+    process.env.GEMINI_FALLBACK_MODEL = 'off';
+    expect(aiFallbackModel()).toBeNull();
   });
 
   it('does not retry timeouts or bad requests', async () => {

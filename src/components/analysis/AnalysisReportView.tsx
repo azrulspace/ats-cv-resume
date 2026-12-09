@@ -86,6 +86,7 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
             {' · '}{a.languages[record.language]}
             {' · '}{r.rubric} {record.rubricVersion}
           </p>
+          <p className="mt-1 text-xs text-muted-foreground" data-testid="analysis-saved-note">{r.saved}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {record.resumeId ? (

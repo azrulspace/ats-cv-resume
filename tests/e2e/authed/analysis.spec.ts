@@ -87,3 +87,23 @@ test('a saved report opens without AI, shows every category, downloads as PDF an
     await session.supabase.from('resume_analyses').delete().eq('id', id);
   }
 });
+
+// Live: the full path (quota reservation → Gemini → validation → save → quota commit) with a fictional CV.
+// Runs only with E2E_AI=1 and GEMINI_API_KEY on the server; uses 1 of the test user's monthly analyses.
+test('live: an uploaded fictional CV is analyzed end to end and the report opens', async ({ page }) => {
+  test.skip(process.env.E2E_AI !== '1', 'Set E2E_AI=1 (server needs GEMINI_API_KEY) to run the live analysis.');
+  test.setTimeout(240_000);
+  await page.goto('/analysis');
+  await page.getByText('Upload a file', { exact: true }).click();
+  await page.getByTestId('analysis-file-input').setInputFiles('tests/fixtures/import/resume-en.pdf');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Analyze resume' }).click();
+  const outcome = await Promise.race([
+    page.waitForURL(/\/analysis\/[0-9a-f-]{36}$/, { timeout: 200_000 }).then(() => 'report' as const),
+    page.locator('p[role="alert"]').waitFor({ timeout: 200_000 }).then(() => 'error' as const),
+  ]);
+  if (outcome === 'error') throw new Error(`Analysis failed: ${await page.locator('p[role="alert"]').innerText()}`);
+  await expect(page.getByTestId('analysis-overall').or(page.getByRole('heading', { level: 1 }))).toBeVisible();
+  const id = page.url().split('/').pop()!;
+  await session.supabase.from('resume_analyses').delete().eq('id', id);
+});

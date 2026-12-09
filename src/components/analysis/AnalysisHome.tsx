@@ -23,12 +23,11 @@ const codeOf = (value: unknown): AnalysisErrorCode =>
   (ANALYSIS_ERROR_CODES as readonly string[]).includes(String(value)) ? (value as AnalysisErrorCode) : 'internal';
 
 /** New analysis (one of my resumes or an uploaded file) and the list of saved reports. */
-export default function AnalysisHome({ userId, resumes, reports, availability, testMode, quota, defaultLanguage, preselectResumeId }: {
+export default function AnalysisHome({ userId, resumes, reports, availability, quota, defaultLanguage, preselectResumeId }: {
   userId: string;
   resumes: { id: string; title: string }[];
   reports: AnalysisSummary[];
   availability: Availability;
-  testMode: boolean;
   quota: { remaining: number; resetsAt: string } | null;
   defaultLanguage: Locale;
   preselectResumeId: string | null;
@@ -100,8 +99,8 @@ export default function AnalysisHome({ userId, resumes, reports, availability, t
   };
 
   return (
-    <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <section aria-labelledby="new-analysis" className="rounded-xl border border-border bg-card p-5">
+    <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <section aria-labelledby="new-analysis" className="rounded-xl border border-border bg-card p-5 sm:p-6">
         <h2 id="new-analysis" className="text-base font-semibold">{a.newAnalysis}</h2>
 
         {availability !== 'ready' ? (
@@ -181,8 +180,7 @@ export default function AnalysisHome({ userId, resumes, reports, availability, t
                 <Checkbox checked={consent} onCheckedChange={v => setConsent(v === true)} disabled={busy} className="mt-0.5" aria-describedby="analysis-consent-details" />
                 <span className="font-medium">{a.consent}</span>
               </label>
-              <p id="analysis-consent-details" className="text-xs leading-relaxed text-muted-foreground">{a.consentDetails}</p>
-              {testMode && <p className="text-xs leading-relaxed text-warning">{a.testMode}</p>}
+              <p id="analysis-consent-details" className="pl-6 text-xs leading-relaxed text-muted-foreground">{a.consentDetails}</p>
             </div>
 
             {quota && (
@@ -208,30 +206,44 @@ export default function AnalysisHome({ userId, resumes, reports, availability, t
         )}
       </section>
 
-      <section aria-labelledby="analysis-history">
-        <h2 id="analysis-history" className="text-base font-semibold">{a.history}</h2>
-        {reports.length === 0 ? (
-          <p className="mt-3 rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">{a.historyEmpty}</p>
-        ) : (
-          <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-card" data-testid="analysis-history">
-            {reports.map(r => (
-              <li key={r.id}>
-                <Link href={`/analysis/${r.id}`} className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  <ScoreBadge score={r.overallScore} size="sm" className="w-8 justify-center" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{r.sourceLabel || (r.sourceType === 'upload' ? a.fromUpload : a.untitled)}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {date(r.createdAt)} · {r.overallScore === null ? a.notScored : a.bands[scoreBand(r.overallScore)]} · {f(a.coverageShort, { coverage: r.coverage })} · {r.language.toUpperCase()}
+      <div className="space-y-6">
+        <section aria-labelledby="analysis-history">
+          <h2 id="analysis-history" className="text-base font-semibold">{a.history}</h2>
+          {reports.length === 0 ? (
+            <p className="mt-3 rounded-xl border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">{a.historyEmpty}</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-card" data-testid="analysis-history">
+              {reports.map(r => (
+                <li key={r.id}>
+                  <Link href={`/analysis/${r.id}`} className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <ScoreBadge score={r.overallScore} size="sm" className="w-8 justify-center" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{r.sourceLabel || (r.sourceType === 'upload' ? a.fromUpload : a.untitled)}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {date(r.createdAt)} · {r.overallScore === null ? a.notScored : a.bands[scoreBand(r.overallScore)]} · {f(a.coverageShort, { coverage: r.coverage })} · {r.language.toUpperCase()}
+                      </span>
                     </span>
-                  </span>
-                  <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
-                  <span className="sr-only">{a.open}</span>
-                </Link>
+                    <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
+                    <span className="sr-only">{a.open}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section aria-labelledby="analysis-how" className="rounded-xl border border-border p-5" data-testid="analysis-how">
+          <h2 id="analysis-how" className="text-sm font-semibold">{a.how.title}</h2>
+          <ol className="mt-3 space-y-3">
+            {[a.how.choose, a.how.review, a.how.saved].map((step, i) => (
+              <li key={i} className="flex gap-3 text-sm leading-relaxed text-muted-foreground">
+                <span aria-hidden className="flex size-5 shrink-0 items-center justify-center rounded-full border border-border text-[11px] font-medium text-foreground">{i + 1}</span>
+                {step}
               </li>
             ))}
-          </ul>
-        )}
-      </section>
+          </ol>
+        </section>
+      </div>
     </div>
   );
 }

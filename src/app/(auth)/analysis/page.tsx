@@ -30,7 +30,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <AppNav profile={profile as Profile | null} />
-      <main className="flex-1 max-w-4xl mx-auto w-full px-4 py-8">
+      <main className="flex-1 max-w-5xl mx-auto w-full px-4 py-8 sm:px-6">
         <h1 className="text-2xl font-semibold tracking-[-0.02em]">{t.analysis.title}</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t.analysis.intro}</p>
         <AnalysisHome
@@ -38,7 +38,6 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
           resumes={(resumes ?? []).map(r => ({ id: r.id, title: r.title }))}
           reports={reports ?? []}
           availability={!policy.enabled ? 'unavailable' : !setUp ? 'not_set_up' : 'ready'}
-          testMode={policy.testMode}
           quota={setUp && quota ? { remaining: quota.remaining, resetsAt: quota.resetsAt } : null}
           defaultLanguage={locale}
           preselectResumeId={preselect && /^[0-9a-f-]{36}$/i.test(preselect) ? preselect : null}

@@ -26,7 +26,6 @@ export const en = {
   consentDetails: 'If ticked, your resume’s text (or the file itself, if it’s a scanned PDF) is sent to Google Gemini to find your details. If not ticked, we use basic reading only, and scanned PDFs can’t be read.',
   privacy: 'Your original file is stored privately and deleted as soon as it has been read. Only the resume details are kept.',
   quotaLeft: 'AI readings left this month: {remaining} of {limit} (resets {date}). A reading counts only when it succeeds.',
-  testMode: 'Test mode: AI runs on Google’s free tier, which may use submitted content to improve its products. Use sample CVs only, not real personal data.',
   importButton: 'Import resume',
   errors: {
     unsupported_type: 'This file type isn’t supported. Upload a PDF or Word (.docx) file.',
@@ -144,7 +143,6 @@ export const id: Messages<typeof en> = {
   consentDetails: 'Jika dicentang, teks resume Anda (atau filenya, jika berupa PDF hasil pindai) dikirim ke Google Gemini untuk menemukan data Anda. Jika tidak dicentang, kami hanya memakai pembacaan dasar, dan PDF hasil pindai tidak bisa dibaca.',
   privacy: 'File asli Anda disimpan secara privat dan dihapus segera setelah dibaca. Hanya data resume yang disimpan.',
   quotaLeft: 'Sisa pembacaan AI bulan ini: {remaining} dari {limit} (direset {date}). Hanya pembacaan yang berhasil yang dihitung.',
-  testMode: 'Mode uji: AI berjalan di paket gratis Google, yang dapat memakai konten yang dikirim untuk meningkatkan produknya. Gunakan contoh CV saja, bukan data pribadi asli.',
   importButton: 'Impor resume',
   errors: {
     unsupported_type: 'Jenis file ini tidak didukung. Unggah file PDF atau Word (.docx).',

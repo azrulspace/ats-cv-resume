@@ -37,7 +37,7 @@ Template: [.env.example](../.env.example). Full reference: [ENVIRONMENT_CONFIGUR
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | production project | staging project | staging project |
 | `GEMINI_API_KEY` | only if AI is approved (Sensitive) | test key (Sensitive) | optional |
 | `GEMINI_PAID_TIER` | `true` only after billing is enabled | unset (test mode) | unset |
-| `GEMINI_MODEL`, `GEMINI_THINKING_LEVEL` | optional | optional | optional |
+| `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_THINKING_LEVEL` | optional | optional | optional |
 | `AI_FEATURES_ENABLED` | `false` to switch all AI off | optional | optional |
 | `AI_IMPORT_MONTHLY_LIMIT`, `AI_ANALYSIS_MONTHLY_LIMIT`, `AI_USER_DAILY_ATTEMPTS`, `AI_GLOBAL_DAILY_LIMIT` | optional (defaults below) | optional | optional |
 | `GEMINI_PRICE_INPUT_PER_M`, `GEMINI_PRICE_OUTPUT_PER_M` | optional (cost estimate only) | optional | optional |
@@ -46,14 +46,14 @@ Template: [.env.example](../.env.example). Full reference: [ENVIRONMENT_CONFIGUR
 ## 3. AI provider configuration
 
 - **Provider:** Google Gemini Developer API through `@google/genai`, server only (`import 'server-only'`). The key never reaches the browser: every build is grepped for the key name, the SDK and the prompts.
-- **Model:** `gemini-3.5-flash-lite` by default (`GEMINI_MODEL` overrides it). Structured JSON output, validated again with Zod.
+- **Model:** `gemini-3.5-flash-lite` by default (`GEMINI_MODEL` overrides it). Fallback `gemini-3.5-flash` (`GEMINI_FALLBACK_MODEL`, `none` = off) when the main model stays overloaded or out of quota. Structured JSON output, validated again with Zod.
 - **Limits per call:**
   - import extraction: 90 s timeout, 16,000 output tokens;
   - OCR: 90 s, 16,000 tokens;
   - analysis: 120 s, 16,000 tokens.
 
   Inputs are capped at 40,000 characters (import) and 30,000 characters (analysis).
-- **Failures:** one bounded retry for rate limits (429) and server errors (5xx). Timeouts, safety blocks, truncated or invalid output end the request with a clear message. Failed calls are recorded but never charged to the user.
+- **Failures:** for rate limits (429) and server errors (5xx), one retry on the main model, then up to two tries on the fallback model (at most 4 attempts; no retry for timeouts or bad requests). On 2026-12-09 the main model answered "high demand" (503) to every request for a while, and the fallback answered 3 of 3. Fallback calls are slower (about 20–40 s for an analysis) and their cost is estimated with the main model's prices (`ai_usage.model` shows which model answered). Timeouts, safety blocks, truncated or invalid output end the request with a clear message. Failed calls are recorded but never charged to the user.
 - **Switches:**
   - `AI_FEATURES_ENABLED=false` turns every AI feature off (kill switch for an outage or quota exhaustion);
   - without `GEMINI_API_KEY`, AI is off;

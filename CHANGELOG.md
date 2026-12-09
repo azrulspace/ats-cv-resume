@@ -15,6 +15,12 @@ Consolidates 1.3.2–1.3.5. Needs the three migrations listed in [docs/RELEASE_1
 - **Analysis was rejected by Gemini** ("too many states for serving"): the response schema carried many length, count and range limits. The limits are no longer sent to Gemini (`toGeminiSchema` strips them) and no longer live in the analysis schema; `normalizeAnalysis` already truncates and caps every field, and now also clamps scores to 0 to 100. The prompt asks for short output instead (rule 14, prompt version `analysis-v2-2026-12-13`).
 - Live evals (`npm run eval:import`) retry on the provider's temporary 503, and a new live analysis eval checks the full path on fictional CVs.
 
+- **Analysis failed on staging** ("The AI couldn't complete the analysis"): `gemini-3.5-flash-lite` answered 503 "high demand" to every request, and the app gave up after one retry. Overloaded or rate-limited calls now switch to a fallback model (`GEMINI_FALLBACK_MODEL`, default `gemini-3.5-flash`) for up to two more tries. A live end-to-end analysis test (`E2E_AI=1`) covers the whole path.
+
+### Changed
+- **Header:** the main links (Resumes, Analysis, Salary) are centred, with the active page highlighted; logo left, account menu right.
+- **Analysis page:** wider form column and a "How it works" panel that says where reports are saved. The report page says it is saved under Your reports and stays until deleted (downloading the PDF keeps it).
+- **No free-tier notice** in the analysis and import dialogs (the owner's decision). Production stays protected: AI is off there without `GEMINI_PAID_TIER=true`.
 ### Added
 - **Security headers** on every response: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`. `X-Powered-By` removed. An e2e test checks pages and API routes.
 - **Quota rollover tests** (`ai_usage_quota.sql` Q17–Q19): a success from last month no longer counts; `resets_at` is the first of next month (UTC); an unfinished reservation expires after 10 minutes and stops blocking.

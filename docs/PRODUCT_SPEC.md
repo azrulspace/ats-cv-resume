@@ -71,7 +71,7 @@ Fixes and gaps found in the 2026-12-04 audit:
 
 - **Review before saving.** After the file is read, the dialog shows what was found: personal details and summary (editable), one line per entry with a checkbox to leave it out, skills count, warnings. Empty fields say "Not found in your file"; fields the AI marked as uncertain say "Please check: …". **Create resume** saves; **Cancel import** saves nothing. The original file is already deleted at this point. A review left open for 60 minutes expires.
 - **AI limits.** 5 AI imports and 3 AI analyses per user per calendar month (UTC; only successful runs count), one AI task at a time, 10 attempts per day. The import dialog shows "AI readings left this month: n of 5 (resets <date>)". When the limit is reached the file is still imported with basic reading and the user is told why.
-- **Free tier.** Without Gemini billing, AI is off in production; on staging and locally it runs in test mode with a notice to use sample CVs only.
+- **Free tier.** Without Gemini billing, AI is off in production; on staging and locally it runs in test mode: testers use sample CVs only. From 1.4.0 the app shows no free-tier notice to users (the owner's decision: users don't need to know the billing tier); production stays protected because AI is off there without `GEMINI_PAID_TIER=true`.
 
 ### V1.3.5 (salary and career insights)
 

@@ -376,9 +376,11 @@ The 1.4.0 checklist (owner package, doc 08 §1) mapped to the tests that cover i
 | AN11 | No raw CV text stored | The saved row has no CV text beyond short evidence quotes; hidden sections aren't sent | U | ✅ |
 | AN12 | Report page | Every required section; plain-text rendering (no HTML); builder links only for resume sources; "no overall score" state; Indonesian chrome | C | ✅ `analysis-report-view.test.tsx` |
 | AN13 | PDF | PDF in English and Indonesian with the report's labels and rubric version; unsupported characters replaced; from 1.3.5 also career and market positioning | U | ✅ `analysis-pdf.test.ts` |
-| AN14 | Analysis page on staging | Nav link; form or a clear "not available" notice; consent needed before the button works; signed-out visit redirects; fits 375 px in both languages | E | ✅ 2026-12-09 (staging has no Gemini key, so the notice is shown) |
-| AN15 | Saved report on staging | Opens, 8 categories, PDF downloads, delete works | E | ⏳ skipped until the 1.3.4 migration is on staging |
-| AN16 | Live analysis quality | Grounded feedback on the synthetic corpus | Eval | ⛔ needs `GEMINI_API_KEY` |
+| AN14 | Analysis page on staging | Nav link; form or a clear "not available" notice; consent needed before the button works; signed-out visit redirects; fits 375 px in both languages; "How it works" panel; no free-tier notice | E | ✅ 2026-12-09 |
+| AN15 | Saved report on staging | Opens, 8 categories, PDF downloads, delete works; "saved under Your reports" note | E | ✅ 2026-12-09 |
+| AN16 | Live analysis quality | Grounded feedback on the synthetic corpus | Eval | ✅ 2026-12-09 `analysis-ai.eval.test.ts` (en, id) |
+| AN17 | Live analysis end to end | Upload a fictional CV → quota → Gemini → save → report opens (`E2E_AI=1`) | E | ✅ 2026-12-09, after adding the fallback model (main model returned 503 to every request) |
+| AI8 | Fallback model | 503/429 twice on the main model → fallback model; at most 4 attempts; `none` turns it off | U | ✅ `ai-gemini.test.ts` |
 
 ## English and Indonesian (1.3.3)
 

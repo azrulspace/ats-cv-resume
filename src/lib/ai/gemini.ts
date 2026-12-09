@@ -1,7 +1,7 @@
 import 'server-only';
 import { ApiError, GoogleGenAI, type GenerateContentResponse, type ThinkingLevel } from '@google/genai';
 import { z } from 'zod';
-import { aiModel, estimateCostUsd, thinkingLevel, type AiFeature } from './config';
+import { aiFallbackModel, aiModel, estimateCostUsd, thinkingLevel, type AiFeature } from './config';
 import { AiError } from './errors';
 
 /**
@@ -9,7 +9,8 @@ import { AiError } from './errors';
  * Business code calls generateStructured() / transcribePdf() and gets validated data back.
  *
  * - Server only; the key comes from GEMINI_API_KEY and is never logged or returned.
- * - Explicit timeout, one bounded retry for 429/5xx (no retry storms), safety and truncation handling.
+ * - Explicit timeout; for 429/5xx one retry, then (if configured) up to two tries on the fallback model.
+ *   At most 4 attempts, never for timeouts or bad requests. Safety and truncation handling.
  * - Output is parsed as JSON and validated with Zod here, whatever the model claims.
  * - Logs one line per call: feature, model, status, latency, token counts. Never prompts or CV text.
  */
@@ -48,6 +49,13 @@ export function setGeminiClientForTests(factory: (() => Client) | null) {
 
 const BLOCKED_FINISH = new Set(['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION', 'IMAGE_SAFETY']);
 const RETRY_DELAY_MS = { rate_limited: 2000, unavailable: 1000 } as const;
+
+/** Models to try in order: main model twice, then the fallback model twice (when configured). */
+function attemptPlan(): string[] {
+  const main = aiModel();
+  const fallback = aiFallbackModel();
+  return fallback ? [main, main, fallback, fallback] : [main, main];
+}
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 /** JSON Schema for Gemini's responseJsonSchema from a Zod schema (validation still happens here). */
@@ -117,9 +125,10 @@ interface CallOptions {
 }
 
 async function call(opts: CallOptions): Promise<{ text: string; usage: AiUsage }> {
-  const model = aiModel();
+  const plan = attemptPlan();
   const level = thinkingLevel();
   for (let attempt = 1; ; attempt++) {
+    const model = plan[attempt - 1];
     const started = Date.now();
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), opts.timeoutMs);
@@ -150,7 +159,7 @@ async function call(opts: CallOptions): Promise<{ text: string; usage: AiUsage }
     } catch (e) {
       const err = classify(e);
       if (!('usage' in err)) log(opts.feature, model, err.code, Date.now() - started);
-      if (err.retryable && attempt < 2) {
+      if (err.retryable && attempt < plan.length) {
         await sleep(RETRY_DELAY_MS[err.code as keyof typeof RETRY_DELAY_MS]);
         continue;
       }

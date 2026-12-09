@@ -47,7 +47,7 @@ const TERMINAL = ['completed', 'failed'];
 /** The loop stops here too: the user reviews the result. */
 const STOP = [...TERMINAL, 'review'];
 
-interface AiInfo { aiAvailable: boolean; testMode: boolean; quota: { used: number; limit: number; remaining: number; resetsAt: string } | null }
+interface AiInfo { aiAvailable: boolean; quota: { used: number; limit: number; remaining: number; resetsAt: string } | null }
 
 /**
  * Import Existing Resume: choose a PDF/DOCX, upload it to private storage, then drive
@@ -300,11 +300,6 @@ export default function ImportResume({ onCancel, language }: { onCancel: () => v
         {aiAvailable && aiInfo?.quota && (
           <p className="text-xs text-muted-foreground" data-testid="ai-quota">
             {f(t.importer.quotaLeft, { remaining: aiInfo.quota.remaining, limit: aiInfo.quota.limit, date: date(aiInfo.quota.resetsAt) })}
-          </p>
-        )}
-        {aiAvailable && aiInfo?.testMode && (
-          <p className="rounded-md bg-warning/10 px-2 py-1.5 text-xs text-warning" role="note">
-            {t.importer.testMode}
           </p>
         )}
       </div>

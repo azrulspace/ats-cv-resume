@@ -25,8 +25,9 @@ The names stay as they are. The name "ANON_KEY" now holds a publishable key, and
 | Variable | Purpose | Public? | Default / value |
 |---|---|---|---|
 | `GEMINI_API_KEY` | Google Gemini Developer API key: AI reading and OCR at import (only with the user's consent), AI analysis (1.3.4) | **No, server secret** | none. Without it every AI feature is off and import uses the rule-based reader; scanned PDFs are refused with a clear message |
-| `GEMINI_PAID_TIER` | `true` once billing is on for the Gemini project | No | unset = free tier. The free-tier terms forbid personal data, so **AI stays off in production** (`VERCEL_ENV=production`) unless this is `true`; elsewhere it runs in *test mode* (sample CVs only, notice shown) |
+| `GEMINI_PAID_TIER` | `true` once billing is on for the Gemini project | No | unset = free tier. The free-tier terms forbid personal data, so **AI stays off in production** (`VERCEL_ENV=production`) unless this is `true`; elsewhere it runs in *test mode* (sample CVs only; from 1.4.0 no notice is shown to users, so testers must use sample CVs) |
 | `GEMINI_MODEL` | Model id | No | `gemini-3.5-flash-lite` |
+| `GEMINI_FALLBACK_MODEL` | Model used when the main model stays overloaded (503) or out of quota (429) after one retry; `none` turns it off | No | `gemini-3.5-flash` |
 | `GEMINI_THINKING_LEVEL` | `MINIMAL`, `LOW`, `MEDIUM` or `HIGH` | No | model default |
 | `AI_FEATURES_ENABLED` | `false` switches every AI feature off (kill switch) | No | on |
 | `AI_IMPORT_MONTHLY_LIMIT` | Successful AI imports per user per calendar month (UTC) | No | `5` |

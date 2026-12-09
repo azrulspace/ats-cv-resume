@@ -5,6 +5,8 @@ import 'server-only';
  *
  * GEMINI_API_KEY        Google Gemini Developer API key (server secret, never NEXT_PUBLIC_).
  * GEMINI_MODEL          Model id. Default: gemini-3.5-flash-lite (stable, lowest cost, Dec 2026).
+ * GEMINI_FALLBACK_MODEL Model used when GEMINI_MODEL stays overloaded (503) or out of quota (429) after one
+ *                       retry. Default: gemini-3.5-flash (slower, more reliable). "none" turns it off.
  * GEMINI_THINKING_LEVEL Optional: MINIMAL | LOW | MEDIUM | HIGH (model dependent; unset = model default).
  * GEMINI_PAID_TIER      "true" once billing is enabled on the Gemini project. The free (unpaid) tier
  *                       terms forbid personal information, so without this AI is off in production
@@ -50,6 +52,16 @@ export function aiPolicy(): AiPolicy {
 export function aiModel(): string {
   const m = (process.env.GEMINI_MODEL ?? '').trim();
   return /^[a-z0-9][a-z0-9.\-]{2,80}$/i.test(m) ? m : DEFAULT_MODEL;
+}
+
+export const DEFAULT_FALLBACK_MODEL = 'gemini-3.5-flash';
+
+/** Second model for overload/quota errors, or null when off or the same as the main model. */
+export function aiFallbackModel(): string | null {
+  const raw = (process.env.GEMINI_FALLBACK_MODEL ?? '').trim();
+  if (/^(none|off|false)$/i.test(raw)) return null;
+  const m = /^[a-z0-9][a-z0-9.\-]{2,80}$/i.test(raw) ? raw : DEFAULT_FALLBACK_MODEL;
+  return m === aiModel() ? null : m;
 }
 
 export function thinkingLevel(): 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH' | null {

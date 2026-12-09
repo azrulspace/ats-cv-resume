@@ -41,5 +41,5 @@ export async function GET() {
   const { data: { user } } = await db.auth.getUser();
   const quota = user && policy.enabled ? await quotaStatus(db, user.id, 'import') : null;
   const aiAvailable = policy.enabled && (quota?.setUp ?? false);
-  return NextResponse.json({ aiAvailable, testMode: policy.testMode, quota: aiAvailable ? quota : null });
+  return NextResponse.json({ aiAvailable, quota: aiAvailable ? quota : null });
 }
