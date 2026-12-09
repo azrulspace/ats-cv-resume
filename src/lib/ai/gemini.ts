@@ -122,16 +122,24 @@ interface CallOptions {
   timeoutMs: number;
   maxOutputTokens: number;
   json?: Record<string, unknown>;
+  /** Total time for all attempts. With a budget, a timed-out attempt is retried if enough time is left. */
+  budgetMs?: number;
 }
+
+/** A retry needs at least this much time left in the budget to be worth starting. */
+const MIN_ATTEMPT_MS = 45_000;
 
 async function call(opts: CallOptions): Promise<{ text: string; usage: AiUsage }> {
   const plan = attemptPlan();
   const level = thinkingLevel();
+  const deadline = opts.budgetMs ? Date.now() + opts.budgetMs : null;
   for (let attempt = 1; ; attempt++) {
     const model = plan[attempt - 1];
     const started = Date.now();
+    // Each attempt gets its own timeout, never past the overall budget.
+    const timeoutMs = deadline ? Math.min(opts.timeoutMs, deadline - started) : opts.timeoutMs;
     const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), opts.timeoutMs);
+    const timer = setTimeout(() => abort.abort(), timeoutMs);
     try {
       const res = await gemini().models.generateContent({
         model,
@@ -140,7 +148,7 @@ async function call(opts: CallOptions): Promise<{ text: string; usage: AiUsage }
           systemInstruction: opts.system,
           maxOutputTokens: opts.maxOutputTokens,
           abortSignal: abort.signal,
-          httpOptions: { timeout: opts.timeoutMs },
+          httpOptions: { timeout: timeoutMs },
           ...(level ? { thinkingConfig: { thinkingLevel: level as ThinkingLevel } } : {}),
           ...(opts.json ? { responseMimeType: 'application/json', responseJsonSchema: opts.json } : {}),
         },
@@ -159,8 +167,10 @@ async function call(opts: CallOptions): Promise<{ text: string; usage: AiUsage }
     } catch (e) {
       const err = classify(e);
       if (!('usage' in err)) log(opts.feature, model, err.code, Date.now() - started);
-      if (err.retryable && attempt < plan.length) {
-        await sleep(RETRY_DELAY_MS[err.code as keyof typeof RETRY_DELAY_MS]);
+      const timedOut = err.code === 'timeout' && deadline !== null;
+      const timeLeft = deadline === null || deadline - Date.now() > MIN_ATTEMPT_MS;
+      if ((err.retryable || timedOut) && attempt < plan.length && timeLeft) {
+        await sleep(RETRY_DELAY_MS[err.code as keyof typeof RETRY_DELAY_MS] ?? 0);
         continue;
       }
       throw err;
@@ -181,11 +191,13 @@ export async function generateStructured<S extends z.ZodType>(opts: {
   schema: S;
   timeoutMs?: number;
   maxOutputTokens?: number;
+  budgetMs?: number;
 }): Promise<AiResult<z.infer<S>>> {
   const { text, usage } = await call({
     feature: opts.feature,
     system: opts.system,
     parts: [{ text: opts.userText }],
+    budgetMs: opts.budgetMs,
     timeoutMs: opts.timeoutMs ?? 90_000,
     maxOutputTokens: opts.maxOutputTokens ?? 16_000,
     json: toGeminiSchema(opts.schema),

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { createResumeAction, duplicateResumeAction, deleteResumeAction, renameResumeAction } from '@/app/(auth)/dashboard/actions';
 import { downloadPdf } from '@/lib/export/pdfExport';
 import { calculateCompletion } from '@/lib/resumeHelpers';
@@ -49,7 +49,9 @@ export default function DashboardClient({ initialResumes, firstName }: Dashboard
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortKey>('edited');
   const [creating, setCreating] = useState(false);
-  const [newOpen, setNewOpen] = useState(false);
+  // /dashboard?new=import (from an analysis report) opens the import dialog right away.
+  const openImport = useSearchParams().get('new') === 'import';
+  const [newOpen, setNewOpen] = useState(openImport);
   const [createError, setCreateError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Resume | null>(null);
   const [renameId, setRenameId] = useState<string | null>(null);
@@ -183,7 +185,7 @@ export default function DashboardClient({ initialResumes, firstName }: Dashboard
         </ul>
       )}
 
-      <NewResumeDialog open={newOpen} onOpenChange={setNewOpen} onCreateFromScratch={handleCreate} creating={creating} />
+      <NewResumeDialog open={newOpen} onOpenChange={setNewOpen} onCreateFromScratch={handleCreate} creating={creating} initialMode={openImport ? 'import' : 'choose'} />
 
       <Dialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
         <DialogContent className="sm:max-w-sm">

@@ -9,7 +9,7 @@ import familiesJson from '@/lib/salary/data/families.json';
  * grounded in the CV, no invented numbers. Text is rendered as plain text (React escapes it;
  * no HTML or Markdown is interpreted anywhere).
  */
-export const ANALYSIS_SCHEMA_VERSION = 2;
+export const ANALYSIS_SCHEMA_VERSION = 3;
 
 /** Job families of the salary estimate (v1.3.5); the AI may suggest one, the user confirms it. */
 export const JOB_FAMILY_IDS = familiesJson.families.map(f => f.id) as [string, ...string[]];
@@ -51,6 +51,9 @@ export const AiAnalysisSchema = z.object({
     category: z.enum(CATEGORY_IDS),
     action: text(),
     section: z.enum(BUILDER_SECTIONS).nullable(),
+    // v3: where the change goes (exact text from the resume) and the replacement for wording fixes.
+    quote: text().optional(),
+    suggestion: text().optional(),
   })),
   limitations: list(),
   // v1.3.5: career guidance from the same call (no extra AI request). Never salary figures.
@@ -98,7 +101,8 @@ export interface AnalysisReport {
   strengths: string[];
   weaknesses: string[];
   rewrites: { section: BuilderSection; original: string; suggestion: string; note: string }[];
-  actionPlan: { priority: 'high' | 'medium' | 'low'; category: CategoryId; action: string; section: BuilderSection | null }[];
+  /** v3+: `quote` is text found in the resume (checked in code); `suggestion` its replacement. */
+  actionPlan: { priority: 'high' | 'medium' | 'low'; category: CategoryId; action: string; section: BuilderSection | null; quote?: string; suggestion?: string }[];
   limitations: string[];
   /** v2+: guidance grounded in CV evidence; null when the evidence was too thin. Absent in v1 reports. */
   careerPositioning?: CareerPositioning | null;
@@ -121,7 +125,7 @@ export const StoredReportSchema = z.object({
   strengths: z.array(z.string()),
   weaknesses: z.array(z.string()),
   rewrites: z.array(z.object({ section: z.enum(BUILDER_SECTIONS), original: z.string(), suggestion: z.string(), note: z.string() })),
-  actionPlan: z.array(z.object({ priority: z.enum(['high', 'medium', 'low']), category: z.enum(CATEGORY_IDS), action: z.string(), section: z.enum(BUILDER_SECTIONS).nullable() })),
+  actionPlan: z.array(z.object({ priority: z.enum(['high', 'medium', 'low']), category: z.enum(CATEGORY_IDS), action: z.string(), section: z.enum(BUILDER_SECTIONS).nullable(), quote: z.string().optional(), suggestion: z.string().optional() })),
   limitations: z.array(z.string()),
   careerPositioning: z.object({
     currentScope: z.string(), evidence: z.array(z.string()),
@@ -252,7 +256,17 @@ export function normalizeAnalysis(ai: AiAnalysis, sourceText: string): { report:
     weaknesses: cleanList(ai.weaknesses, 8, 300),
     rewrites,
     actionPlan: ai.actionPlan
-      .map(a => ({ priority: a.priority, category: a.category, action: clean(a.action, 300), section: a.section }))
+      .map(a => {
+        // Keep the location only if the quoted text is really in the resume, and a suggestion only if it adds no numbers.
+        const quote = clean(a.quote ?? '', 400);
+        const located = quote.length >= 4 && grounded(quote, source);
+        const suggestion = located ? clean(a.suggestion ?? '', 600) : '';
+        const safeSuggestion = suggestion && !numbersIn(suggestion).some(n => !sourceNumbers.has(n)) ? suggestion : '';
+        return {
+          priority: a.priority, category: a.category, action: clean(a.action, 300), section: a.section,
+          ...(located ? { quote } : {}), ...(safeSuggestion ? { suggestion: safeSuggestion } : {}),
+        };
+      })
       .filter(a => a.action)
       .sort((a, b) => ['high', 'medium', 'low'].indexOf(a.priority) - ['high', 'medium', 'low'].indexOf(b.priority))
       .slice(0, 10),

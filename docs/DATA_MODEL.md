@@ -149,7 +149,7 @@ Without this migration the app still works: resumes are read with `select('*')`,
 | resume_id | The analyzed resume (`ON DELETE SET NULL`: the report stays when the resume is deleted); NULL for uploads |
 | source_type, source_label | `resume` or `upload`; resume title or file name (≤ 200 chars) |
 | language | Report language `en` / `id` |
-| rubric_version, prompt_version, model | Versions used (`rubric-v1-2026-12`; `analysis-v1-2026-12-10` for 1.3.4 reports, `analysis-v2-2026-12-12` for the first 1.3.5 build, `analysis-v2-2026-12-13` from the 1.4.0 live-test fix) and the Gemini model id |
+| rubric_version, prompt_version, model | Versions used (`rubric-v1-2026-12`; `analysis-v1-2026-12-10` for 1.3.4 reports, `analysis-v2-2026-12-12` for the first 1.3.5 build, `analysis-v2-2026-12-13` from the 1.4.0 live-test fix, `analysis-v3-2026-12-15` from report v3) and the Gemini model id |
 | overall_score | 0–100 computed by the app, or NULL when coverage < 60 % |
 | coverage | Percent of the rubric's weight that could be assessed |
 | category_scores | `[{ id, weight, score\|null }]` (8 categories) |
@@ -326,3 +326,8 @@ The preview, PDF, DOCX, Add-section sheet, completion and ATS checks all read fr
 **Field changes within a type:** add optional fields freely. For a rename or removal, bump `schema_version` and add an `upgrade(v1) → v2` function to the definition; content is upgraded when it's read and rewritten on the next save.
 
 **Custom sections** use the generic `custom` schema and a user-chosen `title`. Several can exist per resume (no singleton index).
+
+### Analysis report v3 (1.4.0)
+
+`report.schemaVersion = 3`. Each `actionPlan` item may carry `quote` (text copied from the resume, kept only when the code finds it in the resume text) and `suggestion` (replacement wording, dropped if it adds a number the resume doesn't have). Both are optional, so v1 and v2 reports still load. The prompt also carries the server's date, so recent dates aren't reported as future dates or typos.
+

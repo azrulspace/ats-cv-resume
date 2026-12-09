@@ -61,6 +61,8 @@ export type Caveat =
 
 export type InsufficientReason =
   | 'no_role'
+  /** An occupation group was chosen (role not listed): only the Indonesian benchmark is by group. */
+  | 'group_only'
   | 'unsupported_country'
   | 'no_occupation_match'
   | 'not_published'
@@ -141,6 +143,8 @@ function conversion(values: Percentiles | { mean: number }, from: Currency, now:
 
 export interface LocalInput {
   familyId: string | null;
+  /** BPS occupation group, used when the role isn't in the list (ignored when familyId is set). */
+  groupCode?: string | null;
   country: LocalCountry;
   province: string;
   industry: string | null;
@@ -150,14 +154,16 @@ export interface LocalInput {
 export function localEstimate(input: LocalInput, now = new Date(), fx: FxSnapshot = FX): Estimate {
   const market = 'local';
   const family = findFamily(input.familyId);
-  if (!family) return { status: 'insufficient_data', market, reason: 'no_role' };
+  const group = !family && input.groupCode && BPS.occupation.groups[input.groupCode] ? input.groupCode : null;
+  if (!family && !group) return { status: 'insufficient_data', market, reason: 'no_role' };
   if (input.country !== 'ID') return { status: 'insufficient_data', market, reason: 'unsupported_country' };
   const source = sourceRef('bps', now);
   if (input.employment === 'contractor') return { status: 'insufficient_data', market, reason: 'contractor_not_covered', source };
-  if (!family.idn) return { status: 'insufficient_data', market, reason: 'no_occupation_match', source };
+  const idn = family ? family.idn : group;
+  if (!idn) return { status: 'insufficient_data', market, reason: 'no_occupation_match', source };
 
   const province = BPS.occupation.provinces.find(p => p.code === input.province) ?? BPS.occupation.provinces.find(p => p.code === ALL_INDONESIA)!;
-  const mean = province.values[family.idn];
+  const mean = province.values[idn];
   // BPS leaves a cell empty when its relative standard error is 50% or more.
   if (!mean) return { status: 'insufficient_data', market, reason: 'not_published', source };
 
@@ -165,7 +171,7 @@ export function localEstimate(input: LocalInput, now = new Date(), fx: FxSnapsho
   return {
     status: 'available', market, country: 'ID',
     geography: { kind: province.code === ALL_INDONESIA ? 'national' : 'province', name: province.name },
-    occupation: { code: family.idn, title: BPS.occupation.groups[family.idn] ?? family.idn, system: 'BPS' },
+    occupation: { code: idn, title: BPS.occupation.groups[idn] ?? idn, system: 'BPS' },
     currency: 'IDR', payPeriod: 'monthly', basis: 'net', statistic: 'mean',
     values: { mean },
     conversion: conversion({ mean }, 'IDR', now, fx),
@@ -180,6 +186,8 @@ export function localEstimate(input: LocalInput, now = new Date(), fx: FxSnapsho
 
 export interface InternationalInput {
   familyId: string | null;
+  /** Set when the user chose an occupation group instead of a listed role. */
+  groupCode?: string | null;
   country: TargetCountry;
   arrangement: Arrangement;
   employment: EmploymentType;
@@ -188,7 +196,7 @@ export interface InternationalInput {
 export function internationalEstimate(input: InternationalInput, now = new Date(), fx: FxSnapshot = FX): Estimate {
   const market = 'international';
   const family = findFamily(input.familyId);
-  if (!family) return { status: 'insufficient_data', market, reason: 'no_role' };
+  if (!family) return { status: 'insufficient_data', market, reason: input.groupCode ? 'group_only' : 'no_role' };
   if (input.country !== 'US' && input.country !== 'GB') return { status: 'insufficient_data', market, reason: 'unsupported_country' };
 
   const id = input.country === 'US' ? 'bls' : 'ashe';
@@ -220,6 +228,9 @@ export function internationalEstimate(input: InternationalInput, now = new Date(
 }
 
 const normalize = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
+
+/** BPS occupation groups a user can choose when their role isn't listed (every group with published data). */
+export const OCCUPATION_GROUPS: string[] = Object.keys(BPS.occupation.groups);
 
 /** Suggests a job family from free text (a resume title or headline). The user always confirms it. */
 export function suggestFamily(text: string | null | undefined, families: JobFamily[] = FAMILIES): string | null {

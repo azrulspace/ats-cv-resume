@@ -128,6 +128,20 @@ describe('Gemini adapter', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it('with a time budget, a timed-out attempt is retried; without one it is not', async () => {
+    const timeout = () => { const e = new Error('aborted'); e.name = 'AbortError'; throw e; };
+    answers.push(timeout, () => response('{"name":"Ada","score":1}'));
+    await expect(generateStructured({ feature: 'analysis', system: 's', userText: 'cv', schema: Schema, timeoutMs: 5000, budgetMs: 200_000 }))
+      .resolves.toMatchObject({ data: { name: 'Ada' } });
+    expect(calls).toHaveLength(2);
+    // Not enough budget left for another attempt: stop.
+    calls = [];
+    answers.push(timeout);
+    await expect(generateStructured({ feature: 'analysis', system: 's', userText: 'cv', schema: Schema, timeoutMs: 5000, budgetMs: 10_000 }))
+      .rejects.toMatchObject({ code: 'timeout' });
+    expect(calls).toHaveLength(1);
+  });
+
   it('aborts a request that runs past its timeout', async () => {
     answers.push(() => new Promise((_, reject) => {
       const signal = (calls[0].config as { abortSignal: AbortSignal }).abortSignal;

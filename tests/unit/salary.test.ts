@@ -5,8 +5,7 @@ import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { ASHE, BLS, BPS, FAMILIES, FX } from '@/lib/salary/benchmarks';
 import {
-  ALL_INDONESIA, FX_STALE_AFTER_DAYS, INDUSTRIES, PROVINCES, TARGET_COUNTRIES, SUPPORTED_TARGETS,
-  convert, fxStale, internationalEstimate, localEstimate, sourceRef, suggestFamily,
+  ALL_INDONESIA, FX_STALE_AFTER_DAYS, INDUSTRIES, PROVINCES, TARGET_COUNTRIES, SUPPORTED_TARGETS, convert, fxStale, internationalEstimate, localEstimate, sourceRef, suggestFamily, OCCUPATION_GROUPS,
 } from '@/lib/salary/estimate';
 import { AiAnalysisSchema, StoredReportSchema, mentionsMoney, normalizeAnalysis, type AiAnalysis } from '@/lib/analysis/schema';
 import { CATEGORY_IDS } from '@/lib/analysis/rubric';
@@ -276,5 +275,32 @@ describe('career positioning in the analysis (v2 schema)', () => {
   it('pay detection catches currency amounts but not ordinary numbers', () => {
     for (const s of ['Rp 10.000.000', 'IDR 5jt', '$120k', '£45,000', '5000 USD', 'salary of 12 million', 'gaji 8 juta']) expect(mentionsMoney(s), s).toBe(true);
     for (const s of ['Served 10k users', 'Grew revenue 20%', 'Led 12 people', 'Negotiate a fair salary', '3 million downloads']) expect(mentionsMoney(s), s).toBe(false);
+  });
+});
+
+describe('roles that are not in the list (v1.4.0)', () => {
+  const NOW = new Date('2026-12-09T00:00:00Z');
+  it('suggests the UI/UX family for designer titles and file names', () => {
+    expect(suggestFamily('Hazrul Aswad_UI:UX_CV 2026.pdf')).toBe('ui_ux_designer');
+    expect(suggestFamily('Mid-to-Senior Product Designer specializing in design systems')).toBe('ui_ux_designer');
+    expect(suggestFamily('Senior Graphic Designer')).toBe('graphic_designer');
+  });
+  it('has official US data for UI/UX designers (BLS 15-1255) and uses the UK web design code', () => {
+    const us = internationalEstimate({ familyId: 'ui_ux_designer', country: 'US', arrangement: 'relocate', employment: 'employee' }, NOW);
+    expect(us.status).toBe('available');
+    const uk = internationalEstimate({ familyId: 'ui_ux_designer', country: 'GB', arrangement: 'relocate', employment: 'employee' }, NOW);
+    expect(uk.status).toBe('available');
+  });
+  it('an occupation group gives the Indonesian estimate; abroad it explains that a listed role is needed', () => {
+    const local = localEstimate({ familyId: null, groupCode: '748', country: 'ID', province: '9999', industry: null, employment: 'employee' }, NOW);
+    expect(local).toMatchObject({ status: 'available', occupation: { code: '748', system: 'BPS' } });
+    const all = localEstimate({ familyId: null, groupCode: '752', country: 'ID', province: '9999', industry: null, employment: 'employee' }, NOW);
+    expect(all.status).toBe('available');
+    const intl = internationalEstimate({ familyId: null, groupCode: '748', country: 'US', arrangement: 'relocate', employment: 'employee' }, NOW);
+    expect(intl).toMatchObject({ status: 'insufficient_data', reason: 'group_only' });
+    // An unknown group code is ignored.
+    expect(localEstimate({ familyId: null, groupCode: '999', country: 'ID', province: '9999', industry: null, employment: 'employee' }, NOW))
+      .toMatchObject({ status: 'insufficient_data', reason: 'no_role' });
+    expect(OCCUPATION_GROUPS).toContain('752');
   });
 });

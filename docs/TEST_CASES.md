@@ -288,7 +288,7 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 | AI5 **P0** | Logs | Only event, feature, model, status, latency and token counts; never the key or resume text | U | ✅ |
 | AI6 **P0** | Key in the browser | No `GEMINI_API_KEY`, Gemini endpoint or SDK in `.next/static` | Build | ✅ grep after `npm run build` (2026-12-09) |
 | AI7 **P0** | Free tier in production | AI off unless `GEMINI_PAID_TIER=true`; test mode elsewhere | U | ✅ |
-| AI8 | Live accuracy on the synthetic corpus | Name, email, phone, job count and school count match `expected.json`; nothing outside the file | Eval | ⛔ needs `GEMINI_API_KEY` (`npm run eval:import`) |
+| AI8 | Live accuracy on the synthetic corpus | Name, email, phone, job count and school count match `expected.json`; nothing outside the file | Eval | ✅ 2026-12-09: AI 64 correct / 1 missed / 0 wrong vs rules 60 / 4 / 1 (`npm run eval:import`) |
 | Q1 **P0** | Monthly quota | 6th AI import in a month is refused (`quota_exceeded`); only successes count | U/S | ✅ unit · ✅ SQL on local rehearsal DB · ⏳ staging |
 | Q2 **P0** | Concurrency | Second AI task while one is running → `busy` | S | ✅ SQL (rehearsal) · ⏳ staging |
 | Q3 **P0** | Idempotency | Same request key → `duplicate`, no second charge; OCR + extraction of one import count once | U/S | ✅ unit (one use per import) · ✅ SQL (rehearsal) |
@@ -357,7 +357,8 @@ The 1.4.0 checklist (owner package, doc 08 §1) mapped to the tests that cover i
 | SAL12 | Report page | Local, international, career and market sections in this order; guidance labelled "not a prediction"; AI job family pre-selects the role | C | ✅ `analysis-report-view.test.tsx` |
 | SAL13 | Salary cards | Numbers, sources and links, conversion, caveats; English and Indonesian | C | ✅ `salary-insights.test.tsx` |
 | SAL14 | Salary page on staging | Nav link, role choice, BPS / BLS / ONS sources, Singapore → insufficient data, province change, no sideways scroll at 1440 and 375 px; signed-out visit redirects | E | ✅ 2026-12-09 |
-| SAL15 | Live career guidance quality | Grounded, non-guaranteeing guidance on the synthetic corpus | Eval | ⛔ needs `GEMINI_API_KEY` |
+| SAL15 | Live career guidance quality | Grounded, non-guaranteeing guidance on the synthetic corpus | Eval | ✅ 2026-12-09 (job family matched on the corpus) |
+| SAL16 | Role search and roles not listed | Typing matches role names and keywords in both languages ("ux" → UI/UX or product designer); occupation groups are always offered; a group gives the Indonesian estimate and "needs a listed role" abroad; UI/UX designer has US (BLS 15-1255) and UK (2141) data | U, C | ✅ `salary.test.ts`, `salary-insights.test.tsx` |
 
 ## AI resume analysis (1.3.4)
 
@@ -380,7 +381,8 @@ The 1.4.0 checklist (owner package, doc 08 §1) mapped to the tests that cover i
 | AN15 | Saved report on staging | Opens, 8 categories, PDF downloads, delete works; "saved under Your reports" note | E | ✅ 2026-12-09 |
 | AN16 | Live analysis quality | Grounded feedback on the synthetic corpus | Eval | ✅ 2026-12-09 `analysis-ai.eval.test.ts` (en, id) |
 | AN17 | Live analysis end to end | Upload a fictional CV → quota → Gemini → save → report opens (`E2E_AI=1`) | E | ✅ 2026-12-09, after adding the fallback model (main model returned 503 to every request) |
-| AI8 | Fallback model | 503/429 twice on the main model → fallback model; at most 4 attempts; `none` turns it off | U | ✅ `ai-gemini.test.ts` |
+| AI9 | Fallback model and time budget | 503/429 twice on the main model → fallback model; at most 4 attempts; `none` turns it off. With a time budget (analysis: 270 s) a timed-out attempt is retried while at least 45 s are left | U | ✅ `ai-gemini.test.ts` |
+| AN18 | Today's date and where to fix | The prompt carries today's date (recent dates and "Present" aren't called future or typos); action items keep a `quote` only if it is in the resume, and a `suggestion` only without new numbers; the report shows "What to fix first" with section, text to find, replacement and copy | U, C, Eval | ✅ `analysis.test.ts`, `analysis-report-view.test.tsx`, `analysis-ai.eval.test.ts` (recent-dates fixture) |
 
 ## English and Indonesian (1.3.3)
 

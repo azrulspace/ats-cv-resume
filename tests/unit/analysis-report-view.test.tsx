@@ -24,7 +24,7 @@ function record(over: Partial<AnalysisRecord> = {}): AnalysisRecord {
     })),
     strengths: ['Strong titles'], weaknesses: ['Few numbers'],
     rewrites: [{ section: 'experience', original: SOURCE, suggestion: 'Led weekly usability tests with the support team, improving [metric].', note: '' }],
-    actionPlan: [{ priority: 'high', category: 'experience', action: 'Add results.', section: 'experience' }],
+    actionPlan: [{ priority: 'high', category: 'experience', action: 'Add results.', section: 'experience', quote: 'Ran weekly usability tests', suggestion: 'Led weekly usability tests' }],
     limitations: ['Layout not visible.'],
     careerPositioning: {
       currentScope: 'Designer who runs usability research.',
@@ -51,7 +51,11 @@ describe('analysis report view', () => {
     expect(within(scores).getAllByRole('listitem')).toHaveLength(8);
     expect(within(scores).getByText('Not assessable')).toBeTruthy();
     expect(screen.getByText('Suggested rewrites')).toBeTruthy();
-    expect(screen.getByText('Action plan')).toBeTruthy();
+    // The fix list says where each change goes and what to write instead.
+    expect(screen.getByText('What to fix first')).toBeTruthy();
+    expect(screen.getByTestId('fix-first').textContent).toContain('In Work Experience');
+    expect(screen.getByTestId('fix-first').textContent).toContain('“Ran weekly usability tests”');
+    expect(screen.getByTestId('fix-first').textContent).toContain('Led weekly usability tests');
     expect(screen.getByText('Score labels')).toBeTruthy();
     expect(screen.getByText(/not an official ATS score/)).toBeTruthy();
   });
@@ -66,7 +70,7 @@ describe('analysis report view', () => {
     render(<AnalysisReportView record={record()} pdfText={getDictionary('en').analysis} />);
     const links = screen.getAllByRole('link', { name: 'Open in the builder' }).map(a => a.getAttribute('href'));
     expect(links).toContain('/resume/r1/edit?section=experience');
-    expect(screen.getByRole('link', { name: /Improve this resume/ }).getAttribute('href')).toBe('/resume/r1/edit');
+    expect(screen.getByRole('link', { name: /Edit this resume/ }).getAttribute('href')).toBe('/resume/r1/edit');
   });
 
   it('has no builder links for an uploaded file, and says when there is no overall score', () => {
@@ -74,7 +78,7 @@ describe('analysis report view', () => {
     const thin = computeScores({ ats: 70, summary: 70 });
     render(<AnalysisReportView record={{ ...base, overallScore: thin.overall, coverage: thin.coverage }} pdfText={getDictionary('en').analysis} />);
     expect(screen.queryAllByRole('link', { name: 'Open in the builder' })).toHaveLength(0);
-    expect(screen.getByRole('link', { name: /Import this file/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Import into the builder/ }).getAttribute('href')).toBe('/dashboard?new=import');
     expect(screen.getAllByText('No overall score').length).toBeGreaterThan(0);
     expect(screen.getByText(/Less than 60% of the rubric/)).toBeTruthy();
   });

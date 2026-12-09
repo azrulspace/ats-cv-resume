@@ -7,6 +7,7 @@ import type { AnalysisReport } from './schema';
 import { formatDate, interpolate } from '@/lib/i18n/format';
 import type { Locale } from '@/lib/i18n/config';
 import type { Dictionary } from '@/lib/i18n/dictionaries';
+import { SECTION_TITLES } from '@/lib/i18n/document';
 
 /**
  * The analysis report as a print-friendly PDF, built in the browser from the saved report only
@@ -145,8 +146,15 @@ function ReportDocument({ data, t }: { data: ReportPdfData; t: ReportPdfText }) 
 
         {report.actionPlan.length > 0 && (
           <>
-            <T style={styles.h2}>{r.actionPlan}</T>
-            <Bullets items={report.actionPlan.map(p => `${t.priority[p.priority]} · ${t.categories[p.category]}: ${p.action}`)} />
+            <T style={styles.h2}>{r.fixFirst}</T>
+            {/* Where each change goes and what to write instead, as on the report page. */}
+            {report.actionPlan.map((p, i) => (
+              <View key={i} wrap={false} style={{ marginBottom: 6 }}>
+                <T>{`${i + 1}. ${t.priority[p.priority]} · ${p.section ? interpolate(r.inSection, { section: SECTION_TITLES[data.language][p.section] }) : t.categories[p.category]}: ${p.action}`}</T>
+                {p.quote && <T style={styles.small}>{`${r.find}: “${p.quote}”`}</T>}
+                {p.suggestion && <T style={styles.small}>{`${r.changeTo}: ${p.suggestion}`}</T>}
+              </View>
+            ))}
           </>
         )}
 

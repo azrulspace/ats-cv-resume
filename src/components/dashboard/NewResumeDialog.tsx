@@ -10,15 +10,17 @@ import { LOCALE_NAMES } from '@/lib/i18n/config';
 
 /** The two ways to create a resume: from scratch or by importing a PDF/DOCX. */
 export default function NewResumeDialog({
-  open, onOpenChange, onCreateFromScratch, creating,
+  open, onOpenChange, onCreateFromScratch, creating, initialMode = 'choose',
 }: {
+  /** "import" opens straight on the import step (e.g. from an analysis report). */
+  initialMode?: 'choose' | 'import';
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreateFromScratch: (language: ResumeLanguage) => void;
   creating: boolean;
 }) {
   const { t, locale } = useI18n();
-  const [mode, setMode] = useState<'choose' | 'import'>('choose');
+  const [mode, setMode] = useState<'choose' | 'import'>(initialMode);
   // The resume's own language (headings, dates). Starts as the app language; the user can change it.
   const [language, setLanguage] = useState<ResumeLanguage>(locale);
   const close = (next: boolean) => {

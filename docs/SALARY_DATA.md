@@ -18,7 +18,9 @@ Each JSON file stores the source name, URL, licence, period, reference date, ret
 
 ## Job families and mapping
 
-`families.json` lists 27 job families the user can choose. Each maps to a US SOC 2018 code, a UK SOC 2020 code and a BPS occupation group, or `null` when a source has no close match (the user then sees *Insufficient data*, never a substitute number). The role is pre-filled from the resume's professional title (keyword match) or from the AI analysis's suggested job family, and the user always confirms it.
+`families.json` lists 28 job families the user can choose (1.4.0 added `ui_ux_designer`: US SOC 15-1255 Web and Digital Interface Designers, UK SOC 2141, BPS group 744; UI, UX and product designer titles moved there from `graphic_designer`). Each maps to a US SOC 2018 code, a UK SOC 2020 code and a BPS occupation group, or `null` when a source has no close match (the user then sees *Insufficient data*, never a substitute number). The role is pre-filled from the resume's professional title (keyword match) or from the AI analysis's suggested job family, and the user always confirms it.
+
+The role field is searchable: it matches role names in both languages and each family's keywords. When a role isn't listed, the user picks a BPS occupation group (744–751, or 752 *all occupations*). The Indonesian estimate then uses that group, which is what it uses for listed roles too, since BPS publishes only by broad group. International estimates still need a listed role (reason `group_only`), because the US and UK sources need a specific occupation code.
 
 Known mapping limits:
 - **Indonesia** publishes only broad groups based on the older KBJI 1982 classification (for example *Professional, technical and related workers*). A software developer and a nurse share the same figure. The UI says so.

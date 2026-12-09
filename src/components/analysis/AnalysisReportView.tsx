@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeftIcon, ArrowRightIcon, DownloadIcon, InfoIcon, Loader2Icon, PencilIcon, Trash2Icon } from 'lucide-react';
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, DownloadIcon, FileUpIcon, InfoIcon, Loader2Icon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LinkButton } from '@/components/ui/link-button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -15,6 +15,8 @@ import { cn } from '@/lib/utils';
 import ScoreBadge, { BAND_TONE } from './ScoreBadge';
 import SalaryInsights from '@/components/salary/SalaryInsights';
 import { suggestFamily } from '@/lib/salary/estimate';
+import { SECTION_TITLES } from '@/lib/i18n/document';
+import type { SectionType } from '@/types/resume';
 
 function List({ title, items, className }: { title: string; items: string[]; className?: string }) {
   if (!items.length) return null;
@@ -25,6 +27,24 @@ function List({ title, items, className }: { title: string; items: string[]; cla
         {items.map((item, i) => <li key={i}>{item}</li>)}
       </ul>
     </div>
+  );
+}
+
+/** Same look for every block of the report: a filled card on the page background. */
+const CARD = 'rounded-xl border border-border bg-card';
+
+function CopyButton({ text, label, done }: { text: string; label: string; done: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Button
+      variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs"
+      onClick={async () => {
+        try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked: nothing to do */ }
+      }}
+    >
+      {copied ? <CheckIcon className="size-3.5" aria-hidden /> : <CopyIcon className="size-3.5" aria-hidden />}
+      {copied ? done : label}
+    </Button>
   );
 }
 
@@ -69,12 +89,20 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
   };
 
   const band = (s: number) => a.bands[scoreBand(s)];
+  // Section names as they appear in the resume itself (the report's language).
+  const sectionTitle = (section: string) => SECTION_TITLES[record.language][section as SectionType] ?? section;
 
   return (
     <article lang={record.language} data-testid="analysis-report">
-      <Link href="/analysis" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeftIcon className="size-3.5" aria-hidden /> {r.back}
-      </Link>
+      <div className="flex items-center justify-between gap-2">
+        <Link href="/analysis" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeftIcon className="size-3.5" aria-hidden /> {r.back}
+        </Link>
+        {/* Delete stays out of the main actions so it isn't pressed by mistake. */}
+        <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(true)} className="gap-1.5 text-muted-foreground hover:text-destructive">
+          <Trash2Icon className="size-4" aria-hidden /> {r.delete}
+        </Button>
+      </div>
 
       {/* 1. Overview and overall score */}
       <header className="mt-4 flex flex-wrap items-start justify-between gap-4">
@@ -88,23 +116,24 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
           </p>
           <p className="mt-1 text-xs text-muted-foreground" data-testid="analysis-saved-note">{r.saved}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        {/* One primary action (go and fix it), the download as a secondary one. */}
+        <div className="flex flex-wrap items-center gap-2">
           {record.resumeId ? (
             <LinkButton href={`/resume/${record.resumeId}/edit`} className="gap-1.5"><PencilIcon className="size-4" aria-hidden /> {r.improve}</LinkButton>
           ) : record.sourceType === 'upload' ? (
-            <LinkButton href="/dashboard" variant="outline" className="gap-1.5">{r.importToImprove}</LinkButton>
+            <LinkButton href="/dashboard?new=import" className="gap-1.5"><FileUpIcon className="size-4" aria-hidden /> {r.importToImprove}</LinkButton>
           ) : null}
           <Button variant="outline" onClick={downloadPdf} disabled={pdfBusy} className="gap-1.5">
             {pdfBusy ? <Loader2Icon className="size-4 animate-spin" aria-hidden /> : <DownloadIcon className="size-4" aria-hidden />}
             {pdfBusy ? r.preparingPdf : r.downloadPdf}
           </Button>
-          <Button variant="ghost" onClick={() => setConfirmDelete(true)} aria-label={r.delete} className="text-muted-foreground hover:text-destructive">
-            <Trash2Icon className="size-4" aria-hidden />
-          </Button>
         </div>
       </header>
+      {!record.resumeId && record.sourceType === 'upload' && (
+        <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground"><InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />{r.importNote}</p>
+      )}
 
-      <section className="mt-6 grid gap-6 rounded-xl border border-border bg-card p-5 sm:grid-cols-[auto_1fr]" aria-label={r.overall}>
+      <section className={cn(CARD, 'mt-6 grid gap-6 p-5 sm:grid-cols-[auto_1fr]')} aria-label={r.overall}>
         <div>
           <p className="text-[13px] font-medium text-muted-foreground">{r.overall}</p>
           <ScoreBadge score={record.overallScore} size="lg" className="mt-1" />
@@ -124,15 +153,63 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
         </div>
       </section>
 
-      {report.overview && (
-        <section className="mt-6">
-          <h2 className="text-base font-semibold">{r.overview}</h2>
-          <p className="mt-2 text-sm leading-relaxed">{report.overview}</p>
+      {/* What to fix first: the action plan with where each change goes, so the user can act on it. */}
+      {report.actionPlan.length > 0 && (
+        <section className="mt-8" aria-labelledby="fix-first" data-testid="fix-first">
+          <h2 id="fix-first" className="text-base font-semibold">{r.fixFirst}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{r.fixFirstNote}</p>
+          <ol className="mt-3 space-y-2">
+            {report.actionPlan.map((p, i) => {
+              const href = sectionHref(p.section);
+              return (
+                <li key={i} className={cn(CARD, 'p-4')}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={cn('rounded-full border px-2 py-0.5 text-xs font-medium',
+                      p.priority === 'high' ? 'border-destructive/40 text-destructive' : p.priority === 'medium' ? 'border-warning/40 text-warning' : 'border-border text-muted-foreground')}>
+                      {a.priority[p.priority]}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {p.section ? f(r.inSection, { section: sectionTitle(p.section) }) : a.categories[p.category]}
+                    </span>
+                    {href && p.section && <Link href={href} className="ml-auto text-xs font-medium hover:underline">{r.openSection}</Link>}
+                  </div>
+                  <p className="mt-2 text-sm font-medium leading-relaxed">{p.action}</p>
+                  {p.quote && (
+                    <div className={cn('mt-3 grid gap-2', p.suggestion && 'sm:grid-cols-2')}>
+                      <div className="rounded-lg bg-muted/60 p-3">
+                        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{r.find}</p>
+                        <p className="mt-1 text-sm leading-relaxed">“{p.quote}”</p>
+                      </div>
+                      {p.suggestion && (
+                        <div className="rounded-lg border border-success/30 bg-success/5 p-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-[11px] font-medium uppercase tracking-wide text-success">{r.changeTo}</p>
+                            <CopyButton text={p.suggestion} label={r.copy} done={r.copied} />
+                          </div>
+                          <p className="mt-1 text-sm leading-relaxed">{p.suggestion}</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
         </section>
       )}
 
-      {(report.limitations.length > 0 || report.checks.length > 0) && (
-        <List title={r.limitations} items={[...report.limitations, ...report.checks.map(c => r.checks[c])]} className="mt-4" />
+      {(report.overview || report.limitations.length > 0 || report.checks.length > 0) && (
+        <section className={cn(CARD, 'mt-8 p-5')}>
+          {report.overview && (
+            <>
+              <h2 className="text-base font-semibold">{r.overview}</h2>
+              <p className="mt-2 text-sm leading-relaxed">{report.overview}</p>
+            </>
+          )}
+          {(report.limitations.length > 0 || report.checks.length > 0) && (
+            <List title={r.limitations} items={[...report.limitations, ...report.checks.map(c => r.checks[c])]} className={report.overview ? 'mt-4' : ''} />
+          )}
+        </section>
       )}
 
       {/* 3. Eight category scores */}
@@ -143,7 +220,7 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
             const c = report.categories.find(x => x.id === id);
             const score = c?.assessable ? c.score : null;
             return (
-              <li key={id} className="rounded-lg border border-border px-3 py-2.5">
+              <li key={id} className="rounded-lg border border-border bg-card px-3 py-2.5">
                 <div className="flex items-baseline justify-between gap-2">
                   <a href={`#category-${id}`} className="text-sm font-medium hover:underline">{a.categories[id]}</a>
                   <span className="text-xs text-muted-foreground">{f(r.weight, { weight: WEIGHTS[id] })}</span>
@@ -166,7 +243,7 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
 
       {/* 4–5. Strengths and weaknesses */}
       {(report.strengths.length > 0 || report.weaknesses.length > 0) && (
-        <section className="mt-8 grid gap-6 sm:grid-cols-2">
+        <section className={cn(CARD, 'mt-8 grid gap-6 p-5 sm:grid-cols-2')}>
           <List title={r.allStrengths} items={report.strengths} />
           <List title={r.weaknesses} items={report.weaknesses} />
         </section>
@@ -177,7 +254,7 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
         {report.categories.map(c => {
           const href = sectionHref(CATEGORY_SECTION[c.id]);
           return (
-            <div key={c.id} id={`category-${c.id}`} className="scroll-mt-20 rounded-xl border border-border p-5">
+            <div key={c.id} id={`category-${c.id}`} className={cn(CARD, 'scroll-mt-20 p-5')}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="text-base font-semibold">{a.categories[c.id]}</h3>
                 <span className="text-sm">
@@ -213,13 +290,17 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
           <p className="mt-1 text-sm text-muted-foreground">{r.rewritesNote}</p>
           <ul className="mt-3 space-y-3">
             {report.rewrites.map((w, i) => (
-              <li key={i} className="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-2">
+              <li key={i} className={cn(CARD, 'grid gap-3 p-4 sm:grid-cols-2')}>
+                <p className="text-xs text-muted-foreground sm:col-span-2">{f(r.inSection, { section: sectionTitle(w.section) })}</p>
                 <div>
                   <p className="text-[13px] font-medium text-muted-foreground">{r.original}</p>
                   <p className="mt-1 text-sm leading-relaxed">{w.original}</p>
                 </div>
                 <div>
-                  <p className="text-[13px] font-medium text-muted-foreground">{r.suggestion}</p>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-[13px] font-medium text-muted-foreground">{r.suggestion}</p>
+                    <CopyButton text={w.suggestion} label={r.copy} done={r.copied} />
+                  </div>
                   <p className="mt-1 text-sm leading-relaxed">{w.suggestion}</p>
                   {w.note && <p className="mt-1 text-xs text-muted-foreground">{w.note}</p>}
                 </div>
@@ -229,35 +310,15 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
         </section>
       )}
 
-      {/* 15–16. Prioritized action plan with builder links */}
-      {report.actionPlan.length > 0 && (
-        <section className="mt-8">
-          <h2 className="text-base font-semibold">{r.actionPlan}</h2>
-          <ol className="mt-3 space-y-2">
-            {report.actionPlan.map((p, i) => {
-              const href = sectionHref(p.section);
-              return (
-                <li key={i} className="flex flex-wrap items-start gap-3 rounded-lg border border-border px-4 py-3">
-                  <span className={cn('rounded-full border px-2 py-0.5 text-xs font-medium',
-                    p.priority === 'high' ? 'border-destructive/40 text-destructive' : p.priority === 'medium' ? 'border-warning/40 text-warning' : 'border-border text-muted-foreground')}>
-                    {a.priority[p.priority]}
-                  </span>
-                  <span className="min-w-0 flex-1 text-sm">
-                    <span className="text-muted-foreground">{a.categories[p.category]}: </span>{p.action}
-                  </span>
-                  {href && p.section && <Link href={href} className="text-sm font-medium hover:underline">{r.openSection}</Link>}
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-      )}
-
       {/* v1.3.5: salary benchmarks (official data, computed in code), then AI career guidance from the same report */}
       <section className="mt-8" aria-labelledby="salary-estimates">
         <h2 id="salary-estimates" className="text-base font-semibold">{r.salaryTitle}</h2>
         <p className="mt-1 mb-3 text-sm text-muted-foreground">{t.salary.intro}</p>
-        <SalaryInsights initialFamily={report.careerPositioning?.jobFamily ?? suggestFamily(record.sourceLabel)} suggested />
+        <SalaryInsights
+          // The AI's job family first, then what the report says about the current role, then the file or resume name.
+          initialFamily={report.careerPositioning?.jobFamily ?? suggestFamily(report.careerPositioning?.currentScope) ?? suggestFamily(record.sourceLabel)}
+          suggested
+        />
       </section>
 
       <section className="mt-8" aria-labelledby="career-positioning" data-testid="career-positioning">
@@ -268,7 +329,7 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
         ) : report.careerPositioning === null ? (
           <p className="mt-3 text-sm text-muted-foreground">{r.career.none}</p>
         ) : (
-          <div className="mt-3 space-y-4 rounded-xl border border-border p-4">
+          <div className={cn(CARD, 'mt-3 space-y-4 p-4')}>
             <div>
               <h3 className="text-[13px] font-medium text-muted-foreground">{r.career.currentScope}</h3>
               <p className="mt-1 text-sm leading-relaxed">{report.careerPositioning.currentScope}</p>
@@ -298,7 +359,7 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
           <h2 id="market-positioning" className="text-base font-semibold">{r.market.title}</h2>
           <ul className="mt-3 space-y-2">
             {report.marketPositioning.map((m, i) => (
-              <li key={i} className="rounded-lg border border-border px-4 py-3 text-sm">
+              <li key={i} className={cn(CARD, 'px-4 py-3 text-sm')}>
                 <p>{m.action}</p>
                 {m.reason && <p className="mt-1 text-xs text-muted-foreground">{f(r.market.why, { reason: m.reason })}</p>}
               </li>
@@ -307,7 +368,7 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
         </section>
       )}
 
-      <section className="mt-8 rounded-xl border border-border p-4 text-xs text-muted-foreground">
+      <section className={cn(CARD, 'mt-8 p-4 text-xs text-muted-foreground')}>
         <h2 className="font-medium text-foreground">{r.scoreDefinitions}</h2>
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
           {(Object.keys(a.bands) as ScoreBand[]).map(b => <li key={b}><span className="tabular-nums">{a.bandRanges[b]}</span> {a.bands[b]}</li>)}
