@@ -98,10 +98,23 @@ export const WARNING_MESSAGES: Record<ImportWarningCode, (n: number) => string> 
   no_experience: () => 'We didn’t find any work experience. If your file has some, add it in Work Experience.',
 };
 
-/** Text of a stored warning (older jobs stored plain English text). */
+/** Text of a stored warning in English (older jobs stored plain English text). */
 export function warningText(w: ImportWarning | string): string {
   if (typeof w === 'string') return w;
   return WARNING_MESSAGES[w.code]?.(w.count ?? 1) ?? '';
+}
+
+type PluralForms = { one: string; other: string };
+/** Text of a stored warning in the user's language (messages from `t.importer.warnings`). */
+export function localizedWarning(
+  messages: Record<ImportWarningCode, string | PluralForms>,
+  plural: (count: number, forms: PluralForms) => string,
+  w: ImportWarning | string,
+): string {
+  if (typeof w === 'string') return w;
+  const m = messages[w.code];
+  if (!m) return '';
+  return typeof m === 'string' ? m : plural(w.count ?? 1, m);
 }
 
 export class ImportError extends Error {

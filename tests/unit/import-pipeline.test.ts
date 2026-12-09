@@ -243,7 +243,7 @@ describe('import pipeline', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     expect(await getJob(other.client as any, job.id)).toBeNull();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await expect(confirmImport(other.client as any, job.id, {})).rejects.toBeTruthy();
+    await expect(confirmImport(other.client as any, job.id, { personal: {} })).rejects.toBeTruthy();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await expect(cancelImport(other.client as any, job.id)).rejects.toBeTruthy();
     expect((await getJob(db(), job.id))!.status).toBe('awaiting_upload');

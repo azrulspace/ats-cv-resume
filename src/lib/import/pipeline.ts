@@ -16,6 +16,7 @@ import { finishAi, reserveAi, type ReserveStatus } from '@/lib/ai/usage';
 import { usageFromError, type AiUsage } from '@/lib/ai/gemini';
 import { AiError } from '@/lib/ai/errors';
 import { z } from 'zod';
+import type { ResumeLanguage } from '@/lib/i18n/document';
 
 /**
  * Import pipeline. Each call to advanceImport() runs the next step of one job and
@@ -38,6 +39,8 @@ export interface ReviewMeta {
   uncertain: UncertainField[];
   /** Fields the user changed in the review step (user-provided, not extracted). */
   edited: string[];
+  /** Language of the new resume's headings and dates, chosen by the user (v1.3.3). */
+  language?: ResumeLanguage;
 }
 
 interface StoredResult {
@@ -52,6 +55,7 @@ const ReviewMetaSchema = z.object({
   removed: z.number(),
   uncertain: z.array(z.object({ field: z.string(), reason: z.string() })),
   edited: z.array(z.string()),
+  language: z.enum(['en', 'id']).optional(),
 });
 
 /** Reads job.result: the v1.3.2 shape, or the older plain extraction. */
@@ -369,6 +373,7 @@ export const ReviewEditsSchema = z.object({
   /** Indexes of entries to leave out, per list. */
   exclude: z.partialRecord(z.enum(['experience', 'education', 'projects', 'certifications', 'awards', 'volunteer', 'leadership', 'publications', 'languages']),
     z.array(z.number().int().min(0).max(200)).max(200)).optional(),
+  language: z.enum(['en', 'id']).optional(),
 }).strict();
 export type ReviewEdits = z.infer<typeof ReviewEditsSchema>;
 
@@ -392,7 +397,10 @@ export async function confirmImport(db: Db, jobId: string, edits: ReviewEdits): 
     const drop = new Set(indexes);
     (d[key] as unknown[]) = (d[key] as unknown[]).filter((_, i) => !drop.has(i));
   }
-  const next: StoredResult = { extraction: normalizeExtraction(d), review: { ...stored.review, edited: [...edited] } };
+  const next: StoredResult = {
+    extraction: normalizeExtraction(d),
+    review: { ...stored.review, edited: [...edited], ...(edits.language ? { language: edits.language } : {}) },
+  };
   const { data } = await db.from('import_jobs')
     .update({ status: 'creating', result: next as unknown as Json, updated_at: now() })
     .eq('id', jobId).eq('status', 'review').select().single();
@@ -413,7 +421,8 @@ async function stepCreate(db: Db, job: JobRow): Promise<JobRow> {
   const extraction = stored.extraction;
   let resumeId = job.resume_id;
   if (!resumeId) {
-    const created = await createResumeWithSections(db, importedTitle(extraction, job.file_name), mapToSections(extraction));
+    const lang = stored.review.language ?? 'en';
+    const created = await createResumeWithSections(db, importedTitle(extraction, job.file_name), mapToSections(extraction, lang), lang);
     if ('error' in created) throw new ImportError('create_failed');
     resumeId = created.id;
     job = await update(db, job.id, { resume_id: resumeId });

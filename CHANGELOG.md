@@ -7,6 +7,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [1.3.3] — 2026-12-09 (staging) — English and Indonesian
+
+Needs migration `20261210000000_v1_3_3_locale_preferences.sql` (idempotent, additive; rollback in its header). Without it the app works in both languages, but the account doesn't remember the language and resumes stay English documents.
+
+### Added
+- **Bahasa Indonesia** for the whole app: landing page, login, dashboard, new-resume and import dialogs, import review, editor (navigation, sidebar, section forms, entries, drag and drop, ATS checks, writing tips), settings and error messages. English stays the default and the fallback.
+- **Language switch** on the landing page, the login page and in *Settings → Language*. Signed-in users' choice is saved to their account (`profiles.locale`) and restored at sign-in on any device.
+- **Static Indonesian landing page** at `/id`; visitors who chose Indonesian are sent there from `/`. `<html lang>` follows the page language.
+- **Resume document language** (`resumes.language`, English or Indonesian), chosen when creating or importing and in the editor's Document menu. It sets the default section titles and the words the document adds (Present/Sekarang, months, employment types, language levels) in the preview, PDF and DOCX. The app language never changes resume content; switching the resume language renames only sections that still have their default title.
+- Locale-aware dates, numbers and currency (`en-GB`, `id-ID`).
+- i18n checks in the unit suite: both languages have the same keys, the same `{placeholders}`, non-empty values and untranslated brand names; every key is used; client components never import the message files; formatting and document-language helpers.
+
+### Changed
+- Messages live in typed per-namespace dictionaries (`src/lib/i18n/messages/`). The server picks the language and sends the browser only that language's messages; landing and login copy never ships as client data.
+- Dashboard errors from server actions are shown as translated messages instead of raw error text.
+- The Google sign-in error shows our own sentence instead of the provider's English message.
+- Removed the unused `date-fns` dependency.
+
+### Not translated (by design)
+User-entered text; Ordalincv, Google, Gemini, LinkedIn, GitHub; PDF, DOCX, Word; A4, US Letter; ATS; fictional sample names in the landing demos.
+
 ## [1.3.2] — 2026-12-09 (staging) — AI foundation and better import
 
 Needs migration `20261209000000_v1_3_2_ai_usage_and_import_review.sql` on the database (idempotent, additive; rollback in its header). Without it the app still works: import skips the review step and AI calls are refused.

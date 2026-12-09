@@ -1,5 +1,6 @@
 'use client';
 
+import { useI18n } from '@/components/i18n/I18nProvider';
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import {
   DndContext,
@@ -43,6 +44,8 @@ export function SortableList({
   children: ReactNode;
 }) {
   const contextId = useId();
+  const { t, f } = useI18n();
+  const d = t.editor.dnd;
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
@@ -50,12 +53,12 @@ export function SortableList({
   );
 
   const name = (id: UniqueIdentifier) => describe(String(id));
-  const position = (id: UniqueIdentifier) => `position ${ids.indexOf(String(id)) + 1} of ${ids.length}`;
+  const position = (id: UniqueIdentifier) => f(d.position, { n: ids.indexOf(String(id)) + 1, total: ids.length });
   const announcements: Announcements = {
-    onDragStart: ({ active }) => `Picked up ${name(active.id)}, ${position(active.id)}.`,
-    onDragOver: ({ active, over }) => (over ? `${name(active.id)} is now at ${position(over.id)}.` : `${name(active.id)} is outside the list.`),
-    onDragEnd: ({ active, over }) => (over ? `Dropped ${name(active.id)} at ${position(over.id)}.` : `Dropped ${name(active.id)}.`),
-    onDragCancel: ({ active }) => `Cancelled. ${name(active.id)} is back at ${position(active.id)}.`,
+    onDragStart: ({ active }) => f(d.pickedUp, { name: name(active.id), position: position(active.id) }),
+    onDragOver: ({ active, over }) => (over ? f(d.over, { name: name(active.id), position: position(over.id) }) : f(d.outside, { name: name(active.id) })),
+    onDragEnd: ({ active, over }) => (over ? f(d.dropped, { name: name(active.id), position: position(over.id) }) : f(d.droppedNowhere, { name: name(active.id) })),
+    onDragCancel: ({ active }) => f(d.cancelled, { name: name(active.id), position: position(active.id) }),
   };
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
@@ -75,7 +78,7 @@ export function SortableList({
       accessibility={{
         announcements,
         screenReaderInstructions: {
-          draggable: 'To reorder, press Space or Enter, move with the arrow keys, then press Space or Enter to drop. Press Escape to cancel.',
+          draggable: d.instructions,
         },
       }}
       onDragEnd={handleDragEnd}

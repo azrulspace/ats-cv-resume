@@ -128,6 +128,16 @@ RLS: a user can **select** their own rows (to see the quota). No insert, update 
 
 Tests: `supabase/tests/ai_usage_quota.sql` (staging only, always rolls back).
 
+### Added in 1.3.3 (migration `20261210000000_v1_3_3_locale_preferences.sql`; staging first, idempotent, additive, rollback in its header)
+
+**`profiles.locale`** `TEXT NULL`, `CHECK (locale IS NULL OR locale IN ('en','id'))`: the app language the user chose. `NULL` means "never chosen" (English). On sign-in, `/auth/callback` copies it into the `ordalincv-locale` cookie, or saves the device's cookie to the profile when the profile has none. `setLocaleAction` writes both. Pages read only the cookie, so there is no extra query per page. Existing RLS on `profiles` (own row) applies.
+
+**`resumes.language`** `TEXT NOT NULL DEFAULT 'en'`, `CHECK (language IN ('en','id'))`: the language of the resume **document**, chosen when creating (from scratch or import) and in the editor's Document menu. Existing rows get `'en'`, so nothing changes for them. It controls only the words the app adds to the document (section default titles, "Present", month names, degree "in", employment types, proficiency levels, placeholders). It never translates what the user typed.
+
+Stored values stay English (`"March"`, `"Full-time"`, `"Native / Bilingual"`), so `content` JSONB and the Zod schemas are unchanged; `src/lib/i18n/document.ts` displays them in the resume language. Section titles are stored content: changing the resume language renames only sections whose title is still a default title in some language (a renamed section is never touched). Duplicate copies the language; `create_resume_with_sections` gets it as a separate update in the same request, so the RPC signature is unchanged.
+
+Without this migration the app still works: resumes are read with `select('*')`, so a missing `language` is just absent (the editor then hides the document language selector and everything stays English); writes to `resumes.language` and `profiles.locale` fail quietly (only the error code is logged) and the language lives in the device cookie only.
+
 ## 3. Problems in the current model
 
 | # | Problem | Effect |

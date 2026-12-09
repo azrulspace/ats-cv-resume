@@ -1,5 +1,6 @@
 'use client';
 
+import { useFormText } from './useFormText';
 import { useResumeStore } from '@/lib/store/resumeStore';
 import { addEntry as addEntryApi } from '@/lib/supabase/resumeApi';
 import { nextEntryPosition } from '@/lib/resumeHelpers';
@@ -11,18 +12,12 @@ import EntryList from '../builder/EntryList';
 import { PlusIcon } from 'lucide-react';
 import type { ResumeSection, ResumeEntry, LanguageContent } from '@/types/resume';
 
-const PROFICIENCY_LEVELS = [
-  'Native / Bilingual',
-  'Full Professional Proficiency',
-  'Professional Working Proficiency',
-  'Limited Working Proficiency',
-  'Elementary Proficiency',
-];
 
 const EMPTY: LanguageContent = { language: '', proficiency: '' };
 
 export default function LanguagesForm({ section }: { section: ResumeSection }) {
   const { addEntry } = useResumeStore();
+  const { fm } = useFormText();
 
   const handleAdd = async () => {
     const newEntry = await addEntryApi(section.id, 'languages', EMPTY, nextEntryPosition(section.entries));
@@ -31,11 +26,11 @@ export default function LanguagesForm({ section }: { section: ResumeSection }) {
 
   return (
     <div className="space-y-3">
-      <EntryList section={section} entryLabel={entry => (entry.content as LanguageContent).language || 'New Language'}>
+      <EntryList section={section} entryLabel={entry => (entry.content as LanguageContent).language || fm.languages.newItem}>
         {entry => <LanguageEntryForm entry={entry} sectionId={section.id} />}
       </EntryList>
       <Button variant="outline" size="sm" onClick={handleAdd} className="w-full">
-        <PlusIcon className="size-4 mr-1" /> Add Language
+        <PlusIcon className="size-4 mr-1" /> {fm.languages.add}
       </Button>
     </div>
   );
@@ -43,21 +38,22 @@ export default function LanguagesForm({ section }: { section: ResumeSection }) {
 
 function LanguageEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId: string }) {
   const { updateEntry } = useResumeStore();
+  const { fm, levelItems } = useFormText();
   const content = entry.content as LanguageContent;
   const update = (field: keyof LanguageContent, value: string) => updateEntry(sectionId, entry.id, { ...content, [field]: value });
 
   return (
     <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
       <div>
-        <Label>Language *</Label>
-        <Input value={content.language} onChange={e => update('language', e.target.value)} placeholder="e.g. English" className="mt-1.5" />
+        <Label>{fm.languages.language}</Label>
+        <Input value={content.language} onChange={e => update('language', e.target.value)} placeholder={fm.languages.languagePh} className="mt-1.5" />
       </div>
       <div>
-        <Label>Proficiency</Label>
-        <Select value={content.proficiency} onValueChange={v => update('proficiency', v ?? '')}>
-          <SelectTrigger className="mt-1.5 w-full"><SelectValue placeholder="Select level" /></SelectTrigger>
+        <Label>{fm.languages.proficiency}</Label>
+        <Select items={levelItems} value={content.proficiency} onValueChange={v => update('proficiency', v ?? '')}>
+          <SelectTrigger className="mt-1.5 w-full"><SelectValue placeholder={fm.languages.selectLevel} /></SelectTrigger>
           <SelectContent>
-            {PROFICIENCY_LEVELS.map(level => <SelectItem key={level} value={level}>{level}</SelectItem>)}
+            {levelItems.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>

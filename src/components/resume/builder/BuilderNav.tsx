@@ -22,11 +22,10 @@ import { cn } from '@/lib/utils';
 import AtsScore from './AtsScore';
 import type { Resume, PageSize } from '@/types/resume';
 import type { ResumeFont } from '@/lib/fonts';
+import { useI18n } from '@/components/i18n/I18nProvider';
+import { docWords, RESUME_LANGUAGES, type ResumeLanguage } from '@/lib/i18n/document';
+import { LOCALE_NAMES } from '@/lib/i18n/config';
 
-const PAGE_SIZE_OPTIONS: { value: PageSize; label: string }[] = [
-  { value: 'A4', label: 'A4' },
-  { value: 'US_LETTER', label: 'US Letter' },
-];
 
 interface BuilderNavProps {
   resume: Resume;
@@ -43,7 +42,9 @@ interface BuilderNavProps {
  * Leaving a resume that is still completely empty asks first, and discards it if confirmed.
  */
 export default function BuilderNav({ resume, compact = false, previewToggle }: BuilderNavProps) {
-  const { updateResumeTitle, updatePageSize, updateResumeFont } = useResumeStore();
+  const { updateResumeTitle, updatePageSize, updateResumeFont, updateResumeLanguage } = useResumeStore();
+  const { t } = useI18n();
+  const e = t.editor;
   const [title, setTitle] = useState(resume.title);
   const [syncedTitle, setSyncedTitle] = useState(resume.title);
   const router = useRouter();
@@ -57,7 +58,7 @@ export default function BuilderNav({ resume, compact = false, previewToggle }: B
   }
 
   const handleTitleBlur = async () => {
-    const trimmed = title.trim() || 'Untitled Resume';
+    const trimmed = title.trim() || docWords(resume.language).untitled;
     setTitle(trimmed);
     if (trimmed !== resume.title) {
       updateResumeTitle(trimmed);
@@ -77,7 +78,7 @@ export default function BuilderNav({ resume, compact = false, previewToggle }: B
         href="/dashboard"
         variant="ghost"
         size={compact ? 'icon' : 'icon-sm'}
-        aria-label="Back to dashboard"
+        aria-label={e.backToDashboard}
         onClick={e => { if (isResumeEmpty(resume)) { e.preventDefault(); setLeaveOpen(true); } }}
       >
         <ArrowLeftIcon className="size-4" />
@@ -91,7 +92,7 @@ export default function BuilderNav({ resume, compact = false, previewToggle }: B
           onBlur={handleTitleBlur}
           onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
           className="w-full min-w-0 truncate rounded-md border border-transparent bg-transparent py-1 pl-1.5 pr-6 md:field-sizing-content md:min-w-24 text-base font-semibold text-foreground outline-none transition-colors hover:border-border focus:border-edge-strong md:text-[15px]"
-          aria-label="Resume title"
+          aria-label={e.resumeTitle}
         />
         <PencilIcon aria-hidden className="pointer-events-none absolute right-1.5 size-3.5 text-text-tertiary opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-0" />
       </div>
@@ -110,31 +111,39 @@ export default function BuilderNav({ resume, compact = false, previewToggle }: B
             aria-controls="resume-preview-panel"
             className="gap-1.5"
           >
-            <EyeIcon className="size-3.5" /> Preview
+            <EyeIcon className="size-3.5" /> {e.preview}
           </Button>
         )}
 
         <Popover>
           <PopoverTrigger
             render={compact
-              ? <Button variant="ghost" size="icon" aria-label="Document settings" />
+              ? <Button variant="ghost" size="icon" aria-label={e.documentSettings} />
               : <Button variant="ghost" size="sm" className="gap-1.5" />}
           >
-            {compact ? <SlidersHorizontalIcon className="size-4" /> : <><FileTextIcon className="size-3.5" />Document<ChevronDownIcon className="size-3.5 text-muted-foreground" /></>}
+            {compact ? <SlidersHorizontalIcon className="size-4" /> : <><FileTextIcon className="size-3.5" />{e.document}<ChevronDownIcon className="size-3.5 text-muted-foreground" /></>}
           </PopoverTrigger>
           <PopoverContent className="w-64 space-y-4">
             <div>
-              <PopoverTitle>Document</PopoverTitle>
-              <p className="mt-0.5 text-xs text-text-tertiary">Applies to the preview, PDF and DOCX.</p>
+              <PopoverTitle>{e.document}</PopoverTitle>
+              <p className="mt-0.5 text-xs text-text-tertiary">{e.documentHint}</p>
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="resume-font">Font</Label>
+              <Label htmlFor="resume-font">{e.font}</Label>
               <FontSelect id="resume-font" value={resume.font} onChange={updateResumeFont} className="w-full" />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="resume-page-size">Paper size</Label>
-              <PageSizeSelect id="resume-page-size" value={resume.page_size} onChange={updatePageSize} className="w-full" />
+              <Label htmlFor="resume-page-size">{e.paperSize}</Label>
+              <PageSizeSelect id="resume-page-size" value={resume.page_size} onChange={updatePageSize} className="w-full" letterLabel={e.usLetter} />
             </div>
+            {/* Only on databases with the language column (v1.3.3). */}
+            {resume.language && (
+              <div className="grid gap-1.5">
+                <Label htmlFor="resume-language">{e.resumeLanguage}</Label>
+                <LanguageSelect id="resume-language" value={resume.language} onChange={updateResumeLanguage} className="w-full" />
+                <p className="text-xs text-text-tertiary">{e.resumeLanguageHint}</p>
+              </div>
+            )}
           </PopoverContent>
         </Popover>
 
@@ -142,19 +151,19 @@ export default function BuilderNav({ resume, compact = false, previewToggle }: B
 
         <DropdownMenu>
           {compact ? (
-            <DropdownMenuTrigger render={<Button size="icon" aria-label="Export" />}>
+            <DropdownMenuTrigger render={<Button size="icon" aria-label={e.export} />}>
               <DownloadIcon className="size-4" />
             </DropdownMenuTrigger>
           ) : (
             <DropdownMenuTrigger render={<Button size="sm" className="gap-1.5" />}>
               <DownloadIcon className="size-3.5" />
-              Export
+              {e.export}
               <ChevronDownIcon className="size-3.5 opacity-70" />
             </DropdownMenuTrigger>
           )}
           <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem onClick={() => downloadPdf(resume)}>Download PDF</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => downloadDocx(resume)}>Download DOCX</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => downloadPdf(resume)}>{e.downloadPdf}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => downloadDocx(resume)}>{e.downloadDocx}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -162,15 +171,13 @@ export default function BuilderNav({ resume, compact = false, previewToggle }: B
       <Dialog open={leaveOpen} onOpenChange={open => { if (!discarding) setLeaveOpen(open); }}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Leave this empty resume?</DialogTitle>
-            <DialogDescription>
-              Nothing has been filled in yet, so this resume won’t be kept. Add some details to keep it.
-            </DialogDescription>
+            <DialogTitle>{e.leaveTitle}</DialogTitle>
+            <DialogDescription>{e.leaveText}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setLeaveOpen(false)} disabled={discarding}>Keep editing</Button>
+            <Button variant="outline" onClick={() => setLeaveOpen(false)} disabled={discarding}>{e.keepEditing}</Button>
             <Button variant="destructive" onClick={discardAndLeave} disabled={discarding}>
-              {discarding ? 'Leaving…' : 'Discard and leave'}
+              {discarding ? e.leaving : e.discardAndLeave}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -182,6 +189,7 @@ export default function BuilderNav({ resume, compact = false, previewToggle }: B
 /** "Saving…" → "Saved" (fades after 2 s) → or "Not saved · Retry". Driven by the existing autosave state. */
 function SaveStatus({ compact }: { compact: boolean }) {
   const { saveStatus, requestRetry } = useResumeStore();
+  const { t } = useI18n();
   const [savedHidden, setSavedHidden] = useState(false);
   const [lastStatus, setLastStatus] = useState(saveStatus);
   if (saveStatus !== lastStatus) {
@@ -196,13 +204,13 @@ function SaveStatus({ compact }: { compact: boolean }) {
 
   return (
     <div className="flex min-w-0 shrink-0 items-center text-xs text-text-tertiary" aria-live="polite" data-testid="save-status">
-      {saveStatus === 'saving' && <span className={cn(compact && 'sr-only')}>Saving…</span>}
-      {saveStatus === 'saved' && !savedHidden && <span className={cn(compact && 'sr-only')}>Saved</span>}
+      {saveStatus === 'saving' && <span className={cn(compact && 'sr-only')}>{t.editor.saving}</span>}
+      {saveStatus === 'saved' && !savedHidden && <span className={cn(compact && 'sr-only')}>{t.editor.saved}</span>}
       {saveStatus === 'error' && (
         <span role="alert" className="flex items-center gap-1 text-destructive">
-          <span className={cn(compact && 'sr-only')}>Not saved</span>
+          <span className={cn(compact && 'sr-only')}>{t.editor.notSaved}</span>
           <Button variant="link" size="xs" className="h-auto px-1 text-destructive underline" onClick={requestRetry}>
-            Retry
+            {t.editor.retry}
           </Button>
         </span>
       )}
@@ -228,9 +236,13 @@ function FontSelect({ value, onChange, className, id }: {
   );
 }
 
-function PageSizeSelect({ value, onChange, className, id }: {
-  value: PageSize; onChange: (size: PageSize) => void; className?: string; id?: string;
+function PageSizeSelect({ value, onChange, className, id, letterLabel }: {
+  value: PageSize; onChange: (size: PageSize) => void; className?: string; id?: string; letterLabel: string;
 }) {
+  const PAGE_SIZE_OPTIONS: { value: PageSize; label: string }[] = [
+    { value: 'A4', label: 'A4' },
+    { value: 'US_LETTER', label: letterLabel },
+  ];
   return (
     <Select value={value} onValueChange={v => onChange(v as PageSize)} items={PAGE_SIZE_OPTIONS}>
       <SelectTrigger id={id} className={className}>
@@ -239,6 +251,24 @@ function PageSizeSelect({ value, onChange, className, id }: {
       <SelectContent>
         {PAGE_SIZE_OPTIONS.map(opt => (
           <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function LanguageSelect({ value, onChange, className, id }: {
+  value: ResumeLanguage; onChange: (language: ResumeLanguage) => void; className?: string; id?: string;
+}) {
+  const options = RESUME_LANGUAGES.map(l => ({ value: l, label: LOCALE_NAMES[l] }));
+  return (
+    <Select value={value} onValueChange={v => onChange(v as ResumeLanguage)} items={options}>
+      <SelectTrigger id={id} className={className}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map(opt => (
+          <SelectItem key={opt.value} value={opt.value} lang={opt.value}>{opt.label}</SelectItem>
         ))}
       </SelectContent>
     </Select>

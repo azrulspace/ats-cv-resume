@@ -5,6 +5,7 @@ import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { THEME_INIT_SCRIPT } from '@/lib/theme';
+import { LOCALE_INIT_SCRIPT } from '@/lib/i18n/config';
 import './globals.css';
 
 const geistSans = GeistSans;
@@ -28,6 +29,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {/* The layout is static, so the page language (lang) is set from the URL or cookie before paint. */}
+        <script dangerouslySetInnerHTML={{ __html: LOCALE_INIT_SCRIPT }} />
       </head>
       <body className="h-full bg-background text-foreground antialiased">
         <TooltipProvider>

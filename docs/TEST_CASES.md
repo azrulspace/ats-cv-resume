@@ -5,7 +5,9 @@
 >
 > All E, S and SQL tests run against **staging** (Vercel Preview or localhost), never production. Production checks are read-only.
 
-## Automated suites (last full run 2026-12-09, 1.3.2: 143 unit; browser 30 passed, 3 skipped)
+## Automated suites (last full run 2026-12-09, 1.3.3: 163 unit; browser 40 tests)
+
+1.3.3 run on 2026-12-09: `npm test` 163/163 (19 files) · lint, typecheck, build ✅ · `npm run test:e2e` first run 31 passed, 4 failed, 3 skipped. Real bug found and fixed: `<html lang>` didn't follow an in-app language switch (`HtmlLang`). The others were staging network errors (`fetch failed`) and a count race in `empty-resume.spec.ts` (fixed: it now checks its own resume). After the fixes: all public tests pass on desktop and phone (L5, L6, L13), signed-in editor, phone builder, language (L7), theme and empty-resume pass. The DOCX/PDF import tests last passed in the first run; the rerun got `429` because the test user hit the import limit (10 per hour) after three runs. Rerun pending.
 
 1.3.2 run on 2026-12-09: `npm test` 143/143 (18 files) · `npm run test:e2e` 28 passed, 2 failed (landing smoke test still expected the old "CV" headline; test updated, rerun 16/16 passed), 3 skipped (OCR without `E2E_AI=1`; both review-step tests because the staging database doesn't have the 1.3.2 migration yet) · lint, typecheck, build ✅ · `npm run eval:import` skipped (no `GEMINI_API_KEY`).
 
@@ -300,6 +302,24 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 | HX4 | `Certificate, Issuer` | Issuer kept | U | ✅ |
 | HX5 | Dated one-line job in the header | Imported as experience, not as the professional title | U | ✅ |
 | HX6 | Two-column CV read as text | Jobs from both columns | Eval | ⛔ rule-based reader can't do it; needs AI (AI8) |
+
+## English and Indonesian (1.3.3)
+
+| ID | Scenario | Expected | Level | Status |
+|---|---|---|---|---|
+| L1 **P0** | Translation completeness | Indonesian has exactly the English keys; every value non-empty; same `{placeholders}`; plurals carry `{count}` | U + TypeScript | ✅ `i18n.test.ts` (and `Messages<typeof en>` makes a missing key a compile error) |
+| L2 | Unused keys | Every message key is read somewhere in `src` (keys picked by a runtime value are listed as dynamic) | U | ✅ |
+| L3 **P0** | Messages stay on the server | No client component imports the message files or the dictionary; landing/login copy and the other language not in `.next/static` | U + Build | ✅ unit · ✅ grep after `npm run build` (2026-12-09) |
+| L4 **P0** | English default and fallback | No cookie or an unknown value → English; `/` is English | U/E | ✅ |
+| L5 **P0** | Landing switch (signed out) | Choosing Bahasa Indonesia opens `/id`, `<html lang="id">`; `/` then redirects to `/id`; login is in Indonesian; back to English opens `/` | E | ✅ desktop + phone (2026-12-09) |
+| L6 | `/id` without a saved choice | Indonesian, never redirected | E | ✅ |
+| L7 **P0** | Settings switch (signed in) | Settings → Language translates the app at once; dashboard in Indonesian; saved to `profiles.locale` | E | ✅ app switch · ⏳ account save needs the 1.3.3 migration on staging (`PGRST204` until then) |
+| L8 **P0** | Preference survives login | Sign-in copies `profiles.locale` into the cookie, or saves the device cookie to an empty profile | M | ⏳ needs the 1.3.3 migration on staging |
+| L9 **P0** | App language never changes resume content | Switching the app language leaves titles, entries and section titles unchanged | U/E | ✅ (the app language is not read by the store, preview or exports) |
+| L10 **P0** | Resume language | New/imported resume gets the chosen language; default section titles and document words (Present, months, employment types, levels) follow it in preview, PDF and DOCX; stored values stay English | U | ✅ `i18n.test.ts` |
+| L11 | Changing the resume language | Renames only sections that still have a default title in some language | U | ✅ |
+| L12 | Locale formatting | Numbers, IDR currency and dates in `en-GB` / `id-ID` | U | ✅ |
+| L13 | Indonesian labels on a phone | Header, buttons and forms fit at 390 px | M/E | ✅ `/`, `/id`, `/login` (Indonesian) have no sideways scroll on Pixel 7 · signed-in phone builder ✅ in English |
 
 ## Themes and design refresh (1.2.2)
 

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { isDefaultSectionTitle, sectionTitle, type ResumeLanguage } from '@/lib/i18n/document';
 import type { Resume, ResumeSection, ResumeEntry, EntryContent, PageSize } from '@/types/resume';
 import type { ResumeFont } from '@/lib/fonts';
 
@@ -15,6 +16,8 @@ interface ResumeStore {
   updateResumeTitle: (title: string) => void;
   updatePageSize: (size: PageSize) => void;
   updateResumeFont: (font: ResumeFont) => void;
+  /** Changes the document language; sections that still have their default heading get the new language's heading. */
+  updateResumeLanguage: (language: ResumeLanguage) => void;
   setSaveStatus: (status: SaveStatus) => void;
   requestRetry: () => void;
   setActiveSectionId: (id: string | null) => void;
@@ -53,6 +56,15 @@ export const useResumeStore = create<ResumeStore>((set) => ({
   updateResumeFont: (font) =>
     set((state) => ({
       resume: state.resume ? { ...state.resume, font } : null,
+    })),
+
+  updateResumeLanguage: (language) =>
+    set((state) => ({
+      resume: state.resume ? {
+        ...state.resume,
+        language,
+        sections: state.resume.sections.map(s => (isDefaultSectionTitle(s.section_type, s.title) ? { ...s, title: sectionTitle(s.section_type, language) } : s)),
+      } : null,
     })),
 
   setSaveStatus: (saveStatus) => set({ saveStatus }),

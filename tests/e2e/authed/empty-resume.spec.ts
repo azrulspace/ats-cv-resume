@@ -47,7 +47,6 @@ test('a blank resume left without the Back button (browser back, closed tab) is 
   await context.addCookies(session.cookies);
   await page.goto('/dashboard');
   await page.getByRole('heading', { name: 'Your resumes' }).waitFor();
-  const before = await page.getByTestId('resume-card').count();
 
   await page.getByRole('button', { name: 'New resume', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: /Start from scratch/ }).click();
@@ -56,7 +55,9 @@ test('a blank resume left without the Back button (browser back, closed tab) is 
   try {
     await page.goto('/dashboard');
     await expect(page.getByRole('heading', { name: 'Your resumes' })).toBeVisible();
-    await expect(page.getByTestId('resume-card')).toHaveCount(before);
+    // Check this resume only: other tests run in parallel for the same user and change the total.
+    await expect(page.getByTestId('resume-card').first().or(page.getByText(/No resumes yet|Create your first/i)).first()).toBeVisible();
+    await expect(page.locator(`a[href="/resume/${id}/edit"]`)).toHaveCount(0);
   } finally {
     await session.supabase.from('resumes').delete().eq('id', id);
   }

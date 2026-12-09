@@ -10,11 +10,14 @@ import { moveItem } from '@/lib/listOps';
 import { DragHandle, SortableList, useSortableItem } from '../dnd/SortableList';
 import { MoreHorizontalIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react';
 import type { ResumeSection, SkillsContent, SkillCategory } from '@/types/resume';
+import { useFormText } from './useFormText';
 
 const EMPTY_CONTENT: SkillsContent = { categories: [] };
 
 export default function SkillsForm({ section }: { section: ResumeSection }) {
   const { updateEntry } = useResumeStore();
+  const { f, fm } = useFormText();
+  const sk = fm.skills;
   const content: SkillsContent = (section.entries[0]?.content as SkillsContent) ?? EMPTY_CONTENT;
 
   const updateContent = (newContent: SkillsContent) => {
@@ -50,13 +53,13 @@ export default function SkillsForm({ section }: { section: ResumeSection }) {
     <div className="space-y-3">
       {content.categories.length === 0 && (
         <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-text-tertiary">
-          No skill groups yet. Start with one, like “Design” or “Programming”.
+          {sk.empty}
         </p>
       )}
       <SortableList
         ids={content.categories.map(c => c.id)}
         onMove={moveCategory}
-        describe={id => `skill category ${content.categories.find(c => c.id === id)?.name || 'untitled'}`}
+        describe={id => f(sk.describe, { name: content.categories.find(c => c.id === id)?.name || sk.untitled })}
       >
           {content.categories.map(cat => (
             <SortableCategory
@@ -69,7 +72,7 @@ export default function SkillsForm({ section }: { section: ResumeSection }) {
           ))}
       </SortableList>
       <Button variant="outline" size="sm" onClick={addCategory} className="w-full">
-        <PlusIcon className="size-4 mr-1" /> Add Category
+        <PlusIcon className="size-4 mr-1" /> {sk.addCategory}
       </Button>
     </div>
   );
@@ -90,7 +93,9 @@ function SortableCategory({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const { setNodeRef, style, isDragging, handleProps } = useSortableItem(category.id, { disabled: !canDrag });
-  const name = category.name || 'untitled';
+  const { t, f, fm, plural } = useFormText();
+  const sk = fm.skills;
+  const name = category.name || sk.untitled;
 
   const addSkill = (raw: string) => {
     const vals = raw.split(',').map(s => s.trim()).filter(Boolean);
@@ -109,22 +114,22 @@ function SortableCategory({
       className={cn('rounded-xl border border-border bg-card transition-colors hover:border-edge-strong', isDragging && 'opacity-60 shadow-lg')}
     >
       <div className="flex items-center gap-2 px-4 py-3">
-        {canDrag && <DragHandle handleProps={handleProps} label={`Reorder skill category ${name}`} />}
+        {canDrag && <DragHandle handleProps={handleProps} label={f(sk.reorder, { name })} />}
         {/* The category name is the card title, edited in place. */}
         <input
           value={category.name}
           onChange={e => onUpdate('name', e.target.value)}
-          placeholder="Category name"
-          aria-label="Category name"
+          placeholder={sk.categoryName}
+          aria-label={sk.categoryName}
           className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[15px] font-medium outline-none placeholder:text-text-tertiary hover:border-border focus:border-edge-strong"
         />
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="pointer-coarse:size-9" aria-label={`More actions for ${name}`} />}>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="pointer-coarse:size-9" aria-label={f(sk.moreActions, { name })} />}>
             <MoreHorizontalIcon className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
             <DropdownMenuItem variant="destructive" onClick={() => setConfirmOpen(true)}>
-              <Trash2Icon className="size-4" /> Delete category
+              <Trash2Icon className="size-4" /> {sk.deleteCategory}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -141,7 +146,7 @@ function SortableCategory({
               <button
                 type="button"
                 onClick={e => { e.stopPropagation(); removeSkill(skill); }}
-                aria-label={`Remove ${skill}`}
+                aria-label={f(sk.removeSkill, { skill })}
                 className="rounded-sm p-0.5 text-text-tertiary opacity-0 transition-opacity hover:text-foreground group-hover/chip:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:opacity-100"
               >
                 <XIcon className="size-3" />
@@ -161,8 +166,8 @@ function SortableCategory({
               }
             }}
             onBlur={() => { if (skillInput.trim()) addSkill(skillInput); }}
-            placeholder={category.skills.length ? 'Add a skill…' : 'Type a skill and press Enter'}
-            aria-label={`Add a skill to ${name}`}
+            placeholder={category.skills.length ? sk.addSkillPh : sk.firstSkillPh}
+            aria-label={f(sk.addSkill, { name })}
             className="min-w-32 flex-1 bg-transparent px-1 py-0.5 text-base outline-none placeholder:text-text-tertiary md:text-sm"
           />
         </div>
@@ -171,12 +176,12 @@ function SortableCategory({
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Delete “{category.name || 'Untitled'}”?</DialogTitle>
-            <DialogDescription>The category and its {category.skills.length} skills will be removed from your resume.</DialogDescription>
+            <DialogTitle>{f(sk.deleteTitle, { name: category.name || sk.untitledTitle })}</DialogTitle>
+            <DialogDescription>{plural(category.skills.length, sk.deleteText)}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmOpen(false)}>Cancel</Button>
-            <Button variant="destructive" onClick={() => { setConfirmOpen(false); onRemove(); }}>Delete</Button>
+            <Button variant="outline" onClick={() => setConfirmOpen(false)}>{t.common.cancel}</Button>
+            <Button variant="destructive" onClick={() => { setConfirmOpen(false); onRemove(); }}>{t.common.delete}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

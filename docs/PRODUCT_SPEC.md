@@ -73,6 +73,14 @@ Fixes and gaps found in the 2026-12-04 audit:
 - **AI limits.** 5 AI imports and 3 AI analyses per user per calendar month (UTC; only successful runs count), one AI task at a time, 10 attempts per day. The import dialog shows "AI readings left this month: n of 5 (resets <date>)". When the limit is reached the file is still imported with basic reading and the user is told why.
 - **Free tier.** Without Gemini billing, AI is off in production; on staging and locally it runs in test mode with a notice to use sample CVs only.
 
+### V1.3.3 (English and Indonesian)
+
+- **App language:** English (default and fallback) or Bahasa Indonesia. Switch on the landing page header, the login page, or *Settings → Language*. Signed in, the choice is saved to the account (`profiles.locale`) and follows the user to other devices at the next sign-in; signed out, it is remembered on the device (cookie `ordalincv-locale`).
+- **Landing page** is static in both languages: `/` (English) and `/id` (Indonesian). Visitors who chose Indonesian are sent from `/` to `/id`; `/id` is never redirected. `<html lang>` follows the page.
+- **Resume language is separate:** each resume has its own document language (English or Indonesian), chosen when creating or importing and in the editor's Document menu. The app language never changes resume content. Switching the resume language renames only sections that still have their default title, and changes the words the document adds (Present/Sekarang, month names, employment types, language levels).
+- **Not translated:** user text, brand and product names (Ordalincv, Google, Gemini, LinkedIn, GitHub), file formats (PDF, DOCX, Word), paper sizes (A4, US Letter), the ATS abbreviation, and fictional sample names in demos.
+- Dates, numbers and money use the app language's format (`en-GB`, `id-ID`).
+
 ### V1.2.2 (design refresh; see docs/version 1.2.2/)
 
 - **Themes:** System (default), Light, Dark. Switch in the top bar (landing, login, dashboard, desktop builder), the phone builder's *Document settings* sheet, or *Settings → Appearance*. Stored in `localStorage` (`ordalincv-theme`) on the device and applied before first paint. Tokens live in `src/app/globals.css`.
@@ -89,12 +97,13 @@ Multiple visual templates, AI writing (generating or rewriting resume text), pub
 
 | Route | Purpose | Auth | Rendering |
 |---|---|---|---|
-| `/` | Landing page | Public | Static |
-| `/login` | Google sign-in; logo links to `/` | Public; signed-in users are redirected to `/dashboard` | Static |
+| `/` | Landing page (English) | Public | Static |
+| `/id` | Landing page (Indonesian) | Public | Static |
+| `/login` | Google sign-in in the visitor's language; logo links to the landing page in that language | Public; signed-in users are redirected to `/dashboard` | Dynamic (reads the language cookie) |
 | `/auth/callback` | OAuth code exchange | Public | Dynamic route handler |
 | `/dashboard` | Resume list and management | Required | Partial prerender |
 | `/resume/[id]/edit` | Builder | Required, owner only | Partial prerender |
-| `/settings` | Profile and sign out | Required | Partial prerender |
+| `/settings` | Profile, appearance, language, AI usage, sign out | Required | Partial prerender |
 | `/resume/new` | **Remove in V1.1** (creates data on GET, see finding F7) | Required | — |
 
 Unauthenticated access to a protected route redirects to `/login` (in `src/proxy.ts` and again in the `(auth)` layout). Sign out does a full page load to `/`.

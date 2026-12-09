@@ -7,43 +7,47 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { AlertTriangleIcon, InfoIcon, SparklesIcon } from 'lucide-react';
-import { warningText } from '@/lib/import/limits';
+import { localizedWarning } from '@/lib/import/limits';
+import { useI18n } from '@/components/i18n/I18nProvider';
+import { docWords } from '@/lib/i18n/document';
 import type { PublicJob, ReviewEdits } from '@/lib/import/pipeline';
 import type { ExtractedResume } from '@/lib/import/schema';
 
 type Personal = ExtractedResume['personal'];
 type ListKey = NonNullable<ReviewEdits['exclude']> extends Partial<Record<infer K, unknown>> ? K : never;
 
-const PERSONAL_FIELDS: { key: keyof Personal; label: string; type?: string }[] = [
-  { key: 'full_name', label: 'Full name' },
-  { key: 'professional_title', label: 'Professional title' },
-  { key: 'email', label: 'Email', type: 'email' },
-  { key: 'phone', label: 'Phone', type: 'tel' },
-  { key: 'city', label: 'City' },
-  { key: 'country', label: 'Country' },
-  { key: 'linkedin_url', label: 'LinkedIn' },
-  { key: 'portfolio_url', label: 'Portfolio' },
-  { key: 'github_url', label: 'GitHub' },
+const PERSONAL_FIELDS: { key: keyof Personal; type?: string }[] = [
+  { key: 'full_name' },
+  { key: 'professional_title' },
+  { key: 'email', type: 'email' },
+  { key: 'phone', type: 'tel' },
+  { key: 'city' },
+  { key: 'country' },
+  { key: 'linkedin_url' },
+  { key: 'portfolio_url' },
+  { key: 'github_url' },
 ];
 
-const range = (e: { start_month?: string; start_year?: string; end_month?: string; end_year?: string; is_current?: boolean }) => {
+// Dates exactly as found in the file (month names stay as stored); only "Present" is a UI word.
+const range = (e: { start_month?: string; start_year?: string; end_month?: string; end_year?: string; is_current?: boolean }, present = docWords('en').present) => {
   const start = [e.start_month, e.start_year].filter(Boolean).join(' ');
-  const end = e.is_current ? 'Present' : [e.end_month, e.end_year].filter(Boolean).join(' ');
+  const end = e.is_current ? present : [e.end_month, e.end_year].filter(Boolean).join(' ');
   return start || end ? `${start || '?'} – ${end || '?'}` : '';
 };
 
 /** One line per entry, to recognise it; full editing happens in the builder. */
-function listItems(d: ExtractedResume): { key: ListKey; title: string; items: string[] }[] {
+function listItems(d: ExtractedResume, titles: Record<ListKey, string>, present: string): { key: ListKey; title: string; items: string[] }[] {
+  const r = (e: Parameters<typeof range>[0]) => range(e, present);
   const lists: { key: ListKey; title: string; items: string[] }[] = [
-    { key: 'experience', title: 'Work experience', items: d.experience.map(e => [e.job_title, e.company, range(e)].filter(Boolean).join(' · ')) },
-    { key: 'education', title: 'Education', items: d.education.map(e => [e.degree, e.field, e.institution, [e.start_year, e.end_year].filter(Boolean).join(' – ')].filter(Boolean).join(' · ')) },
-    { key: 'projects', title: 'Projects', items: d.projects.map(p => [p.name, p.role].filter(Boolean).join(' · ')) },
-    { key: 'certifications', title: 'Certifications', items: d.certifications.map(c => [c.name, c.issuer, c.issue_year].filter(Boolean).join(' · ')) },
-    { key: 'awards', title: 'Awards', items: d.awards.map(a => [a.name, a.issuer, a.date].filter(Boolean).join(' · ')) },
-    { key: 'volunteer', title: 'Volunteering', items: d.volunteer.map(v => [v.role, v.organization, range(v)].filter(Boolean).join(' · ')) },
-    { key: 'leadership', title: 'Leadership', items: d.leadership.map(l => [l.position, l.organization, range(l)].filter(Boolean).join(' · ')) },
-    { key: 'publications', title: 'Publications', items: d.publications.map(p => [p.title, p.publisher].filter(Boolean).join(' · ')) },
-    { key: 'languages', title: 'Languages', items: d.languages.map(l => [l.language, l.proficiency].filter(Boolean).join(' · ')) },
+    { key: 'experience', title: titles.experience, items: d.experience.map(e => [e.job_title, e.company, r(e)].filter(Boolean).join(' · ')) },
+    { key: 'education', title: titles.education, items: d.education.map(e => [e.degree, e.field, e.institution, [e.start_year, e.end_year].filter(Boolean).join(' – ')].filter(Boolean).join(' · ')) },
+    { key: 'projects', title: titles.projects, items: d.projects.map(p => [p.name, p.role].filter(Boolean).join(' · ')) },
+    { key: 'certifications', title: titles.certifications, items: d.certifications.map(c => [c.name, c.issuer, c.issue_year].filter(Boolean).join(' · ')) },
+    { key: 'awards', title: titles.awards, items: d.awards.map(a => [a.name, a.issuer, a.date].filter(Boolean).join(' · ')) },
+    { key: 'volunteer', title: titles.volunteer, items: d.volunteer.map(v => [v.role, v.organization, r(v)].filter(Boolean).join(' · ')) },
+    { key: 'leadership', title: titles.leadership, items: d.leadership.map(l => [l.position, l.organization, r(l)].filter(Boolean).join(' · ')) },
+    { key: 'publications', title: titles.publications, items: d.publications.map(p => [p.title, p.publisher].filter(Boolean).join(' · ')) },
+    { key: 'languages', title: titles.languages, items: d.languages.map(l => [l.language, l.proficiency].filter(Boolean).join(' · ')) },
   ];
   return lists.filter(l => l.items.length);
 }
@@ -59,12 +63,14 @@ export default function ImportReview({ job, busy, onConfirm, onCancel }: {
   onConfirm: (edits: ReviewEdits) => void;
   onCancel: () => void;
 }) {
+  const { t, f, plural } = useI18n();
+  const rv = t.importer.review;
   const review = job.review!;
   const d = review.data;
   const [personal, setPersonal] = useState<Personal>(d.personal);
   const [summary, setSummary] = useState(d.summary);
   const [excluded, setExcluded] = useState<Record<string, Set<number>>>({});
-  const lists = listItems(d);
+  const lists = listItems(d, rv.lists, t.common.present);
   const uncertain = new Map(review.meta.uncertain.map(u => [u.field, u.reason]));
   const skills = d.skills.reduce((n, c) => n + c.skills.length, 0);
 
@@ -75,7 +81,7 @@ export default function ImportReview({ job, busy, onConfirm, onCancel }: {
   });
 
   const confirm = () => {
-    const changed: ReviewEdits['personal'] = Object.fromEntries(PERSONAL_FIELDS.filter(f => personal[f.key] !== d.personal[f.key]).map(f => [f.key, personal[f.key]]));
+    const changed: ReviewEdits['personal'] = Object.fromEntries(PERSONAL_FIELDS.filter(fd => personal[fd.key] !== d.personal[fd.key]).map(fd => [fd.key, personal[fd.key]]));
     const exclude: NonNullable<ReviewEdits['exclude']> = Object.fromEntries(Object.entries(excluded).filter(([, s]) => s.size).map(([k, s]) => [k, [...s]]));
     onConfirm({
       personal: changed,
@@ -89,29 +95,29 @@ export default function ImportReview({ job, busy, onConfirm, onCancel }: {
       <div className="flex items-start gap-2 rounded-lg border border-border bg-surface-subtle px-3 py-2 text-xs text-muted-foreground">
         {review.meta.reader === 'ai' ? <SparklesIcon className="mt-0.5 size-4 shrink-0 text-foreground" aria-hidden /> : <InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden />}
         <p>
-          <span className="font-medium text-foreground">{review.meta.reader === 'ai' ? 'Read with AI (Google Gemini).' : 'Read with basic reading.'}</span>
-          {' '}Every value below was found in your file. Empty fields weren’t found: nothing was guessed. Check them, then create your resume.
+          <span className="font-medium text-foreground">{review.meta.reader === 'ai' ? rv.readWithAi : rv.readBasic}</span>
+          {' '}{rv.intro}
         </p>
       </div>
 
       <div className="max-h-[52vh] space-y-5 overflow-y-auto pr-1">
         <fieldset className="space-y-2">
-          <legend className="mb-1 text-sm font-semibold">Personal information</legend>
+          <legend className="mb-1 text-sm font-semibold">{rv.personal}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
-            {PERSONAL_FIELDS.map(f => {
-              const unsure = uncertain.get(`personal.${f.key}`);
+            {PERSONAL_FIELDS.map(fd => {
+              const unsure = uncertain.get(`personal.${fd.key}`);
               return (
-                <div key={f.key} className="grid gap-1">
-                  <Label htmlFor={`review-${f.key}`} className="text-xs">{f.label}</Label>
+                <div key={fd.key} className="grid gap-1">
+                  <Label htmlFor={`review-${fd.key}`} className="text-xs">{rv.fields[fd.key]}</Label>
                   <Input
-                    id={`review-${f.key}`}
-                    type={f.type ?? 'text'}
-                    value={personal[f.key]}
-                    placeholder="Not found in your file"
-                    onChange={e => setPersonal(p => ({ ...p, [f.key]: e.target.value }))}
-                    aria-describedby={unsure ? `review-${f.key}-unsure` : undefined}
+                    id={`review-${fd.key}`}
+                    type={fd.type ?? 'text'}
+                    value={personal[fd.key]}
+                    placeholder={rv.notFound}
+                    onChange={e => setPersonal(p => ({ ...p, [fd.key]: e.target.value }))}
+                    aria-describedby={unsure ? `review-${fd.key}-unsure` : undefined}
                   />
-                  {unsure && <p id={`review-${f.key}-unsure`} className="text-xs text-warning">Please check: {unsure}</p>}
+                  {unsure && <p id={`review-${fd.key}-unsure`} className="text-xs text-warning">{f(rv.pleaseCheck, { reason: unsure })}</p>}
                 </div>
               );
             })}
@@ -119,8 +125,8 @@ export default function ImportReview({ job, busy, onConfirm, onCancel }: {
         </fieldset>
 
         <div className="grid gap-1">
-          <Label htmlFor="review-summary" className="text-sm font-semibold">Summary</Label>
-          <Textarea id="review-summary" value={summary} rows={3} placeholder="Not found in your file" onChange={e => setSummary(e.target.value)} />
+          <Label htmlFor="review-summary" className="text-sm font-semibold">{rv.summary}</Label>
+          <Textarea id="review-summary" value={summary} rows={3} placeholder={rv.notFound} onChange={e => setSummary(e.target.value)} />
         </div>
 
         {lists.map(list => (
@@ -133,11 +139,11 @@ export default function ImportReview({ job, busy, onConfirm, onCancel }: {
                 <div key={i} className="rounded-md border border-border px-2.5 py-2">
                   <label htmlFor={id} className="flex cursor-pointer items-start gap-2 text-sm">
                     <Checkbox id={id} checked={!excluded[list.key]?.has(i)} onCheckedChange={() => toggle(list.key, i)} className="mt-0.5" />
-                    <span className="min-w-0 break-words">{item || <span className="text-muted-foreground">(no title found)</span>}</span>
+                    <span className="min-w-0 break-words">{item || <span className="text-muted-foreground">{rv.noTitle}</span>}</span>
                   </label>
                   {unsure.map(u => (
                     <p key={u.field} className="ml-6 mt-1 flex items-start gap-1 text-xs text-warning">
-                      <AlertTriangleIcon className="mt-0.5 size-3 shrink-0" aria-hidden /> Please check: {u.reason}
+                      <AlertTriangleIcon className="mt-0.5 size-3 shrink-0" aria-hidden /> {f(rv.pleaseCheck, { reason: u.reason })}
                     </p>
                   ))}
                 </div>
@@ -145,19 +151,19 @@ export default function ImportReview({ job, busy, onConfirm, onCancel }: {
             })}
           </fieldset>
         ))}
-        {skills > 0 && <p className="text-sm"><span className="font-semibold">Skills:</span> {skills} found in {d.skills.length} group{d.skills.length > 1 ? 's' : ''}.</p>}
+        {skills > 0 && <p className="text-sm"><span className="font-semibold">{rv.skills}</span> {plural(d.skills.length, rv.skillsFound, { skills })}</p>}
 
         {job.warnings.length > 0 && (
-          <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground" aria-label="Notes about this import">
-            {job.warnings.map((w, i) => <li key={i}>{warningText(w)}</li>)}
+          <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground" aria-label={rv.notes}>
+            {job.warnings.map((w, i) => <li key={i}>{localizedWarning(t.importer.warnings, plural, w)}</li>)}
           </ul>
         )}
       </div>
 
-      <p className="text-xs text-muted-foreground">A new resume is created; your other resumes aren’t changed. You can edit everything in the editor afterwards.</p>
+      <p className="text-xs text-muted-foreground">{rv.newResumeNote}</p>
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={onCancel} disabled={busy}>Cancel import</Button>
-        <Button onClick={confirm} disabled={busy}>{busy ? 'Creating…' : 'Create resume'}</Button>
+        <Button variant="outline" onClick={onCancel} disabled={busy}>{rv.cancelImport}</Button>
+        <Button onClick={confirm} disabled={busy}>{busy ? rv.creating : rv.createResume}</Button>
       </div>
     </div>
   );

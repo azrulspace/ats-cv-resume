@@ -1,5 +1,6 @@
 'use client';
 
+import { useI18n } from '@/components/i18n/I18nProvider';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -30,8 +31,10 @@ export default function EntryCard({
   entry, label, meta, canDrag, expanded, autoFocus = false, onToggle, onDuplicate, onMoveUp, onMoveDown, onDelete, children,
 }: EntryCardProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const { t, f } = useI18n();
+  const en = t.editor.entries;
   const { setNodeRef, style, isDragging, handleProps } = useSortableItem(entry.id, { disabled: !canDrag });
-  const name = label || 'Untitled';
+  const name = label || en.untitled;
   const bodyId = `entry-body-${entry.id}`;
   const bodyRef = useRef<HTMLDivElement>(null);
 
@@ -48,7 +51,7 @@ export default function EntryCard({
       className={cn('group/card rounded-xl border border-border bg-card transition-colors hover:border-edge-strong', isDragging && 'opacity-60 shadow-lg')}
     >
       <div className="flex items-center gap-2 px-4 py-3">
-        {canDrag && <DragHandle handleProps={handleProps} label={`Reorder ${name}`} />}
+        {canDrag && <DragHandle handleProps={handleProps} label={f(en.reorder, { name })} />}
         <button
           type="button"
           onClick={onToggle}
@@ -64,22 +67,22 @@ export default function EntryCard({
           size="icon-sm"
           className="pointer-coarse:size-9"
           onClick={onToggle}
-          aria-label={expanded ? `Collapse ${name}` : `Expand ${name}`}
+          aria-label={f(expanded ? en.collapse : en.expand, { name })}
           aria-expanded={expanded}
         >
           <ChevronDownIcon className={cn('size-4 transition-transform', expanded && 'rotate-180')} />
         </Button>
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="pointer-coarse:size-9" aria-label={`More actions for ${name}`} />}>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="pointer-coarse:size-9" aria-label={f(en.moreActions, { name })} />}>
             <MoreHorizontalIcon className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem onClick={onDuplicate}><CopyIcon className="size-4" /> Duplicate</DropdownMenuItem>
-            <DropdownMenuItem onClick={onMoveUp} disabled={!onMoveUp}><ArrowUpIcon className="size-4" /> Move up</DropdownMenuItem>
-            <DropdownMenuItem onClick={onMoveDown} disabled={!onMoveDown}><ArrowDownIcon className="size-4" /> Move down</DropdownMenuItem>
+            <DropdownMenuItem onClick={onDuplicate}><CopyIcon className="size-4" /> {en.duplicate}</DropdownMenuItem>
+            <DropdownMenuItem onClick={onMoveUp} disabled={!onMoveUp}><ArrowUpIcon className="size-4" /> {en.moveUp}</DropdownMenuItem>
+            <DropdownMenuItem onClick={onMoveDown} disabled={!onMoveDown}><ArrowDownIcon className="size-4" /> {en.moveDown}</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={() => setConfirmOpen(true)}>
-              <Trash2Icon className="size-4" /> Delete
+              <Trash2Icon className="size-4" /> {en.delete}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -89,12 +92,12 @@ export default function EntryCard({
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Delete “{name}”?</DialogTitle>
-            <DialogDescription>This entry and its bullets will be removed from your resume. This can’t be undone.</DialogDescription>
+            <DialogTitle>{f(en.deleteTitle, { name })}</DialogTitle>
+            <DialogDescription>{en.deleteText}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmOpen(false)}>Cancel</Button>
-            <Button variant="destructive" onClick={() => { setConfirmOpen(false); onDelete(); }}>Delete</Button>
+            <Button variant="outline" onClick={() => setConfirmOpen(false)}>{t.common.cancel}</Button>
+            <Button variant="destructive" onClick={() => { setConfirmOpen(false); onDelete(); }}>{en.delete}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

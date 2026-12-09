@@ -5,6 +5,7 @@ import ResumeBuilder from '@/components/resume/builder/ResumeBuilder';
 import type { ImportReview } from '@/components/resume/builder/ImportReviewBanner';
 import { getJob } from '@/lib/import/pipeline';
 import type { Resume, ResumeSection, SectionType, EntryContent, PageSize } from '@/types/resume';
+import { toResumeLanguage } from '@/lib/i18n/document';
 import { DEFAULT_RESUME_FONT } from '@/lib/fonts';
 import type { ResumeFont } from '@/lib/fonts';
 
@@ -47,6 +48,7 @@ export default async function ResumeEditPage({
     ...resumeData,
     page_size: resumeData.page_size as PageSize,
     font: (resumeData.font ?? DEFAULT_RESUME_FONT) as ResumeFont,
+    language: resumeData.language === undefined ? undefined : toResumeLanguage(resumeData.language),
     sections,
   };
 

@@ -9,6 +9,8 @@ export interface Database {
           email: string;
           full_name: string | null;
           avatar_url: string | null;
+          /** App language preference (v1.3.3); null = not chosen (English). */
+          locale?: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -17,6 +19,7 @@ export interface Database {
           email: string;
           full_name?: string | null;
           avatar_url?: string | null;
+          locale?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -24,6 +27,7 @@ export interface Database {
           email?: string;
           full_name?: string | null;
           avatar_url?: string | null;
+          locale?: string | null;
           updated_at?: string;
         };
         Relationships: [];
@@ -36,6 +40,8 @@ export interface Database {
           template_id: string;
           page_size: string;
           font: string;
+          /** Language of the resume's headings and dates (v1.3.3): 'en' | 'id'. */
+          language?: string;
           created_at: string;
           updated_at: string;
         };
@@ -46,6 +52,7 @@ export interface Database {
           template_id?: string;
           page_size?: string;
           font?: string;
+          language?: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -54,6 +61,7 @@ export interface Database {
           template_id?: string;
           page_size?: string;
           font?: string;
+          language?: string;
           updated_at?: string;
         };
         Relationships: [];

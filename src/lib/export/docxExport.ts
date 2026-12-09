@@ -27,7 +27,8 @@ import type {
   ReferenceContent,
   CustomEntryContent,
 } from '@/types/resume';
-import { getPersonalInfo, getVisibleSections, formatDateRange } from '@/lib/resumeHelpers';
+import { getPersonalInfo, getVisibleSections, formatDateRange as formatRange } from '@/lib/resumeHelpers';
+import { degreeLine, displayMonth, docWords, valueLabel, type ResumeLanguage } from '@/lib/i18n/document';
 
 const FONT = 'Calibri';
 const COLOR_GRAY = '555555';
@@ -88,8 +89,11 @@ function bulletPara(text: string): Paragraph {
   });
 }
 
-function buildSectionParagraphs(section: ResumeSection): Paragraph[] {
+function buildSectionParagraphs(section: ResumeSection, lang: ResumeLanguage = 'en'): Paragraph[] {
   const paras: Paragraph[] = [sectionHeading(section.title)];
+  const w = docWords(lang);
+  const formatDateRange = (sm: string, sy: string, em: string, ey: string, cur: boolean) => formatRange(sm, sy, em, ey, cur, lang);
+  const month = (m: string) => displayMonth(m, lang);
   const type = section.section_type;
 
   if (type === 'summary') {
@@ -119,7 +123,7 @@ function buildSectionParagraphs(section: ResumeSection): Paragraph[] {
       paras.push(new Paragraph({
         children: [
           new TextRun({ text: c.language, bold: true, size: 20, font: FONT }),
-          new TextRun({ text: c.proficiency ? `: ${c.proficiency}` : '', size: 20, font: FONT }),
+          new TextRun({ text: c.proficiency ? `: ${valueLabel(c.proficiency, lang)}` : '', size: 20, font: FONT }),
         ],
         spacing: { after: 30 },
       }));
@@ -132,7 +136,7 @@ function buildSectionParagraphs(section: ResumeSection): Paragraph[] {
       case 'experience': {
         const c = entry.content as ExperienceContent;
         const dateStr = formatDateRange(c.start_month, c.start_year, c.end_month, c.end_year, c.is_current);
-        const left = [c.job_title, c.employment_type].filter(Boolean).join(', ') || 'Untitled';
+        const left = [c.job_title, valueLabel(c.employment_type, lang)].filter(Boolean).join(', ') || w.ph.untitled;
         const sub = [c.company, c.location].filter(Boolean).join(' | ');
         paras.push(entryHeaderPara(left, dateStr));
         if (sub) paras.push(subLinePara(sub));
@@ -142,7 +146,7 @@ function buildSectionParagraphs(section: ResumeSection): Paragraph[] {
       }
       case 'education': {
         const c = entry.content as EducationContent;
-        const degreeStr = [c.degree, c.field].filter(Boolean).join(' in ') || 'Degree';
+        const degreeStr = degreeLine(c.degree, c.field, lang) || w.ph.degree;
         const dateStr = formatDateRange('', c.start_year, '', c.end_year, false);
         const sub = [c.institution, c.location].filter(Boolean).join(', ');
         paras.push(entryHeaderPara(degreeStr, dateStr));
@@ -156,31 +160,31 @@ function buildSectionParagraphs(section: ResumeSection): Paragraph[] {
       case 'projects': {
         const c = entry.content as ProjectContent;
         const dateStr = formatDateRange(c.start_month, c.start_year, c.end_month, c.end_year, c.is_current);
-        const left = [c.name, c.role].filter(Boolean).join(' | ') || 'Project';
+        const left = [c.name, c.role].filter(Boolean).join(' | ') || w.ph.project;
         const sub = [c.client].filter(Boolean).join(' | ');
         paras.push(entryHeaderPara(left, dateStr));
         if (sub) paras.push(subLinePara(sub));
         if (c.description) paras.push(bodyPara(c.description));
         for (const contrib of (c.contributions || []).filter(Boolean)) paras.push(bulletPara(contrib));
-        if (c.technologies && c.technologies.length > 0) paras.push(bodyPara(`Technologies: ${c.technologies.join(', ')}`));
+        if (c.technologies && c.technologies.length > 0) paras.push(bodyPara(`${w.technologies}: ${c.technologies.join(', ')}`));
         if (c.url) paras.push(bodyPara(c.url));
         paras.push(emptyPara(40));
         break;
       }
       case 'certifications': {
         const c = entry.content as CertificationContent;
-        const issueDate = [c.issue_month, c.issue_year].filter(Boolean).join(' ');
-        const expiryDate = [c.expiry_month, c.expiry_year].filter(Boolean).join(' ');
+        const issueDate = [month(c.issue_month), c.issue_year].filter(Boolean).join(' ');
+        const expiryDate = [month(c.expiry_month), c.expiry_year].filter(Boolean).join(' ');
         const dateStr = expiryDate ? `${issueDate} – ${expiryDate}` : issueDate;
         const sub = [c.issuer, c.credential_id ? `ID: ${c.credential_id}` : ''].filter(Boolean).join(' · ');
-        paras.push(entryHeaderPara(c.name || 'Certification', dateStr));
+        paras.push(entryHeaderPara(c.name || w.ph.certification, dateStr));
         if (sub) paras.push(subLinePara(sub));
         paras.push(emptyPara(30));
         break;
       }
       case 'awards': {
         const c = entry.content as AwardContent;
-        const left = [c.name, c.issuer].filter(Boolean).join(' | ') || 'Award';
+        const left = [c.name, c.issuer].filter(Boolean).join(' | ') || w.ph.award;
         paras.push(entryHeaderPara(left, c.date));
         if (c.description) paras.push(bodyPara(c.description));
         paras.push(emptyPara(30));
@@ -189,7 +193,7 @@ function buildSectionParagraphs(section: ResumeSection): Paragraph[] {
       case 'volunteer': {
         const c = entry.content as VolunteerContent;
         const dateStr = formatDateRange(c.start_month, c.start_year, c.end_month, c.end_year, c.is_current);
-        const left = [c.role, c.organization].filter(Boolean).join(' — ') || 'Volunteer';
+        const left = [c.role, c.organization].filter(Boolean).join(' — ') || w.ph.volunteer;
         paras.push(entryHeaderPara(left, dateStr));
         if (c.location) paras.push(subLinePara(c.location));
         for (const b of (c.bullets || []).filter(Boolean)) paras.push(bulletPara(b));
@@ -199,7 +203,7 @@ function buildSectionParagraphs(section: ResumeSection): Paragraph[] {
       case 'leadership': {
         const c = entry.content as LeadershipContent;
         const dateStr = formatDateRange(c.start_month, c.start_year, c.end_month, c.end_year, false);
-        const left = [c.position, c.organization].filter(Boolean).join(' — ') || 'Leadership';
+        const left = [c.position, c.organization].filter(Boolean).join(' — ') || w.ph.leadership;
         paras.push(entryHeaderPara(left, dateStr));
         if (c.description) paras.push(bodyPara(c.description));
         paras.push(emptyPara(40));
@@ -207,7 +211,7 @@ function buildSectionParagraphs(section: ResumeSection): Paragraph[] {
       }
       case 'publications': {
         const c = entry.content as PublicationContent;
-        paras.push(entryHeaderPara(c.title || 'Publication', c.date));
+        paras.push(entryHeaderPara(c.title || w.ph.publication, c.date));
         if (c.publisher) paras.push(subLinePara(c.publisher));
         if (c.description) paras.push(bodyPara(c.description));
         if (c.url) paras.push(bodyPara(c.url));
@@ -216,7 +220,7 @@ function buildSectionParagraphs(section: ResumeSection): Paragraph[] {
       }
       case 'references': {
         const c = entry.content as ReferenceContent;
-        const nameTitle = [c.full_name, [c.position, c.organization].filter(Boolean).join(', ')].filter(Boolean).join(' — ') || 'Reference';
+        const nameTitle = [c.full_name, [c.position, c.organization].filter(Boolean).join(', ')].filter(Boolean).join(' — ') || w.ph.reference;
         const contact = [c.email, c.phone].filter(Boolean).join(' | ');
         paras.push(new Paragraph({
           children: [new TextRun({ text: nameTitle, bold: true, size: 20, font: FONT })],
@@ -229,7 +233,7 @@ function buildSectionParagraphs(section: ResumeSection): Paragraph[] {
       }
       case 'custom': {
         const c = entry.content as CustomEntryContent;
-        const left = [c.heading, c.subheading].filter(Boolean).join(' | ') || 'Entry';
+        const left = [c.heading, c.subheading].filter(Boolean).join(' | ') || w.ph.entry;
         paras.push(entryHeaderPara(left, c.date_range));
         if (c.description) paras.push(bodyPara(c.description));
         paras.push(emptyPara(30));
@@ -285,7 +289,7 @@ export async function downloadDocx(resume: Resume): Promise<void> {
   }
 
   for (const section of visibleSections.filter(s => s.section_type !== 'personal_info')) {
-    paragraphs.push(...buildSectionParagraphs(section));
+    paragraphs.push(...buildSectionParagraphs(section, resume.language ?? 'en'));
   }
 
   const doc = new Document({

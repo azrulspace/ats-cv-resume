@@ -20,6 +20,8 @@ import { Settings, LogOut, ChevronDown, MonitorIcon, SunIcon, MoonIcon } from 'l
 import Logo from '@/components/brand/Logo';
 import { useTheme } from '@/components/theme/useTheme';
 import { THEME_OPTIONS, type ThemePreference } from '@/lib/theme';
+import { useI18n } from '@/components/i18n/I18nProvider';
+import { themeLabel } from '@/components/theme/themeLabel';
 
 const THEME_ICONS: Record<ThemePreference, typeof SunIcon> = { system: MonitorIcon, light: SunIcon, dark: MoonIcon };
 import type { Profile } from '@/types/resume';
@@ -31,6 +33,7 @@ interface AppNavProps {
 export default function AppNav({ profile }: AppNavProps) {
   const [loading, setLoading] = useState(false);
   const [theme, setTheme] = useTheme();
+  const { t } = useI18n();
 
   const handleSignOut = async () => {
     setLoading(true);
@@ -50,7 +53,7 @@ export default function AppNav({ profile }: AppNavProps) {
 
   return (
     <nav className="h-14 border-b border-border bg-background/80 backdrop-blur supports-backdrop-filter:bg-background/70 flex items-center px-4 gap-3 shrink-0 sticky top-0 z-40">
-      <Link href="/dashboard" aria-label="Ordalincv dashboard" className="mr-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Link href="/dashboard" aria-label={t.common.dashboardHome} className="mr-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <Logo />
       </Link>
 
@@ -76,19 +79,19 @@ export default function AppNav({ profile }: AppNavProps) {
             <DropdownMenuSeparator />
             <DropdownMenuItem render={<Link href="/settings" />} className="cursor-pointer">
               <Settings className="w-4 h-4 mr-2" />
-              Settings
+              {t.common.settings}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             {/* Theme belongs to the account menu, not the editor toolbar. */}
             <DropdownMenuGroup>
-            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Theme</DropdownMenuLabel>
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t.common.theme}</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={theme ?? 'system'} onValueChange={v => setTheme(v as ThemePreference)}>
               {THEME_OPTIONS.map(opt => {
                 const Icon = THEME_ICONS[opt.value];
                 return (
                   <DropdownMenuRadioItem key={opt.value} value={opt.value} closeOnClick={false}>
                     <Icon className="w-4 h-4 mr-2" />
-                    {opt.label}
+                    {themeLabel(t, opt.value)}
                   </DropdownMenuRadioItem>
                 );
               })}
@@ -97,7 +100,7 @@ export default function AppNav({ profile }: AppNavProps) {
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleSignOut} disabled={loading} className="text-destructive cursor-pointer">
               <LogOut className="w-4 h-4 mr-2" />
-              {loading ? 'Signing out...' : 'Sign out'}
+              {loading ? t.common.signingOut : t.common.signOut}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/compone
 import { CheckCircle2Icon, ChevronRightIcon, CircleAlertIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Resume } from '@/types/resume';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 /** Status color of a score (same thresholds as before: 80 and 50). */
 export function scoreTone(score: number) {
@@ -20,9 +21,9 @@ const TONE = {
 } as const;
 
 const SEVERITY = {
-  error: { icon: CircleAlertIcon, className: 'text-danger', label: 'Error' },
-  warning: { icon: TriangleAlertIcon, className: 'text-warning', label: 'Warning' },
-  info: { icon: InfoIcon, className: 'text-text-tertiary', label: 'Tip' },
+  error: { icon: CircleAlertIcon, className: 'text-danger', label: 'severityError' },
+  warning: { icon: TriangleAlertIcon, className: 'text-warning', label: 'severityWarning' },
+  info: { icon: InfoIcon, className: 'text-text-tertiary', label: 'severityInfo' },
 } as const;
 
 /**
@@ -31,14 +32,15 @@ const SEVERITY = {
  */
 export default function AtsScore({ resume, compact = false }: { resume: Resume; compact?: boolean }) {
   const [open, setOpen] = useState(false);
+  const { t, f, plural } = useI18n();
+  const a = t.editor.ats;
   const { setActiveSectionId } = useResumeStore();
   const score = calculateCompletion(resume);
   const warnings = useAtsValidation(resume);
   const tone = TONE[scoreTone(score)];
 
   const jump = (w: AtsWarning) => {
-    const section = resume.sections.find(s => s.title === w.section);
-    if (section) setActiveSectionId(section.id);
+    if (w.sectionId) setActiveSectionId(w.sectionId);
     setOpen(false);
   };
 
@@ -50,7 +52,7 @@ export default function AtsScore({ resume, compact = false }: { resume: Resume; 
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
           tone.pill,
         )}
-        aria-label={`ATS score ${score}%. ${warnings.length} ${warnings.length === 1 ? 'issue' : 'issues'}. Show details`}
+        aria-label={f(a.pillLabel, { score, issues: plural(warnings.length, a.issueCount) })}
         data-testid="ats-score"
       >
         {compact ? `${score}%` : `ATS ${score}%`}
@@ -58,17 +60,17 @@ export default function AtsScore({ resume, compact = false }: { resume: Resume; 
       <PopoverContent className="w-80 p-0">
         <div className="space-y-3 p-4">
           <div className="flex items-baseline justify-between">
-            <PopoverTitle>Resume score</PopoverTitle>
+            <PopoverTitle>{a.resumeScore}</PopoverTitle>
             <span className={cn('text-2xl font-semibold tabular-nums', tone.text)}>{score}%</span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-surface-subtle" role="progressbar" aria-valuenow={score} aria-valuemin={0} aria-valuemax={100} aria-label="Resume score">
+          <div className="h-1.5 overflow-hidden rounded-full bg-surface-subtle" role="progressbar" aria-valuenow={score} aria-valuemin={0} aria-valuemax={100} aria-label={a.resumeScore}>
             <div className={cn('h-full rounded-full transition-[width]', tone.bar)} style={{ width: `${score}%` }} />
           </div>
         </div>
         <div className="max-h-72 overflow-y-auto border-t border-border p-2">
           {warnings.length === 0 ? (
             <p className="flex items-center gap-2 px-2 py-1.5 text-sm text-success">
-              <CheckCircle2Icon className="size-4" aria-hidden /> All ATS checks passed
+              <CheckCircle2Icon className="size-4" aria-hidden /> {a.allPassed}
             </p>
           ) : (
             <ul className="space-y-0.5">
@@ -82,7 +84,7 @@ export default function AtsScore({ resume, compact = false }: { resume: Resume; 
                       onClick={() => jump(w)}
                       className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                     >
-                      <Icon className={cn('mt-0.5 size-4 shrink-0', sev.className)} aria-label={sev.label} />
+                      <Icon className={cn('mt-0.5 size-4 shrink-0', sev.className)} aria-label={a[sev.label]} />
                       <span className="flex-1">
                         <span className="block">{w.message}</span>
                         <span className="block text-xs text-text-tertiary">{w.section}</span>

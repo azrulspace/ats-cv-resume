@@ -1,5 +1,6 @@
 import type { NewSection } from '@/lib/resumes/create';
-import { DEFAULT_SECTIONS, SECTION_LABELS } from '@/types/resume';
+import { DEFAULT_SECTIONS } from '@/types/resume';
+import { sectionTitle, type ResumeLanguage } from '@/lib/i18n/document';
 import type { EntryContent, SectionType } from '@/types/resume';
 import { emptyContent } from '@/lib/sections/registry';
 import type { ExtractedResume } from './schema';
@@ -11,7 +12,7 @@ const c = (v: object) => v as unknown as EntryContent;
  * created (empty ones stay ready to fill in), optional sections only when the file had them.
  * Personal Information is always first.
  */
-export function mapToSections(d: ExtractedResume): NewSection[] {
+export function mapToSections(d: ExtractedResume, lang: ResumeLanguage = 'en'): NewSection[] {
   const entries: Partial<Record<SectionType, EntryContent[]>> = {
     personal_info: [c({ ...d.personal, other_links: [] })],
     summary: [c({ summary: d.summary, highlights: [] })],
@@ -31,7 +32,7 @@ export function mapToSections(d: ExtractedResume): NewSection[] {
 
   const sections: NewSection[] = DEFAULT_SECTIONS.map(def => ({
     section_type: def.type,
-    title: def.title,
+    title: sectionTitle(def.type, lang),
     position: def.position,
     is_visible: def.is_visible,
     entries: entries[def.type] ?? [],
@@ -43,7 +44,7 @@ export function mapToSections(d: ExtractedResume): NewSection[] {
   const optional: SectionType[] = ['certifications', 'awards', 'volunteer', 'leadership', 'publications', 'languages'];
   for (const type of optional) {
     const list = entries[type] ?? [];
-    if (list.length) sections.push({ section_type: type, title: SECTION_LABELS[type], position: sections.length, is_visible: true, entries: list });
+    if (list.length) sections.push({ section_type: type, title: sectionTitle(type, lang), position: sections.length, is_visible: true, entries: list });
   }
   for (const other of d.other_sections) {
     sections.push({

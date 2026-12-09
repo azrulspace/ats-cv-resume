@@ -1,5 +1,8 @@
 import { CheckIcon, GripVerticalIcon, LightbulbIcon, FileTextIcon, ArrowRightIcon, LockIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { Dictionary } from '@/lib/i18n/dictionaries';
+
+type DemoText = Dictionary['landing']['demos'];
 
 /**
  * Product demonstrations built from the real app's vocabulary (labels, steps, formulas),
@@ -33,24 +36,23 @@ export function Dissolve() {
   return <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-background to-transparent" />;
 }
 
-// Same labels as the real import progress list (ImportResume.tsx).
-const IMPORT_STEPS = ['Upload file', 'Check the file', 'Read the text', 'Find your information', 'Create your resume'];
-
-export function ImportDemo() {
+// Same labels as the real import progress list (ImportResume.tsx, importer.steps).
+export function ImportDemo({ t }: { t: DemoText }) {
+  const sec = t.sections;
   return (
     <div className="relative">
-      <DemoWindow title="Import existing resume">
+      <DemoWindow title={t.importTitle}>
         <div className="grid gap-4 p-4 sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:p-6">
           <div className="space-y-3">
             <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2">
               <FileTextIcon className="size-4 text-muted-foreground" />
               <div className="min-w-0">
                 <p className="truncate text-xs font-medium">cv-sample.pdf</p>
-                <p className="font-mono text-[10px] text-muted-foreground">2 pages · 184 KB</p>
+                <p className="font-mono text-[10px] text-muted-foreground">{t.fileMeta}</p>
               </div>
             </div>
             <ol className="space-y-1.5">
-              {IMPORT_STEPS.map((step, i) => {
+              {t.importSteps.map((step, i) => {
                 const done = i < 4;
                 return (
                   <li key={step} className="flex items-center gap-2 text-xs">
@@ -65,13 +67,13 @@ export function ImportDemo() {
           </div>
           <ArrowRightIcon className="mx-auto size-4 rotate-90 text-muted-foreground sm:rotate-0" />
           <div className="space-y-1.5">
-            {[['Personal Information', ''], ['Professional Summary', ''], ['Work Experience', '3'], ['Education', '1'], ['Skills', '2 groups']].map(([name, count]) => (
+            {[[sec.personal, ''], [sec.summary, ''], [sec.experience, '3'], [sec.education, '1'], [sec.skills, t.skillGroups]].map(([name, count]) => (
               <div key={name} className="flex items-center justify-between rounded-md border border-border bg-background px-2.5 py-1.5 text-xs">
                 <span>{name}</span>
                 {count && <span className="font-mono text-[10px] text-muted-foreground">{count}</span>}
               </div>
             ))}
-            <p className="pt-1 text-[11px] text-muted-foreground">Review every section in the editor.</p>
+            <p className="pt-1 text-[11px] text-muted-foreground">{t.reviewNote}</p>
           </div>
         </div>
       </DemoWindow>
@@ -79,13 +81,14 @@ export function ImportDemo() {
   );
 }
 
-export function ReorderDemo() {
+export function ReorderDemo({ t }: { t: DemoText }) {
+  const sec = t.sections;
   return (
     <div className="relative grid gap-4 sm:grid-cols-[0.8fr_1.2fr]">
-      <DemoWindow title="Sections">
+      <DemoWindow title={t.sectionsTitle}>
         <div className="space-y-1 p-3">
-          {['Personal Information', 'Professional Summary', 'Skills', 'Work Experience', 'Education'].map((name, i) => {
-            const lifted = name === 'Skills';
+          {[sec.personal, sec.summary, sec.skills, sec.experience, sec.education].map((name, i) => {
+            const lifted = i === 2;
             return (
               <div
                 key={name}
@@ -101,14 +104,14 @@ export function ReorderDemo() {
           })}
         </div>
       </DemoWindow>
-      <DemoWindow title="Work Experience">
+      <DemoWindow title={sec.experience}>
         <div className="space-y-2 p-3">
           <div className="rounded-lg border border-border">
             <div className="flex items-center gap-2 border-b border-border bg-muted/50 px-2.5 py-1.5 text-xs font-medium">
-              <GripVerticalIcon className="size-3.5 text-muted-foreground" /> Product Designer
+              <GripVerticalIcon className="size-3.5 text-muted-foreground" /> {t.jobTitle}
             </div>
             <div className="space-y-1.5 p-2.5">
-              {['Ran weekly usability tests with the support team.', 'Redesigned the payout flow for small merchants.', 'Documented patterns in the shared component library.'].map((b, i) => (
+              {t.bullets.map((b, i) => (
                 <div key={b} className={cn('flex items-start gap-1.5 rounded-md px-1.5 py-1 text-[11px]', i === 1 && 'bg-card shadow-[0_0_0_1px_var(--blueprint-deep)]')}>
                   <GripVerticalIcon className={cn('mt-px size-3 shrink-0', i === 1 ? 'text-blueprint-deep' : 'text-muted-foreground')} />
                   <span className="text-muted-foreground">•</span>
@@ -118,7 +121,7 @@ export function ReorderDemo() {
             </div>
           </div>
           <div className="flex items-center gap-2 rounded-lg border border-dashed border-border px-2.5 py-1.5 text-xs text-muted-foreground">
-            <GripVerticalIcon className="size-3.5" /> UX Designer
+            <GripVerticalIcon className="size-3.5" /> {t.jobTitle2}
           </div>
         </div>
       </DemoWindow>
@@ -126,30 +129,24 @@ export function ReorderDemo() {
   );
 }
 
-const SUMMARY_PARTS = [
-  ['Professional Identity', 'Product designer'],
-  ['Scope', 'with five years in B2B software'],
-  ['Core Expertise', 'focused on research and design systems'],
-  ['Impact', 'who turns complex workflows into simple tools.'],
-] as const;
 
-export function WritingDemo() {
+export function WritingDemo({ t }: { t: DemoText }) {
   return (
-    <DemoWindow title="Professional Summary">
+    <DemoWindow title={t.sections.summary}>
       <div className="grid gap-4 p-4 sm:grid-cols-[1.1fr_0.9fr] sm:p-5">
         <div>
-          <p className="mb-1.5 text-xs font-medium">Summary</p>
+          <p className="mb-1.5 text-xs font-medium">{t.summaryLabel}</p>
           <p className="rounded-lg border border-border bg-background p-3 text-xs leading-relaxed">
-            {SUMMARY_PARTS.map(([, text], i) => (
+            {t.summaryParts.map((text, i) => (
               <span key={text} className={cn('rounded px-0.5', i % 2 === 0 ? 'bg-blueprint-deep/10' : 'bg-muted')}>{text}{' '}</span>
             ))}
           </p>
-          <p className="mt-2 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">Example · fictional</p>
+          <p className="mt-2 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">{t.example}</p>
         </div>
         <div className="rounded-lg border border-border p-3">
-          <p className="mb-2 flex items-center gap-1.5 text-xs font-medium"><LightbulbIcon className="size-3.5" /> Writing tips</p>
+          <p className="mb-2 flex items-center gap-1.5 text-xs font-medium"><LightbulbIcon className="size-3.5" /> {t.tips}</p>
           <div className="flex flex-wrap items-center gap-1 text-[10px]">
-            {['Identity', 'Scope', 'Expertise', 'Impact', 'Leadership'].map((p, i) => (
+            {t.formula.map((p, i) => (
               <span key={p} className="flex items-center gap-1">
                 {i > 0 && <span className="text-muted-foreground">+</span>}
                 <span className="rounded border border-border bg-background px-1.5 py-0.5">{p}</span>
@@ -157,7 +154,7 @@ export function WritingDemo() {
             ))}
           </div>
           <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-            Work Experience uses P + R + A + Q: Problem, Role, Action, Result. Quantify only with a real number.
+            {t.experienceFormula}
           </p>
         </div>
       </div>
