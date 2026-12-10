@@ -1,6 +1,14 @@
 import { z } from 'zod';
 import { CATEGORY_IDS, computeScores, type CategoryId, type ScoreSummary } from './rubric';
 import familiesJson from '@/lib/salary/data/families.json';
+import { clean, mentionsMoney, normalizeForMatch, numbersIn } from './text';
+import { claimsFutureDate, withoutFutureClaims } from './facts';
+import {
+  StoredExperienceSchema, StoredLengthSchema, StoredSummarySchema, WRITING_CHECKS,
+  type ExperienceAssessment, type LengthAssessment, type SummaryAssessment,
+} from './writing';
+
+export { clean, mentionsMoney, normalizeForMatch, numbersIn };
 
 /**
  * AI response contract for the general resume analysis, and the checks applied to it.
@@ -9,7 +17,14 @@ import familiesJson from '@/lib/salary/data/families.json';
  * grounded in the CV, no invented numbers. Text is rendered as plain text (React escapes it;
  * no HTML or Markdown is interpreted anywhere).
  */
-export const ANALYSIS_SCHEMA_VERSION = 3;
+export const ANALYSIS_SCHEMA_VERSION = 4;
+
+/**
+ * Career levels (v1.4.1). A superset of the salary estimate's experience levels, which gained
+ * `junior` and `manager` for this release (src/lib/salary/estimate.ts SENIORITIES).
+ */
+export const CAREER_LEVELS = ['entry', 'junior', 'mid', 'senior', 'lead', 'manager'] as const;
+export type CareerLevelId = (typeof CAREER_LEVELS)[number];
 
 /** Job families of the salary estimate (v1.3.5); the AI may suggest one, the user confirms it. */
 export const JOB_FAMILY_IDS = familiesJson.families.map(f => f.id) as [string, ...string[]];
@@ -65,6 +80,17 @@ export const AiAnalysisSchema = z.object({
     jobFamily: z.enum(JOB_FAMILY_IDS).nullable(),
   }).nullable(),
   marketPositioning: z.array(z.object({ action: text(), reason: text() })),
+  // v4: the current career level from the resume's evidence (not years alone). Optional so a model
+  // that leaves it out still produces a report; the salary section then asks the user.
+  careerLevel: z.object({
+    level: z.enum(CAREER_LEVELS),
+    confidence: z.enum(['low', 'medium', 'high']),
+    reasoning: text(),
+    evidence: list(),
+    limitations: list(),
+    nextLevel: z.enum(CAREER_LEVELS).nullable(),
+    gaps: list(),
+  }).nullable().optional(),
 });
 export type AiAnalysis = z.infer<typeof AiAnalysisSchema>;
 
@@ -76,7 +102,23 @@ export interface CareerPositioning {
   jobFamily: string | null;
 }
 
-export const REPORT_CHECKS = ['category_missing', 'no_evidence', 'rewrite_removed', 'text_truncated', 'career_no_evidence', 'salary_removed'] as const;
+export interface CareerLevel {
+  level: CareerLevelId;
+  confidence: 'low' | 'medium' | 'high';
+  reasoning: string;
+  /** Quotes found in the resume. */
+  evidence: string[];
+  limitations: string[];
+  nextLevel: CareerLevelId | null;
+  gaps: string[];
+  /** Total experience from the resume's dates, overlapping roles counted once (code). */
+  totalMonths: number | null;
+}
+
+export const REPORT_CHECKS = [
+  'category_missing', 'no_evidence', 'rewrite_removed', 'text_truncated', 'career_no_evidence', 'salary_removed',
+  'level_no_evidence', 'date_claim_removed', ...WRITING_CHECKS,
+] as const;
 export type ReportCheck = (typeof REPORT_CHECKS)[number];
 
 /** A category as saved and shown. */
@@ -108,6 +150,11 @@ export interface AnalysisReport {
   careerPositioning?: CareerPositioning | null;
   /** v2+: "What could strengthen market positioning?" Absent in v1 reports. */
   marketPositioning?: { action: string; reason: string }[];
+  /** v4+: absent in older reports; null when it couldn't be assessed. */
+  summary?: SummaryAssessment | null;
+  experience?: ExperienceAssessment | null;
+  length?: LengthAssessment;
+  careerLevel?: CareerLevel | null;
   /** Notes added by our checks (e.g. a category without evidence), as codes for translation. */
   checks: ReportCheck[];
 }
@@ -133,32 +180,20 @@ export const StoredReportSchema = z.object({
     missingContext: z.array(z.string()), jobFamily: z.string().nullable(),
   }).nullable().optional(),
   marketPositioning: z.array(z.object({ action: z.string(), reason: z.string() })).optional(),
-  checks: z.array(z.enum(REPORT_CHECKS)),
-}) satisfies z.ZodType<AnalysisReport>;
+  summary: StoredSummarySchema.nullable().optional(),
+  experience: StoredExperienceSchema.nullable().optional(),
+  length: StoredLengthSchema.optional(),
+  careerLevel: z.object({
+    level: z.enum(CAREER_LEVELS), confidence: z.enum(['low', 'medium', 'high']), reasoning: z.string(),
+    evidence: z.array(z.string()), limitations: z.array(z.string()), nextLevel: z.enum(CAREER_LEVELS).nullable(),
+    gaps: z.array(z.string()), totalMonths: z.number().nullable(),
+  }).nullable().optional(),
+  // Unknown codes from a newer version are dropped instead of breaking the page.
+  checks: z.array(z.string()).transform(c => c.filter((x): x is ReportCheck => (REPORT_CHECKS as readonly string[]).includes(x))),
+}) satisfies z.ZodType<AnalysisReport, unknown>;
 
-// Control characters (except tab/newline) and zero-width/bidi characters are removed from model text.
-const UNSAFE_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‏‪-‮⁦-⁩]/g;
-
-export function clean(s: string, max: number): string {
-  return s.replace(UNSAFE_CHARS, '').replace(/[ \t]+/g, ' ').trim().slice(0, max);
-}
 const cleanList = (items: string[], maxItems: number, max: number) =>
   items.map(s => clean(s, max)).filter(Boolean).slice(0, maxItems);
-
-/** Lowercase, whitespace-collapsed text for "does this appear in the CV" checks. */
-export function normalizeForMatch(s: string): string {
-  return s.toLowerCase().replace(/[‐-―]/g, '-').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
-}
-
-/** Numbers in a text, ignoring placeholders in square brackets ("[X%]", "[number]"). */
-export function numbersIn(s: string): string[] {
-  return (s.replace(/\[[^\]]*\]/g, ' ').match(/\d+(?:[.,]\d+)?/g) ?? []).map(n => n.replace(',', '.'));
-}
-
-/** Salary or pay figures (the app never shows AI-made compensation numbers; benchmarks come from data). */
-const MONEY = /(?:\b(?:rp|idr|usd|gbp|eur|sgd)\.?\s?\d|[$£€]\s?\d|\d[\d.,]*\s?(?:rupiah|idr|usd|gbp|dollars?|pounds?|euros?)\b)/i;
-const PAY_WORD = /\b(?:salary|salaries|wage|gaji|upah|compensation|kompensasi)\b/i;
-export const mentionsMoney = (s: string) => MONEY.test(s) || (PAY_WORD.test(s) && /\d/.test(s));
 
 /** Evidence quotes must appear in the CV (surrounding quotes and a trailing ellipsis are ignored). */
 function grounded(quote: string, source: string): boolean {
@@ -170,8 +205,25 @@ function grounded(quote: string, source: string): boolean {
  * Turns validated model output into the saved report, and computes the scores in code.
  * `sourceText` is the CV text the model saw (used only for the grounding checks, never stored).
  */
-export function normalizeAnalysis(ai: AiAnalysis, sourceText: string): { report: AnalysisReport; scores: ScoreSummary } {
+export function normalizeAnalysis(
+  ai: AiAnalysis, sourceText: string,
+  opts: { totalMonths?: number | null; /** Dates after today found in code; [] removes the model's "future date" claims. */ futureDates?: string[] } = {},
+): { report: AnalysisReport; scores: ScoreSummary } {
   const checks = new Set<AnalysisReport['checks'][number]>();
+  // No date is after today (checked in code): drop the model's claims that one is.
+  const noFuture = opts.futureDates !== undefined && opts.futureDates.length === 0;
+  const dropClaims = (items: string[]) => {
+    if (!noFuture) return items;
+    const kept = items.filter(i => !claimsFutureDate(i));
+    if (kept.length < items.length) checks.add('date_claim_removed');
+    return kept;
+  };
+  const dropSentences = (s: string) => {
+    if (!noFuture) return s;
+    const kept = withoutFutureClaims(s);
+    if (kept !== s.trim()) checks.add('date_claim_removed');
+    return kept;
+  };
   const source = normalizeForMatch(sourceText);
   const sourceNumbers = new Set(numbersIn(sourceText));
 
@@ -182,7 +234,7 @@ export function normalizeAnalysis(ai: AiAnalysis, sourceText: string): { report:
       return { id, assessable: false, score: null, confidence: 'low', rationale: '', evidence: [], strengths: [], issues: [], recommendations: [], limitations: '' };
     }
     const evidence = cleanList(c.evidence, 5, 300);
-    const rationale = clean(c.rationale, 800);
+    const rationale = dropSentences(clean(c.rationale, 800));
     let assessable = c.assessable && c.score !== null;
     // A score needs evidence and a rationale; otherwise the category is shown as not assessable.
     if (assessable && (evidence.length === 0 || !rationale)) {
@@ -197,8 +249,8 @@ export function normalizeAnalysis(ai: AiAnalysis, sourceText: string): { report:
       rationale,
       evidence,
       strengths: cleanList(c.strengths, 5, 300),
-      issues: cleanList(c.issues, 6, 300),
-      recommendations: cleanList(c.recommendations, 6, 300),
+      issues: dropClaims(cleanList(c.issues, 6, 300)),
+      recommendations: dropClaims(cleanList(c.recommendations, 6, 300)),
       limitations: clean(c.limitations, 400),
     };
   });
@@ -207,6 +259,7 @@ export function normalizeAnalysis(ai: AiAnalysis, sourceText: string): { report:
   const rewrites = ai.rewrites.flatMap(r => {
     const original = clean(r.original, 600);
     const suggestion = clean(r.suggestion, 800);
+    if (noFuture && (claimsFutureDate(suggestion) || claimsFutureDate(r.note))) { checks.add('date_claim_removed'); return []; }
     const grounded = original.length >= 8 && source.includes(normalizeForMatch(original));
     const inventsNumbers = numbersIn(suggestion).some(n => !sourceNumbers.has(n));
     if (!grounded || inventsNumbers || !suggestion) {
@@ -248,12 +301,34 @@ export function normalizeAnalysis(ai: AiAnalysis, sourceText: string): { report:
     })
     .slice(0, 5);
 
+  // Career level: kept only with at least one quote from the resume; never with pay figures.
+  let careerLevel: CareerLevel | null = null;
+  if (ai.careerLevel) {
+    const cl = ai.careerLevel;
+    const evidence = cleanList(cl.evidence, 4, 300).filter(e => grounded(e, source));
+    const reasoning = clean(cl.reasoning, 600);
+    if (evidence.length === 0 || !reasoning || mentionsMoney(reasoning)) {
+      checks.add('level_no_evidence');
+    } else {
+      careerLevel = {
+        level: cl.level,
+        confidence: cl.confidence,
+        reasoning,
+        evidence,
+        limitations: cleanList(cl.limitations, 4, 300).filter(l => !mentionsMoney(l)),
+        nextLevel: cl.nextLevel && cl.nextLevel !== cl.level ? cl.nextLevel : null,
+        gaps: cleanList(cl.gaps, 4, 250).filter(g => !mentionsMoney(g)),
+        totalMonths: opts.totalMonths ?? null,
+      };
+    }
+  }
+
   const report: AnalysisReport = {
     schemaVersion: ANALYSIS_SCHEMA_VERSION,
-    overview: clean(ai.overview, 1200),
+    overview: dropSentences(clean(ai.overview, 1200)),
     categories,
     strengths: cleanList(ai.strengths, 8, 300),
-    weaknesses: cleanList(ai.weaknesses, 8, 300),
+    weaknesses: dropClaims(cleanList(ai.weaknesses, 8, 300)),
     rewrites,
     actionPlan: ai.actionPlan
       .map(a => {
@@ -268,11 +343,19 @@ export function normalizeAnalysis(ai: AiAnalysis, sourceText: string): { report:
         };
       })
       .filter(a => a.action)
+      .filter(a => {
+        if (noFuture && (claimsFutureDate(a.action) || claimsFutureDate(a.suggestion ?? ''))) { checks.add('date_claim_removed'); return false; }
+        return true;
+      })
       .sort((a, b) => ['high', 'medium', 'low'].indexOf(a.priority) - ['high', 'medium', 'low'].indexOf(b.priority))
       .slice(0, 10),
     limitations: cleanList(ai.limitations, 5, 400),
     careerPositioning,
-    marketPositioning,
+    marketPositioning: marketPositioning.filter(m => {
+      if (noFuture && claimsFutureDate(`${m.action} ${m.reason}`)) { checks.add('date_claim_removed'); return false; }
+      return true;
+    }),
+    careerLevel,
     checks: [...checks],
   };
 

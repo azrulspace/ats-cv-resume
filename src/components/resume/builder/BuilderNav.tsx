@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
-import { ArrowLeftIcon, ChevronDownIcon, DownloadIcon, EyeIcon, FileTextIcon, PencilIcon, SlidersHorizontalIcon } from 'lucide-react';
+import { ArrowLeftIcon, ChevronDownIcon, DownloadIcon, EyeIcon, FileTextIcon, GaugeIcon, PencilIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import AtsScore from './AtsScore';
 import type { Resume, PageSize } from '@/types/resume';
@@ -33,6 +33,8 @@ interface BuilderNavProps {
   compact?: boolean;
   /** Narrow desktop (768-1280 px): show or hide the preview column. */
   previewToggle?: { open: boolean; onToggle: () => void };
+  /** v1.4.1: open or close the analysis report panel; `score` is the latest report's overall score. */
+  analysisToggle?: { open: boolean; onToggle: () => void; score: number | null };
 }
 
 /**
@@ -41,7 +43,7 @@ interface BuilderNavProps {
  * The theme switch is here too (an icon), so it can be changed without leaving the editor.
  * Leaving a resume that is still completely empty asks first, and discards it if confirmed.
  */
-export default function BuilderNav({ resume, compact = false, previewToggle }: BuilderNavProps) {
+export default function BuilderNav({ resume, compact = false, previewToggle, analysisToggle }: BuilderNavProps) {
   const { updateResumeTitle, updatePageSize, updateResumeFont, updateResumeLanguage } = useResumeStore();
   const { t } = useI18n();
   const e = t.editor;
@@ -101,6 +103,22 @@ export default function BuilderNav({ resume, compact = false, previewToggle }: B
 
       <div className="ml-auto flex items-center gap-1.5 md:gap-2">
         <AtsScore resume={resume} compact={compact} />
+
+        {analysisToggle && (
+          <Button
+            variant="ghost"
+            size={compact ? 'icon' : 'sm'}
+            onClick={analysisToggle.onToggle}
+            aria-pressed={analysisToggle.open}
+            aria-label={compact ? t.improve.panel.button : undefined}
+            className={cn(!compact && 'gap-1.5')}
+            data-testid="analysis-panel-toggle"
+          >
+            <GaugeIcon className="size-3.5" aria-hidden />
+            {!compact && t.improve.panel.button}
+            {!compact && analysisToggle.score !== null && <span className="rounded bg-muted px-1 text-xs tabular-nums">{analysisToggle.score}</span>}
+          </Button>
+        )}
 
         {previewToggle && (
           <Button

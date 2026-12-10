@@ -7,6 +7,7 @@ import { useAutosave } from '@/hooks/useAutosave';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import ImportReviewBanner, { type ImportReview } from './ImportReviewBanner';
 import BuilderNav from './BuilderNav';
+import AnalysisPanel, { type BuilderAnalysis } from './AnalysisPanel';
 import SectionSidebar from './SectionSidebar';
 import EditorPanel from './EditorPanel';
 import ResumePreview from '@/components/resume/preview/ResumePreview';
@@ -21,9 +22,11 @@ interface ResumeBuilderProps {
   importReview?: ImportReview | null;
   /** Opens this section first (`?section=experience`, used by analysis report links). */
   initialSectionType?: string | null;
+  /** v1.4.1: latest analysis report of this resume, for the report panel. */
+  analysis?: BuilderAnalysis;
 }
 
-export default function ResumeBuilder({ initialResume, importReview, initialSectionType }: ResumeBuilderProps) {
+export default function ResumeBuilder({ initialResume, importReview, initialSectionType, analysis }: ResumeBuilderProps) {
   const { t } = useI18n();
   const { resume, activeSectionId, setResume, setActiveSectionId } = useResumeStore();
   // One layout at a time (finding F19): two mounted editors meant duplicate ids and inputs.
@@ -31,6 +34,7 @@ export default function ResumeBuilder({ initialResume, importReview, initialSect
   // Below 1280 px the preview is hidden behind a "Preview" toggle so the form keeps its width.
   const isWide = useMediaQuery('(min-width: 1280px)');
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [analysisOpen, setAnalysisOpen] = useState(analysis?.openOnLoad ?? false);
   const showPreview = isWide || previewOpen;
 
   useEffect(() => {
@@ -62,7 +66,9 @@ export default function ResumeBuilder({ initialResume, importReview, initialSect
         resume={resume}
         compact={!isDesktop}
         previewToggle={isDesktop && !isWide ? { open: previewOpen, onToggle: () => setPreviewOpen(v => !v) } : undefined}
+        analysisToggle={analysis ? { open: analysisOpen, onToggle: () => setAnalysisOpen(v => !v), score: analysis.latest?.overallScore ?? null } : undefined}
       />
+      {analysis && <AnalysisPanel resume={resume} analysis={analysis} open={analysisOpen} onOpenChange={setAnalysisOpen} />}
       {importReview && <ImportReviewBanner review={importReview} />}
       {isDesktop ? (
         // Desktop columns: sections ~15 % (192-256 px), editor takes the rest (~45 %), preview 40 %.

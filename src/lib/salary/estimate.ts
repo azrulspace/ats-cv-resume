@@ -1,4 +1,4 @@
-import { ASHE, BLS, BPS, FAMILIES, FX, findFamily, type Currency, type FxSnapshot, type JobFamily, type PercentileSourceData } from './benchmarks';
+import { ASHE, BLS, BPS, DOSM, FAMILIES, FX, MOM, findFamily, type Currency, type FxSnapshot, type JobFamily, type PercentileSourceData } from './benchmarks';
 
 /**
  * Salary estimates from curated official benchmarks. Pure, deterministic code: no AI, no network.
@@ -6,20 +6,26 @@ import { ASHE, BLS, BPS, FAMILIES, FX, findFamily, type Currency, type FxSnapsho
  * `insufficient_data` with the reason. Text is produced by the UI from the codes returned here.
  */
 
-export const SENIORITIES = ['entry', 'mid', 'senior', 'lead'] as const;
+/** Experience levels (v1.4.1 added junior and manager, the career levels the analysis infers). */
+export const SENIORITIES = ['entry', 'junior', 'mid', 'senior', 'lead', 'manager'] as const;
 export type Seniority = (typeof SENIORITIES)[number];
 export const EMPLOYMENT_TYPES = ['employee', 'contractor'] as const;
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
 export const ARRANGEMENTS = ['relocate', 'remote'] as const;
 export type Arrangement = (typeof ARRANGEMENTS)[number];
 
-/** Local market: Indonesia is covered (BPS); any other country is shown as insufficient data. */
-export const LOCAL_COUNTRIES = ['ID', 'OTHER'] as const;
+/**
+ * Local market: Indonesia (BPS, by province), and since v1.4.1 Malaysia (DOSM) and Singapore (MOM)
+ * for people who live there; any other country is shown as insufficient data.
+ */
+export const LOCAL_COUNTRIES = ['ID', 'MY', 'SG', 'OTHER'] as const;
 export type LocalCountry = (typeof LOCAL_COUNTRIES)[number];
-/** International targets offered. Only US (BLS) and GB (ONS) have benchmarks today. */
+/** International targets offered. US (BLS), GB (ONS), SG (MOM) and MY (DOSM) have benchmarks; the rest show insufficient data. */
 export const TARGET_COUNTRIES = ['US', 'GB', 'SG', 'AU', 'MY', 'JP', 'DE', 'NL', 'CA', 'AE'] as const;
 export type TargetCountry = (typeof TARGET_COUNTRIES)[number];
-export const SUPPORTED_TARGETS: readonly TargetCountry[] = ['US', 'GB'];
+export const SUPPORTED_TARGETS: readonly TargetCountry[] = ['US', 'GB', 'SG', 'MY'];
+/** Countries with a benchmark (local or international). */
+export type BenchmarkCountry = 'ID' | 'US' | 'GB' | 'SG' | 'MY';
 
 /** Province code for "all of Indonesia" in the BPS table. */
 export const ALL_INDONESIA = '9999';
@@ -31,12 +37,12 @@ export const INDUSTRIES = Object.keys(BPS.sector.values).filter(k => k !== 'all'
 export const BPS_GROUPS = ['744', '745', '746', '747', '748', '749', '750'] as const;
 
 /** Months after the reference date at which a benchmark counts as stale (sources publish yearly or twice a year). */
-export const STALE_AFTER_MONTHS = { bps: 18, bls: 30, ashe: 30 } as const;
+export const STALE_AFTER_MONTHS = { bps: 18, bls: 30, ashe: 30, mom: 24, dosm: 30 } as const;
 /** Days after which the exchange-rate snapshot counts as stale. */
 export const FX_STALE_AFTER_DAYS = 14;
 
 export interface SourceRef {
-  id: 'bps' | 'bls' | 'ashe';
+  id: 'bps' | 'bls' | 'ashe' | 'mom' | 'dosm';
   name: string;
   url: string;
   licence: string;
@@ -57,7 +63,13 @@ export type Caveat =
   | 'national_only'      // no regional split
   | 'remote_not_covered' // pay of people working in that country, not remote hires
   | 'percentiles_suppressed' // some percentiles not published (sample quality)
-  | 'employer_factors';  // employer location, tax, benefits and contract type change pay
+  | 'employer_factors'   // employer location, tax, benefits and contract type change pay
+  | 'sg_coverage'        // MOM: full-time residents in private establishments with 25+ employees
+  | 'excludes_bonus'     // MOM: monthly gross wage excludes bonuses and employer CPF
+  | 'annual_estimate'    // annual figure is the monthly figure × 12 (bonuses not included)
+  | 'major_group'        // DOSM: one of nine broad occupation groups, not the specific role
+  | 'citizens_only'      // DOSM: Malaysian citizens only
+  | 'basis_unspecified'; // DOSM: the table doesn't say gross or net
 
 export type InsufficientReason =
   | 'no_role'
@@ -85,16 +97,20 @@ export type Estimate =
   | {
       status: 'available';
       market: 'local' | 'international';
-      country: 'ID' | 'US' | 'GB';
+      country: BenchmarkCountry;
       geography: { kind: 'province' | 'national'; name: string };
-      occupation: { code: string; title: string; system: 'BPS' | 'SOC 2018' | 'SOC 2020' };
+      occupation: { code: string; title: string; system: 'BPS' | 'SOC 2018' | 'SOC 2020' | 'MOM' | 'MASCO 2020' };
       currency: Currency;
       payPeriod: 'monthly' | 'annual';
-      basis: 'net' | 'gross';
+      basis: 'net' | 'gross' | 'unspecified';
       statistic: 'mean' | 'percentiles';
       values: Percentiles | { mean: number };
       /** Monthly equivalent of an annual figure (÷ 12), same currency. */
       monthly?: Percentiles;
+      /** Annual equivalent of a monthly figure (× 12, no bonuses), same currency. */
+      annual?: Percentiles;
+      /** DOSM: the published mean beside the median. */
+      mean?: number;
       conversion: Conversion | null;
       /** Indonesia only: average across all occupations in the chosen industry (national). */
       industry?: { key: string; mean: number; source: SourceRef };
@@ -111,7 +127,7 @@ const monthsBetween = (from: string, now: Date) => {
 const daysBetween = (from: string, now: Date) => Math.floor((now.getTime() - new Date(`${from}T00:00:00Z`).getTime()) / 86_400_000);
 
 export function sourceRef(id: SourceRef['id'], now: Date): SourceRef {
-  const s = id === 'bls' ? BLS : id === 'ashe' ? ASHE : BPS.occupation;
+  const s = id === 'bls' ? BLS : id === 'ashe' ? ASHE : id === 'mom' ? MOM : id === 'dosm' ? DOSM : BPS.occupation;
   return {
     id, name: s.source, url: s.url, licence: s.licence, period: s.period, referenceDate: s.referenceDate,
     retrievedAt: s.retrievedAt, population: s.population, stale: monthsBetween(s.referenceDate, now) > STALE_AFTER_MONTHS[id],
@@ -156,6 +172,11 @@ export function localEstimate(input: LocalInput, now = new Date(), fx: FxSnapsho
   const family = findFamily(input.familyId);
   const group = !family && input.groupCode && BPS.occupation.groups[input.groupCode] ? input.groupCode : null;
   if (!family && !group) return { status: 'insufficient_data', market, reason: 'no_role' };
+  // Living and working in Singapore or Malaysia: the same national benchmark as the international view.
+  if (input.country === 'SG' || input.country === 'MY') {
+    if (!family) return { status: 'insufficient_data', market, reason: 'group_only' };
+    return asiaEstimate(family, input.country, 'relocate', input.employment, market, now, fx);
+  }
   if (input.country !== 'ID') return { status: 'insufficient_data', market, reason: 'unsupported_country' };
   const source = sourceRef('bps', now);
   if (input.employment === 'contractor') return { status: 'insufficient_data', market, reason: 'contractor_not_covered', source };
@@ -197,6 +218,7 @@ export function internationalEstimate(input: InternationalInput, now = new Date(
   const market = 'international';
   const family = findFamily(input.familyId);
   if (!family) return { status: 'insufficient_data', market, reason: input.groupCode ? 'group_only' : 'no_role' };
+  if (input.country === 'SG' || input.country === 'MY') return asiaEstimate(family, input.country, input.arrangement, input.employment, market, now, fx);
   if (input.country !== 'US' && input.country !== 'GB') return { status: 'insufficient_data', market, reason: 'unsupported_country' };
 
   const id = input.country === 'US' ? 'bls' : 'ashe';
@@ -223,6 +245,60 @@ export function internationalEstimate(input: InternationalInput, now = new Date(
     conversion: conversion(values, data.currency, now, fx),
     confidence: values.p25 !== null && values.p75 !== null ? 'medium' : 'low',
     caveats,
+    source,
+  };
+}
+
+/**
+ * Singapore (MOM, monthly gross percentiles by occupation) and Malaysia (DOSM, monthly median and
+ * mean by major group). Each number belongs to the chosen country only: a missing value is
+ * insufficient data, never another country's figure.
+ */
+function asiaEstimate(
+  family: JobFamily, country: 'SG' | 'MY', arrangement: Arrangement, employment: EmploymentType,
+  market: 'local' | 'international', now: Date, fx: FxSnapshot,
+): Estimate {
+  const id = country === 'SG' ? 'mom' : 'dosm';
+  const source = sourceRef(id, now);
+  if (employment === 'contractor') return { status: 'insufficient_data', market, reason: 'contractor_not_covered', source };
+  const remote: Caveat[] = market === 'international' && arrangement === 'remote' ? ['remote_not_covered'] : [];
+  const yearly = (p: Percentiles) => mapPercentiles(p, n => n * 12);
+
+  if (country === 'SG') {
+    const code = family.sg;
+    if (!code) return { status: 'insufficient_data', market, reason: 'no_occupation_match', source };
+    const occ = MOM.occupations[code];
+    if (!occ || occ.median == null) return { status: 'insufficient_data', market, reason: 'not_published', source };
+    const values: Percentiles = { p10: null, p25: occ.p25 ?? null, median: occ.median, p75: occ.p75 ?? null, p90: null };
+    const annual = yearly(values);
+    return {
+      status: 'available', market, country: 'SG',
+      geography: { kind: 'national', name: MOM.geography },
+      occupation: { code, title: occ.title, system: 'MOM' },
+      currency: 'SGD', payPeriod: 'monthly', basis: 'gross', statistic: 'percentiles',
+      values, annual,
+      conversion: conversion(annual, 'SGD', now, fx),
+      confidence: values.p25 !== null && values.p75 !== null ? 'medium' : 'low',
+      caveats: [...remote, 'all_seniority', 'gross_pay', 'excludes_bonus', 'annual_estimate', 'sg_coverage', 'national_only', 'employer_factors'],
+      source,
+    };
+  }
+
+  const group = family.my;
+  if (!group) return { status: 'insufficient_data', market, reason: 'no_occupation_match', source };
+  const v = DOSM.values[group];
+  if (!v) return { status: 'insufficient_data', market, reason: 'not_published', source };
+  const values: Percentiles = { p10: null, p25: null, median: v.median, p75: null, p90: null };
+  const annual = yearly(values);
+  return {
+    status: 'available', market, country: 'MY',
+    geography: { kind: 'national', name: DOSM.geography },
+    occupation: { code: group, title: group, system: 'MASCO 2020' },
+    currency: 'MYR', payPeriod: 'monthly', basis: 'unspecified', statistic: 'percentiles',
+    values, annual, mean: v.mean,
+    conversion: conversion(annual, 'MYR', now, fx),
+    confidence: 'low',
+    caveats: [...remote, 'major_group', 'all_seniority', 'basis_unspecified', 'citizens_only', 'annual_estimate', 'national_only', 'employer_factors'],
     source,
   };
 }

@@ -5,7 +5,9 @@
 >
 > All E, S and SQL tests run against **staging** (Vercel Preview or localhost), never production. Production checks are read-only.
 
-## Automated suites (last full run 2026-12-09, 1.4.0: 233 unit; browser 55 tests)
+## Automated suites (last full run 2026-12-10, 1.4.1: 301 unit; browser 56 passed, 2 skipped)
+
+1.4.1 run on 2026-12-10: `npm test` 301/301 (26 files) · lint 0 problems, typecheck, build ✅ (no key name, SDK, Gemini endpoint or prompt text in `.next/static`) · `npm run test:e2e` on staging 55 passed, 1 failed, 2 skipped (live AI); the failure was the salary test reopening an already-open details panel (test fixed; rerun ✅) · live eval (`analysis-ai.eval.test.ts`, synthetic CVs) 5/5 ✅ after fixing one real defect it found (future-date claims, IMP14) · live end to end on staging (`E2E_AI=1`, AN17 with the 1.4.1 sections) ✅ 23 s · final full run: lint, typecheck, 301 unit, build, browser 56 passed / 2 skipped ✅. Migration `20261212000000_v1_4_1_analysis_versions.sql` applied on staging by the owner on 2026-12-10 (new columns confirmed by a read-only query). Pre-merge rerun the same day: lint, typecheck, 301 unit, build ✅; browser 47 passed, plus the 4 analysis tests after making one tolerate a used-up monthly quota. The import file could not be rerun (test user at the 10 imports/hour limit); it passed that morning on identical app code.
 
 1.4.0 run on 2026-12-09: see the release regression matrix below.
 
@@ -309,6 +311,27 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 | HX5 | Dated one-line job in the header | Imported as experience, not as the professional title | U | ✅ |
 | HX6 | Two-column CV read as text | Jobs from both columns | Eval | ⛔ rule-based reader can't do it; needs AI (AI8) |
 
+## Resume improvement workflow (1.4.1)
+
+| ID | Scenario | Expected | Level | Status |
+|---|---|---|---|---|
+| IMP1 **P0** | Builder standards are the source | Summary limits (2–4 sentences, 40–90 words, no character limit) and bullet rules (200 characters, 3–5 per role) live in `src/lib/writing/standards.ts` and are used by the summary meter, the ATS check and the analysis; the writing prompt contains every Writing tips formula step, hint, do and don't | U | ✅ `analysis-v141.test.ts` |
+| IMP2 **P0** | Summary: five criteria | All five in order; present / partial / missing / not applicable; omitted → not assessed; "present" without a quote found in the resume → missing; leadership never invented | U | ✅ |
+| IMP3 **P0** | Summary counts and suggestion | Words, sentences, characters computed in code against the Builder range; suggestion with new numbers or pay removed; "I/my" flagged; an uploaded summary used only if found in the file | U · C | ✅ |
+| IMP4 **P0** | Experience and PRAQ | Entries and bullets not found in the resume removed; PRAQ parts per bullet; rewrites that add numbers removed (placeholders allowed); dates, durations, bullet counts and long bullets from code; "consider removing" only as a suggestion | U · C | ✅ |
+| IMP5 | Resume length | PDF pages from the file; DOCX pages from Word's saved metadata; builder preview pages; guideline 1–2 / 3 / 4–5 / longer; academic and executive by context; unknown when not measured | U · C | ✅ |
+| IMP6 **P0** | Career level | Kept only with quotes from the resume; pay text removed; next level equal to the level cleared; a model answer without it still makes a report; years from dates with overlaps merged | U · C | ✅ |
+| IMP7 **P0** | Two parallel calls, one charge | Main and writing calls each run once; one quota use with both calls' tokens; a failed writing call keeps the rest of the report (`writing_unavailable`); a failed main call charges nothing | U | ✅ |
+| IMP8 **P0** | Real progress | Stages streamed as NDJSON; each step starts before it ends; library step only when saving; chunk splits, error codes, lost connection and plain JSON errors handled in the browser; double submission blocked | U · C | ✅ |
+| IMP9 **P0** | Report version and outdated reports | Fingerprint of the analyzed text and the resume's `updated_at` saved (never the text); report current → outdated after an edit; older reports fall back to the edit time; uploads without a resume unknown; history keeps every report; database without the 1.4.1 columns still saves | U · C · E | ✅ unit and component · ⏳ outdated badge on staging: owner test |
+| IMP10 **P0** | Upload saved to the library | Save creates one resume (no file kept) and links the report; the same text saved again reuses it; not saving keeps nothing; a failure after saving returns the saved resume id | U | ✅ |
+| IMP11 | Analysis page | Library list with last analysis and outdated note; selection details; upload needs an explicit save choice; Indonesian | C · E | ✅ `analysis-workflow-ui.test.tsx`, `analysis.spec.ts` |
+| IMP12 **P0** | Builder panel | Opens from the report (`?panel=analysis`) and the header button, closes without leaving the editor; current → outdated while editing; Apply only after confirmation, Undo restores; text no longer in the resume can't be applied; analyze from the builder needs consent | C · E | ✅ |
+| IMP13 | Report page | Summary, length, experience and career level sections with Builder labels; outdated banner and Analyze the latest version; history; old reports explain missing sections; salary starts from inferred role and level; Indonesian; PDF includes the new sections | C · E | ✅ |
+| IMP14 **P0** | Dates checked in code | Dates after today found in code and passed to the model; when none, "future date" and "date typo" remarks removed everywhere (`date_claim_removed`); a real future date keeps the remark | U · Eval | ✅ (live: the recent-dates CV failed before the fix, passes after) |
+| IMP15 **P0** | Singapore and Malaysia salaries | MOM monthly gross percentiles and DOSM median/mean with metadata; every mapped occupation exists; yearly ×12 without bonuses; IDR conversion with the dated ECB rate; local card covers living there; uncovered countries insufficient with no number; each country its own currency and source | U · C · E | ✅ `salary.test.ts`, `salary-insights.test.tsx`, `salary.spec.ts` |
+| IMP16 | Live writing quality | Gemini accepts the writing schema; five criteria; no invented numbers survive; suggested summary within range when facts allow | Eval | ✅ 2026-12-10 (en 42 words within range; id 36 words, thin CV, flagged honestly) |
+
 ## Release regression matrix (1.4.0)
 
 The 1.4.0 checklist (owner package, doc 08 §1) mapped to the tests that cover it.
@@ -356,7 +379,7 @@ The 1.4.0 checklist (owner package, doc 08 §1) mapped to the tests that cover i
 | SAL11 | Old reports | Reports saved before 1.3.5 (schema 1) load and say "Run a new analysis" for career guidance | U · C · E | ✅ unit and component · ⏳ e2e skipped until the 1.3.4 migration is on staging |
 | SAL12 | Report page | Local, international, career and market sections in this order; guidance labelled "not a prediction"; AI job family pre-selects the role | C | ✅ `analysis-report-view.test.tsx` |
 | SAL13 | Salary cards | Numbers, sources and links, conversion, caveats; English and Indonesian | C | ✅ `salary-insights.test.tsx` |
-| SAL14 | Salary page on staging | Nav link, role choice, BPS / BLS / ONS sources, Singapore → insufficient data, province change, no sideways scroll at 1440 and 375 px; signed-out visit redirects | E | ✅ 2026-12-09 |
+| SAL14 | Salary page on staging | Nav link, role choice, BPS / BLS / ONS / MOM sources, Singapore and Malaysia show figures (1.4.1), Australia → insufficient data with the covered countries, province change, no sideways scroll at 1440 and 375 px; signed-out visit redirects | E | ✅ 2026-12-10 |
 | SAL15 | Live career guidance quality | Grounded, non-guaranteeing guidance on the synthetic corpus | Eval | ✅ 2026-12-09 (job family matched on the corpus) |
 | SAL16 | Role search and roles not listed | Typing matches role names and keywords in both languages ("ux" → UI/UX or product designer); occupation groups are always offered; a group gives the Indonesian estimate and "needs a listed role" abroad; UI/UX designer has US (BLS 15-1255) and UK (2141) data | U, C | ✅ `salary.test.ts`, `salary-insights.test.tsx` |
 

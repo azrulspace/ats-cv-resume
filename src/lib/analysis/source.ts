@@ -1,16 +1,18 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database';
-import type {
-  AwardContent, CertificationContent, CustomEntryContent, EducationContent, ExperienceContent, LanguageContent,
-  LeadershipContent, PersonalInfoContent, ProjectContent, PublicationContent, ReferenceContent, SectionType,
-  SkillsContent, SummaryContent, VolunteerContent,
-} from '@/types/resume';
-import { formatDateRange } from '@/lib/resumeHelpers';
-import { degreeLine, toResumeLanguage, valueLabel, type ResumeLanguage } from '@/lib/i18n/document';
+import { toResumeLanguage } from '@/lib/i18n/document';
 import { BUCKET, MAX_FILE_BYTES, sniffType, type ImportFileType } from '@/lib/import/limits';
 import { parseDocx, parsePdf } from '@/lib/import/parsers';
 import { AnalysisError } from './errors';
+import { heuristicExtract } from '@/lib/import/heuristic';
+import { groundExtraction, normalizeExtraction } from '@/lib/import/normalize';
+import type { ExtractedResume } from '@/lib/import/schema';
+import type { ExperienceContent, SummaryContent } from '@/types/resume';
+import { resumeToText, type TextSection } from './resumeText';
+import type { ExperienceInput, PageSource } from './facts';
+
+export { entryText } from './resumeText';
 
 type Db = SupabaseClient<Database>;
 
@@ -19,86 +21,19 @@ export interface SourceText {
   label: string;
   kind: 'ordalincv' | 'pdf' | 'docx';
   pageCount?: number;
+  /** Where pageCount came from: the PDF itself, Word's saved metadata, or the builder's live preview. */
+  pageSource?: PageSource;
   resumeId: string | null;
+  /** The resume's last change at the time of the analysis (Ordalincv resumes only). */
+  resumeUpdatedAt?: string;
+  /** Structure for the deterministic facts: the builder's own entries, or the rule-based reader for files. */
+  summary: string | null;
+  experience: ExperienceInput[];
+  /** Files only: the rule-based reading, reused when the user saves the file to the Resume Library. */
+  extraction?: ExtractedResume;
 }
 
-const join = (parts: (string | undefined | null)[], sep = ' · ') => parts.map(p => (p ?? '').trim()).filter(Boolean).join(sep);
-const bullets = (items: string[] | undefined) => (items ?? []).map(s => s.trim()).filter(Boolean).map(s => `- ${s}`);
-
-/** One entry as readable lines, in the order the resume shows it. */
-export function entryText(type: SectionType, content: unknown, lang: ResumeLanguage): string[] {
-  const range = (c: { start_month?: string; start_year?: string; end_month?: string; end_year?: string; is_current?: boolean }) =>
-    formatDateRange(c.start_month ?? '', c.start_year ?? '', c.end_month ?? '', c.end_year ?? '', !!c.is_current, lang);
-  switch (type) {
-    case 'personal_info': {
-      const c = content as PersonalInfoContent;
-      return [
-        c.full_name, c.professional_title,
-        join([c.email, c.phone, join([c.city, c.country], ', ')]),
-        join([c.linkedin_url, c.portfolio_url, c.github_url, ...(c.other_links ?? []).map(l => join([l.label, l.url], ': '))]),
-      ].filter(Boolean);
-    }
-    case 'summary': {
-      const c = content as SummaryContent;
-      return [c.summary, ...bullets(c.highlights)].filter(Boolean);
-    }
-    case 'experience': {
-      const c = content as ExperienceContent;
-      return [join([c.job_title, c.company, valueLabel(c.employment_type, lang), c.location, range(c)], ' | '), ...bullets(c.bullets)].filter(Boolean);
-    }
-    case 'education': {
-      const c = content as EducationContent;
-      return [
-        join([c.institution, degreeLine(c.degree, c.field, lang), c.location, join([c.start_year, c.end_year], ' – ')], ' | '),
-        c.gpa ? `GPA: ${c.gpa}` : '', ...bullets(c.achievements), c.details,
-      ].filter(Boolean);
-    }
-    case 'projects': {
-      const c = content as ProjectContent;
-      return [join([c.name, c.role, c.client, range(c)], ' | '), c.description, ...bullets(c.contributions), (c.technologies ?? []).join(', '), c.url].filter(Boolean);
-    }
-    case 'skills': {
-      const c = content as SkillsContent;
-      return (c.categories ?? []).map(cat => join([cat.name, (cat.skills ?? []).join(', ')], ': ')).filter(Boolean);
-    }
-    case 'certifications': {
-      const c = content as CertificationContent;
-      return [join([c.name, c.issuer, join([c.issue_month, c.issue_year], ' '), c.credential_id], ' | ')].filter(Boolean);
-    }
-    case 'awards': {
-      const c = content as AwardContent;
-      return [join([c.name, c.issuer, c.date], ' | '), c.description].filter(Boolean);
-    }
-    case 'volunteer': {
-      const c = content as VolunteerContent;
-      return [join([c.role, c.organization, c.location, range(c)], ' | '), ...bullets(c.bullets)].filter(Boolean);
-    }
-    case 'leadership': {
-      const c = content as LeadershipContent;
-      return [join([c.position, c.organization, range({ ...c, is_current: false })], ' | '), c.description].filter(Boolean);
-    }
-    case 'publications': {
-      const c = content as PublicationContent;
-      return [join([c.title, c.publisher, c.date], ' | '), c.description].filter(Boolean);
-    }
-    case 'languages': {
-      const c = content as LanguageContent;
-      return [join([c.language, valueLabel(c.proficiency, lang)], ': ')].filter(Boolean);
-    }
-    case 'references': {
-      const c = content as ReferenceContent;
-      return [join([c.full_name, c.position, c.organization, c.relationship], ' | ')].filter(Boolean);
-    }
-    case 'custom': {
-      const c = content as CustomEntryContent;
-      return [join([c.heading, c.subheading, c.date_range], ' | '), c.description].filter(Boolean);
-    }
-    default:
-      return [];
-  }
-}
-
-/** The user's own resume (RLS: another user's resume is simply not found), as plain text. */
+/** The user's own resume (RLS: another user's resume is simply not found), as plain text plus its structure. */
 export async function resumeSource(db: Db, resumeId: string): Promise<SourceText> {
   const { data: resume } = await db.from('resumes').select('*').eq('id', resumeId).maybeSingle();
   if (!resume) throw new AnalysisError('not_found');
@@ -108,15 +43,21 @@ export async function resumeSource(db: Db, resumeId: string): Promise<SourceText
     .eq('resume_id', resumeId)
     .order('position');
   const lang = toResumeLanguage((resume as { language?: string }).language);
-  const blocks = (sections ?? [])
-    .filter(s => s.is_visible)
-    .map(s => {
-      const entries = [...(s.resume_entries ?? [])].sort((a, b) => a.position - b.position);
-      const lines = entries.flatMap(e => [...entryText(s.section_type as SectionType, e.content, lang), '']);
-      return lines.some(Boolean) ? [s.section_type === 'personal_info' ? '' : s.title.toUpperCase(), ...lines].join('\n').trim() : '';
-    })
-    .filter(Boolean);
-  return { text: blocks.join('\n\n'), label: resume.title.slice(0, 200), kind: 'ordalincv', resumeId };
+  const textSections: TextSection[] = (sections ?? []).map(s => ({
+    section_type: s.section_type, title: s.title, is_visible: s.is_visible, position: s.position, entries: s.resume_entries ?? [],
+  }));
+  const visible = textSections.filter(s => s.is_visible);
+  const sorted = (s: TextSection) => [...s.entries].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  const summarySection = visible.find(s => s.section_type === 'summary');
+  return {
+    text: resumeToText(textSections, lang),
+    label: resume.title.slice(0, 200),
+    kind: 'ordalincv',
+    resumeId,
+    resumeUpdatedAt: (resume as { updated_at?: string }).updated_at,
+    summary: (summarySection && (sorted(summarySection)[0]?.content as SummaryContent | undefined)?.summary?.trim()) || null,
+    experience: visible.filter(s => s.section_type === 'experience').flatMap(s => sorted(s).map(e => e.content as ExperienceContent)),
+  };
 }
 
 /** Where the browser uploads a file for analysis. The server builds it; the client never chooses it. */
@@ -151,7 +92,16 @@ export async function uploadSource(db: Db, path: string, fileType: ImportFileTyp
       throw new AnalysisError('unreadable');
     }
     if (parsed.scanned) throw new AnalysisError('scanned');
-    return { text: parsed.text, label: fileName.slice(0, 200), kind: fileType, pageCount: parsed.pageCount || undefined, resumeId: null };
+    // The rule-based reader gives the structure for the facts (dates, bullets); the AI reads the full text.
+    const extraction = groundExtraction(normalizeExtraction(heuristicExtract(parsed.text)), parsed.text).data;
+    return {
+      text: parsed.text, label: fileName.slice(0, 200), kind: fileType, resumeId: null,
+      pageCount: parsed.pageCount || undefined,
+      pageSource: parsed.pageCount ? (fileType === 'pdf' ? 'pdf' : 'docx_metadata') : undefined,
+      summary: null,
+      experience: extraction.experience,
+      extraction,
+    };
   } finally {
     if (!(await deleteUpload(db, path))) {
       console.error('[analysis] uploaded file not deleted');

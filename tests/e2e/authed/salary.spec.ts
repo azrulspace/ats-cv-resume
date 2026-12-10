@@ -47,8 +47,16 @@ test('salary page: local and international estimates with sources, insufficient 
   await choose(page, 'salary-target', 'United Kingdom');
   await expect(intl.getByRole('link', { name: /Office for National Statistics/ })).toBeVisible();
 
+  // v1.4.1: Singapore (MOM) and Malaysia (DOSM) have official data; Australia still has none.
   await choose(page, 'salary-target', 'Singapore');
+  await expect(intl.getByTestId('salary-estimate')).toContainText('per month');
+  // "About this estimate" is still open from the US step.
+  await expect(intl.getByRole('link', { name: /Ministry of Manpower/ })).toBeVisible();
+  await choose(page, 'salary-target', 'Malaysia');
+  await expect(intl.getByTestId('salary-estimate')).toContainText('per month');
+  await choose(page, 'salary-target', 'Australia');
   await expect(intl.getByTestId('salary-insufficient')).toContainText('no verified official benchmark');
+  await expect(intl.getByTestId('salary-insufficient')).toContainText('Countries with data');
   await expect(intl.getByTestId('salary-estimate')).toHaveCount(0);
 
   await choose(page, 'salary-province', 'DKI Jakarta');

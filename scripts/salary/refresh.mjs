@@ -3,8 +3,8 @@
  * Refreshes the curated salary and exchange-rate snapshots in src/lib/salary/data/ from their
  * official public sources. Run by the data owner (see docs/SALARY_DATA.md), review the diff, commit by PR.
  *
- *   node scripts/salary/refresh.mjs            # BLS OEWS + ECB rates + BPS Sakernas
- *   node scripts/salary/refresh.mjs fx         # only the ECB rates
+ *   node scripts/salary/refresh.mjs            # BLS OEWS + ECB rates + BPS Sakernas + MOM (SG) + DOSM (MY)
+ *   node scripts/salary/refresh.mjs fx         # only the ECB rates (also: bls, bps, sg, my)
  *
  * UK ONS ASHE comes from a spreadsheet: see scripts/salary/ashe_extract.py.
  * No API keys are used. Nothing here runs in the app: the app only reads the committed JSON.
@@ -38,13 +38,15 @@ async function write(name, obj) {
 }
 
 /* ---------- ECB euro foreign exchange reference rates ---------- */
+// Currencies of the benchmarks (Indonesia, US, UK, Singapore, Malaysia). The ECB publishes all five.
+const FX_CURRENCIES = ['IDR', 'USD', 'GBP', 'SGD', 'MYR'];
 async function refreshFx() {
   const url = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
   const xml = await getText(url);
   const date = xml.match(/time=['"](\d{4}-\d{2}-\d{2})['"]/)?.[1];
   const rates = { EUR: 1 };
   for (const m of xml.matchAll(/currency=['"]([A-Z]{3})['"]\s+rate=['"]([\d.]+)['"]/g)) rates[m[1]] = Number(m[2]);
-  for (const c of ['IDR', 'USD', 'GBP']) if (!rates[c]) throw new Error(`ECB file has no ${c} rate`);
+  for (const c of FX_CURRENCIES) if (!rates[c]) throw new Error(`ECB file has no ${c} rate`);
   if (!date) throw new Error('ECB file has no date');
   await write('fx.json', {
     source: 'European Central Bank, euro foreign exchange reference rates',
@@ -53,7 +55,7 @@ async function refreshFx() {
     base: 'EUR',
     date,
     retrievedAt: today,
-    rates: { EUR: 1, IDR: rates.IDR, USD: rates.USD, GBP: rates.GBP },
+    rates: { EUR: 1, ...Object.fromEntries(FX_CURRENCIES.map(c => [c, rates[c]])) },
   });
 }
 
@@ -212,8 +214,79 @@ async function refreshBps() {
   });
 }
 
+/* ---------- Singapore MOM Occupational Wage Survey (via data.gov.sg) ---------- */
+// "Resident Occupational Wages, June <year>": monthly gross and basic wage percentiles by occupation, all industries.
+const SG_DATASET = 'd_9917e751f7498502f70052a940a3f312';
+
+async function refreshSg(families) {
+  const names = [...new Set(families.map(f => f.sg).filter(Boolean))];
+  const meta = JSON.parse(await getText(`https://api-production.data.gov.sg/v2/public/api/datasets/${SG_DATASET}/metadata`)).data;
+  const json = JSON.parse(await getText(`https://data.gov.sg/api/action/datastore_search?resource_id=${SG_DATASET}&limit=2000`));
+  if (!json.success) throw new Error('data.gov.sg: request failed');
+  const rows = json.result.records;
+  const year = Math.max(...rows.map(r => Number(r.year)));
+  const num = v => (/^\d+$/.test(String(v ?? '')) ? Number(v) : null);
+  const occupations = {};
+  for (const name of names) {
+    const r = rows.find(x => Number(x.year) === year && x.occ_desc === name);
+    if (!r) throw new Error(`MOM table has no occupation "${name}" for ${year}: fix families.json`);
+    occupations[name] = {
+      title: name.replace(/(^|[\s/(])([a-z])/g, (_, p, c) => p + c.toUpperCase()),
+      p25: num(r.mthly_gross_wage_25_pctile), median: num(r.mthly_gross_wage_50_pctile), p75: num(r.mthly_gross_wage_75_pctile),
+    };
+  }
+  await write('mom.json', {
+    source: 'Ministry of Manpower Singapore, Occupational Wage Survey: Resident Occupational Wages (all industries)',
+    url: `https://data.gov.sg/datasets/${SG_DATASET}/view`,
+    licence: 'Singapore Open Data Licence v1.0; source: Manpower Research & Statistics Department, MOM.',
+    geography: 'Singapore (national)',
+    period: `June ${year}`,
+    referenceDate: `${year}-06-30`,
+    retrievedAt: today,
+    tableUpdated: meta?.lastUpdatedAt?.slice(0, 10) ?? null,
+    currency: 'SGD',
+    payPeriod: 'monthly',
+    basis: 'gross',
+    population: 'Full-time resident employees in private sector establishments with at least 25 employees. Monthly gross wage: basic wage plus overtime, commissions, allowances and other regular cash payments, before employee CPF and income tax; excludes employer CPF and bonuses.',
+    note: 'Published as 25th, 50th and 75th percentiles; no 10th or 90th. MOM appears to top-code high values (e.g. 20,000).',
+    occupations,
+  });
+}
+
+/* ---------- Malaysia DOSM Salaries & Wages Survey (via data.gov.my) ---------- */
+async function refreshMy(families) {
+  const groups = [...new Set(families.map(f => f.my).filter(Boolean))];
+  const rows = JSON.parse(await getText('https://api.data.gov.my/data-catalogue?id=wages_occupation&limit=5000'));
+  if (!Array.isArray(rows)) throw new Error('data.gov.my: unexpected response');
+  const latest = rows.filter(r => r.sex === 'both').map(r => r.date).sort().at(-1);
+  const year = latest.slice(0, 4);
+  const values = {};
+  for (const g of [...groups, 'overall']) {
+    const r = rows.find(x => x.date === latest && x.sex === 'both' && x.occupation === g);
+    if (!r) throw new Error(`DOSM table has no group "${g}" for ${year}`);
+    values[g] = { median: r.wages_median, mean: r.wages_mean, recipientsThousands: r.recipients };
+  }
+  await write('dosm.json', {
+    source: 'Department of Statistics Malaysia (DOSM), Salaries & Wages Survey: monthly salaries & wages by occupation (MASCO major group)',
+    url: 'https://open.dosm.gov.my/data-catalogue/wages_occupation',
+    licence: 'Creative Commons Attribution 4.0 International (CC BY 4.0); cite DOSM as the source.',
+    geography: 'Malaysia (national)',
+    period: `${year} (annual survey)`,
+    referenceDate: `${year}-12-31`,
+    retrievedAt: today,
+    currency: 'MYR',
+    payPeriod: 'monthly',
+    basis: 'unspecified',
+    population: 'Paid employees who are Malaysian citizens, principal occupation; household survey run with the Labour Force Survey.',
+    note: 'Published for the nine MASCO major groups only (median and mean); this table does not state whether figures are gross or net.',
+    values,
+  });
+}
+
 const only = process.argv[2];
 const { families } = JSON.parse(await readFile(path.join(DATA, 'families.json'), 'utf8'));
 if (!only || only === 'fx') await refreshFx();
 if (!only || only === 'bls') await refreshBls(families);
 if (!only || only === 'bps') await refreshBps();
+if (!only || only === 'sg') await refreshSg(families);
+if (!only || only === 'my') await refreshMy(families);

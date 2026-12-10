@@ -4,6 +4,8 @@ import blsJson from './data/bls.json';
 import asheJson from './data/ashe.json';
 import bpsJson from './data/bps.json';
 import fxJson from './data/fx.json';
+import momJson from './data/mom.json';
+import dosmJson from './data/dosm.json';
 
 /**
  * Curated salary benchmarks and exchange rates, committed as JSON (src/lib/salary/data) and
@@ -63,13 +65,41 @@ const BpsData = z.object({
   }),
 });
 
-export const CURRENCIES = ['IDR', 'USD', 'GBP', 'EUR'] as const;
+/** Singapore MOM (v1.4.1): monthly gross percentiles (25th, median, 75th) by occupation name. */
+const MomSource = z.object({
+  ...SourceMeta,
+  geography: z.string(),
+  tableUpdated: z.string().nullable(),
+  currency: z.literal('SGD'),
+  payPeriod: z.literal('monthly'),
+  basis: z.literal('gross'),
+  note: z.string(),
+  occupations: z.record(z.string(), PercentileOccupation),
+});
+export type MomData = z.infer<typeof MomSource>;
+
+/** Malaysia DOSM (v1.4.1): monthly median and mean by MASCO major group; the table doesn't say gross or net. */
+const DosmSource = z.object({
+  ...SourceMeta,
+  geography: z.string(),
+  currency: z.literal('MYR'),
+  payPeriod: z.literal('monthly'),
+  basis: z.literal('unspecified'),
+  note: z.string(),
+  values: z.record(z.string(), z.object({ median: z.number().int().positive(), mean: z.number().int().positive(), recipientsThousands: z.number().positive() })),
+});
+export type DosmData = z.infer<typeof DosmSource>;
+
+export const CURRENCIES = ['IDR', 'USD', 'GBP', 'SGD', 'MYR', 'EUR'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
 const FxData = z.object({
   source: z.string(), url: z.string().url(), licence: z.string(),
   base: z.literal('EUR'), date, retrievedAt: date,
-  rates: z.object({ EUR: z.literal(1), IDR: z.number().positive(), USD: z.number().positive(), GBP: z.number().positive() }),
+  rates: z.object({
+    EUR: z.literal(1), IDR: z.number().positive(), USD: z.number().positive(), GBP: z.number().positive(),
+    SGD: z.number().positive(), MYR: z.number().positive(),
+  }),
 });
 export type FxSnapshot = z.infer<typeof FxData>;
 
@@ -79,6 +109,8 @@ const FamiliesData = z.object({
     us: z.string().regex(/^\d{2}-\d{4}$/).nullable(),
     uk: z.string().regex(/^\d{4}$/).nullable(),
     idn: z.string().regex(/^\d{3}$/).nullable(),
+    sg: z.string().min(2).nullable(),
+    my: z.string().regex(/^[a-z_]+$/).nullable(),
     keywords: z.array(z.string().min(2)).min(1),
   })).min(1),
 });
@@ -90,6 +122,8 @@ export const BLS: PercentileSourceData = PercentileSource.parse(blsJson);
 export const ASHE: PercentileSourceData = PercentileSource.parse(asheJson);
 export const BPS = BpsData.parse(bpsJson);
 export const FX: FxSnapshot = FxData.parse(fxJson);
+export const MOM: MomData = MomSource.parse(momJson);
+export const DOSM: DosmData = DosmSource.parse(dosmJson);
 
 export const FAMILY_IDS = FAMILIES.map(f => f.id);
 export const findFamily = (id: string | null | undefined) => FAMILIES.find(f => f.id === id) ?? null;

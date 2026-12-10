@@ -11,8 +11,11 @@ interface ResumeStore {
   /** Bumped by "Retry" to save again right away. */
   retryNonce: number;
   activeSectionId: string | null;
+  /** Pages in the live preview (null until it has rendered); sent with an analysis started from the builder. */
+  previewPages: number | null;
 
   setResume: (resume: Resume) => void;
+  setPreviewPages: (pages: number) => void;
   updateResumeTitle: (title: string) => void;
   updatePageSize: (size: PageSize) => void;
   updateResumeFont: (font: ResumeFont) => void;
@@ -40,8 +43,10 @@ export const useResumeStore = create<ResumeStore>((set) => ({
   saveStatus: 'idle',
   retryNonce: 0,
   activeSectionId: null,
+  previewPages: null,
 
-  setResume: (resume) => set({ resume }),
+  setResume: (resume) => set({ resume, previewPages: null }),
+  setPreviewPages: (previewPages) => set({ previewPages }),
 
   updateResumeTitle: (title) =>
     set((state) => ({

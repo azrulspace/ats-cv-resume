@@ -3,13 +3,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, DownloadIcon, FileUpIcon, InfoIcon, Loader2Icon, PencilIcon, Trash2Icon } from 'lucide-react';
+import { AlertTriangleIcon, ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, DownloadIcon, FileUpIcon, InfoIcon, Loader2Icon, PencilIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LinkButton } from '@/components/ui/link-button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { CATEGORY_IDS, CATEGORY_SECTION, MIN_COVERAGE, WEIGHTS, scoreBand, type ScoreBand } from '@/lib/analysis/rubric';
-import type { AnalysisRecord } from '@/lib/analysis/service';
+import type { AnalysisRecord, AnalysisSummary, Freshness } from '@/lib/analysis/service';
 import type { ReportPdfText } from '@/lib/analysis/reportPdf';
 import { cn } from '@/lib/utils';
 import ScoreBadge, { BAND_TONE } from './ScoreBadge';
@@ -17,6 +17,8 @@ import SalaryInsights from '@/components/salary/SalaryInsights';
 import { suggestFamily } from '@/lib/salary/estimate';
 import { SECTION_TITLES } from '@/lib/i18n/document';
 import type { SectionType } from '@/types/resume';
+import { CareerLevelCard, ExperienceSection, SummarySection } from './WritingReport';
+import { SENIORITIES, type Seniority } from '@/lib/salary/estimate';
 
 function List({ title, items, className }: { title: string; items: string[]; className?: string }) {
   if (!items.length) return null;
@@ -49,10 +51,22 @@ function CopyButton({ text, label, done }: { text: string; label: string; done: 
 }
 
 /** A saved analysis report. Everything shown comes from the saved record; text is rendered as plain text. */
-export default function AnalysisReportView({ record, pdfText }: { record: AnalysisRecord; pdfText: ReportPdfText }) {
+export default function AnalysisReportView({ record, pdfText, freshness = 'unknown', history = [] }: {
+  record: AnalysisRecord;
+  pdfText: ReportPdfText;
+  /** Whether the linked resume still matches what this report read (v1.4.1). */
+  freshness?: Freshness;
+  /** Reports of the same resume, newest first. */
+  history?: AnalysisSummary[];
+}) {
   const { t, f, date } = useI18n();
   const a = t.analysis;
   const r = a.report;
+  const u = t.improve;
+  const isOld = record.report.schemaVersion < 4;
+  const level = record.report.careerLevel;
+  const initialSeniority: Seniority | null = level && (SENIORITIES as readonly string[]).includes(level.level) ? level.level as Seniority : null;
+  const analyzeHref = record.resumeId ? `/analysis?resume=${record.resumeId}` : '/analysis';
   const router = useRouter();
   const { report } = record;
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -116,13 +130,16 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
           </p>
           <p className="mt-1 text-xs text-muted-foreground" data-testid="analysis-saved-note">{r.saved}</p>
         </div>
-        {/* One primary action (go and fix it), the download as a secondary one. */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* One primary action (go and fix it), then analyze again and the download. */}
+        <div className="flex flex-wrap items-center gap-2" data-testid="report-actions">
           {record.resumeId ? (
-            <LinkButton href={`/resume/${record.resumeId}/edit`} className="gap-1.5"><PencilIcon className="size-4" aria-hidden /> {r.improve}</LinkButton>
+            <LinkButton href={`/resume/${record.resumeId}/edit?panel=analysis`} className="gap-1.5"><PencilIcon className="size-4" aria-hidden /> {u.actions.openBuilder}</LinkButton>
           ) : record.sourceType === 'upload' ? (
-            <LinkButton href="/dashboard?new=import" className="gap-1.5"><FileUpIcon className="size-4" aria-hidden /> {r.importToImprove}</LinkButton>
+            <LinkButton href="/dashboard?new=import" className="gap-1.5"><FileUpIcon className="size-4" aria-hidden /> {u.actions.saveToLibrary}</LinkButton>
           ) : null}
+          <LinkButton href={analyzeHref} variant="outline" className="gap-1.5" data-testid="analyze-again">
+            <RotateCcwIcon className="size-4" aria-hidden /> {freshness === 'outdated' ? u.actions.analyzeLatest : u.actions.analyzeAgain}
+          </LinkButton>
           <Button variant="outline" onClick={downloadPdf} disabled={pdfBusy} className="gap-1.5">
             {pdfBusy ? <Loader2Icon className="size-4 animate-spin" aria-hidden /> : <DownloadIcon className="size-4" aria-hidden />}
             {pdfBusy ? r.preparingPdf : r.downloadPdf}
@@ -130,8 +147,22 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
         </div>
       </header>
       {!record.resumeId && record.sourceType === 'upload' && (
-        <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground"><InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />{r.importNote}</p>
+        <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground"><InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />{u.actions.saveToLibraryNote}</p>
       )}
+      {record.resumeId && record.sourceType === 'upload' && (
+        <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground"><CheckIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />{u.actions.savedToLibrary}</p>
+      )}
+      {freshness === 'outdated' && (
+        <div role="status" className="mt-4 flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm" data-testid="report-outdated">
+          <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+          <div>
+            <p className="font-medium">{u.freshness.outdatedTitle}</p>
+            <p className="text-muted-foreground">{u.freshness.outdatedText}</p>
+          </div>
+        </div>
+      )}
+      {freshness === 'current' && <p className="mt-3 text-xs text-success" data-testid="report-current">{u.freshness.current}</p>}
+      {freshness === 'unknown' && record.resumeId && <p className="mt-3 text-xs text-muted-foreground">{u.freshness.unknown}</p>}
 
       <section className={cn(CARD, 'mt-6 grid gap-6 p-5 sm:grid-cols-[auto_1fr]')} aria-label={r.overall}>
         <div>
@@ -249,6 +280,10 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
         </section>
       )}
 
+      {/* v1.4.1: the Builder's writing standards, then resume length and work experience */}
+      <SummarySection summary={report.summary} />
+      <ExperienceSection experience={report.experience} length={report.length} />
+
       {/* 6–13. Feedback and recommendations per category */}
       <section className="mt-8 space-y-4">
         {report.categories.map(c => {
@@ -311,13 +346,16 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
       )}
 
       {/* v1.3.5: salary benchmarks (official data, computed in code), then AI career guidance from the same report */}
-      <section className="mt-8" aria-labelledby="salary-estimates">
+      <section className="mt-8 space-y-3" aria-labelledby="salary-estimates" data-testid="career-level-salary">
         <h2 id="salary-estimates" className="text-base font-semibold">{r.salaryTitle}</h2>
-        <p className="mt-1 mb-3 text-sm text-muted-foreground">{t.salary.intro}</p>
+        <CareerLevelCard level={level} isOld={isOld} />
+        <p className="text-sm text-muted-foreground">{u.salaryIntro}</p>
         <SalaryInsights
           // The AI's job family first, then what the report says about the current role, then the file or resume name.
           initialFamily={report.careerPositioning?.jobFamily ?? suggestFamily(report.careerPositioning?.currentScope) ?? suggestFamily(record.sourceLabel)}
+          initialSeniority={initialSeniority}
           suggested
+          fromResume={!!initialSeniority}
         />
       </section>
 
@@ -362,6 +400,31 @@ export default function AnalysisReportView({ record, pdfText }: { record: Analys
               <li key={i} className={cn(CARD, 'px-4 py-3 text-sm')}>
                 <p>{m.action}</p>
                 {m.reason && <p className="mt-1 text-xs text-muted-foreground">{f(r.market.why, { reason: m.reason })}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {history.length > 1 && (
+        <section className="mt-8" aria-labelledby="report-history" data-testid="report-history">
+          <h2 id="report-history" className="text-base font-semibold">{u.history.title}</h2>
+          <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-card">
+            {history.map(h => (
+              <li key={h.id}>
+                {h.id === record.id ? (
+                  <span className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                    <ScoreBadge score={h.overallScore} size="sm" className="w-8 justify-center" />
+                    <span className="flex-1">{date(h.createdAt)}</span>
+                    <span className="text-xs text-muted-foreground">{u.history.viewing}</span>
+                  </span>
+                ) : (
+                  <Link href={`/analysis/${h.id}`} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-accent">
+                    <ScoreBadge score={h.overallScore} size="sm" className="w-8 justify-center" />
+                    <span className="flex-1">{date(h.createdAt)}</span>
+                    <ArrowRightIcon className="size-3.5 text-muted-foreground" aria-hidden />
+                  </Link>
+                )}
               </li>
             ))}
           </ul>

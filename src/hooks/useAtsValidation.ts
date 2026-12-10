@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import type { Resume, ExperienceContent, PersonalInfoContent } from '@/types/resume';
 import { useI18n } from '@/components/i18n/I18nProvider';
+import { bulletTooLong } from '@/lib/writing/standards';
 
 export interface AtsWarning {
   id: string;
@@ -62,7 +63,7 @@ export function useAtsValidation(resume: Resume | null): AtsWarning[] {
         if (exp.bullets?.length === 0 || exp.bullets?.every(b => !b.trim())) {
           warnings.push({ id: `exp-no-bullets-${entry.id}`, ...ref, severity: 'info', message: c.expNoBullets });
         }
-        if ((exp.bullets || []).some(b => b.length > 200)) {
+        if ((exp.bullets || []).some(bulletTooLong)) {
           warnings.push({ id: `exp-long-bullet-${entry.id}`, ...ref, severity: 'info', message: c.expLongBullet });
         }
       }

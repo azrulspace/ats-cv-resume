@@ -4,8 +4,13 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { generateStructured } from '@/lib/ai/gemini';
-import { analysisSystem, analysisUserText } from '@/lib/analysis/prompt';
-import { AiAnalysisSchema, normalizeAnalysis } from '@/lib/analysis/schema';
+import { analysisSystem, analysisUserText, writingSystem } from '@/lib/analysis/prompt';
+import { AiAnalysisSchema, normalizeAnalysis, numbersIn } from '@/lib/analysis/schema';
+import { AiWritingSchema, normalizeWriting } from '@/lib/analysis/writing';
+import { experienceFacts, futureDates, totalExperienceMonths } from '@/lib/analysis/facts';
+import { heuristicExtract } from '@/lib/import/heuristic';
+import { BULLET_LIMITS, SUMMARY_CRITERIA, SUMMARY_LIMITS } from '@/lib/writing/standards';
+import { EXPERIENCE_GUIDE, SUMMARY_GUIDE } from '@/lib/guidance';
 import { withRetry } from './retry';
 
 const DIR = 'tests/fixtures/import/corpus';
@@ -22,15 +27,17 @@ describe.skipIf(!process.env.GEMINI_API_KEY)('resume analysis (live Gemini, synt
     const today = 'today' in c ? c.today : undefined;
     it(`${file} (${language}): valid report, scored in code`, { timeout: 300_000 }, async () => {
       const text = readFileSync(file, 'utf8');
+      const day = today ?? new Date().toISOString().slice(0, 10);
+      const future = futureDates(text, new Date(`${day}T00:00:00Z`));
       const result = await withRetry(() => generateStructured({
         feature: 'analysis',
         system: analysisSystem(language, today),
-        userText: analysisUserText(text, { kind: 'pdf', pageCount: 1, truncated: false }),
+        userText: analysisUserText(text, { kind: 'pdf', pageCount: 1, truncated: false, futureDates: future, today: day }),
         schema: AiAnalysisSchema,
         timeoutMs: 120_000,
         maxOutputTokens: 16_000,
       }));
-      const { report, scores } = normalizeAnalysis(result.data, text);
+      const { report, scores } = normalizeAnalysis(result.data, text, { futureDates: future });
       const career = result.data.careerPositioning;
       console.log(JSON.stringify({
         file, language, overall: scores.overall, coverage: scores.coverage,
@@ -38,6 +45,7 @@ describe.skipIf(!process.env.GEMINI_API_KEY)('resume analysis (live Gemini, synt
         rewrites: report.rewrites.length,
         career: career ? { evidence: career.evidence.length, nextRoles: career.nextRoles.length, jobFamily: career.jobFamily } : null,
         market: report.marketPositioning?.length ?? 0,
+        level: report.careerLevel ? { level: report.careerLevel.level, confidence: report.careerLevel.confidence, evidence: report.careerLevel.evidence.length } : null,
         tokens: result.usage.inputTokens + result.usage.outputTokens, ms: result.usage.latencyMs,
       }));
       console.log(JSON.stringify(report.actionPlan.map(p => ({ p: p.priority, section: p.section, action: p.action, quote: p.quote, suggestion: p.suggestion })), null, 1));
@@ -47,6 +55,43 @@ describe.skipIf(!process.env.GEMINI_API_KEY)('resume analysis (live Gemini, synt
       }
       expect(scores.categories.length).toBeGreaterThan(0);
       expect(scores.coverage).toBeGreaterThan(0);
+    });
+  }
+});
+
+// v1.4.1: the writing assessment (second call) with the Builder's standards. Checks that Gemini accepts
+// the schema, that all five summary parts come back, and that nothing invented survives our checks.
+describe.skipIf(!process.env.GEMINI_API_KEY)('writing assessment (live Gemini, synthetic CVs)', () => {
+  for (const { file, language } of [CASES[0], CASES[1]]) {
+    it(`${file} (${language}): summary formula and PRAQ bullets, grounded`, { timeout: 300_000 }, async () => {
+      const text = readFileSync(file, 'utf8');
+      const facts = experienceFacts(heuristicExtract(text).experience);
+      const result = await withRetry(() => generateStructured({
+        feature: 'analysis',
+        system: writingSystem(language, { summary: SUMMARY_GUIDE, experience: EXPERIENCE_GUIDE }, {
+          ...SUMMARY_LIMITS, bulletMaxChars: BULLET_LIMITS.maxCharacters, minBullets: BULLET_LIMITS.minPerRole, maxBullets: BULLET_LIMITS.maxPerRole,
+        }),
+        userText: analysisUserText(text, { kind: 'pdf', pageCount: 1, truncated: false }),
+        schema: AiWritingSchema,
+        timeoutMs: 120_000,
+        maxOutputTokens: 16_000,
+      }));
+      const w = normalizeWriting(result.data, { sourceText: text, knownSummary: null, facts, totalMonths: totalExperienceMonths(facts), pageCount: 1, pageSource: 'pdf' });
+      const bullets = w.experience.entries.flatMap(e => e.bullets);
+      console.log(JSON.stringify({
+        file, language,
+        summary: { found: w.summary.found, located: !!w.summary.text, criteria: w.summary.criteria.map(c => `${c.key}:${c.status}`), suggested: w.summary.suggested },
+        entries: w.experience.entries.map(e => `${e.type}/${e.relevance}/${e.action}`), bullets: bullets.length,
+        rewrites: bullets.filter(b => b.suggestion).length, length: w.length, checks: w.checks,
+        tokens: result.usage.inputTokens + result.usage.outputTokens, ms: result.usage.latencyMs,
+      }));
+      expect(w.summary.criteria.map(c => c.key)).toEqual([...SUMMARY_CRITERIA]);
+      expect(w.experience.entries.length).toBeGreaterThan(0);
+      // Nothing that survives the checks adds a number the CV doesn't have.
+      const sourceNumbers = new Set(numbersIn(text));
+      for (const s of [w.summary.suggestion ?? '', ...bullets.map(b => b.suggestion ?? '')]) {
+        for (const n of numbersIn(s)) expect(sourceNumbers.has(n), `${n} in "${s}"`).toBe(true);
+      }
     });
   }
 });

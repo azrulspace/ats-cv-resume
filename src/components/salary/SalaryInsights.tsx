@@ -1,14 +1,15 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { AlertTriangleIcon, InfoIcon } from 'lucide-react';
+import { AlertTriangleIcon, InfoIcon, SlidersHorizontalIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { INTL_LOCALE } from '@/lib/i18n/config';
 import { findFamily } from '@/lib/salary/benchmarks';
 import RolePicker from './RolePicker';
 import {
-  ALL_INDONESIA, ARRANGEMENTS, EMPLOYMENT_TYPES, INDUSTRIES, LOCAL_COUNTRIES, PROVINCES, SENIORITIES, TARGET_COUNTRIES,
+  ALL_INDONESIA, ARRANGEMENTS, EMPLOYMENT_TYPES, INDUSTRIES, LOCAL_COUNTRIES, PROVINCES, SENIORITIES, SUPPORTED_TARGETS, TARGET_COUNTRIES,
   internationalEstimate, localEstimate,
   type Arrangement, type EmploymentType, type Estimate, type LocalCountry, type Percentiles, type Seniority, type TargetCountry,
 } from '@/lib/salary/estimate';
@@ -34,11 +35,18 @@ function Field({ label, value, items, onChange, testId, placeholder }: { label: 
 /**
  * Local and international salary estimates from curated official benchmarks (v1.3.5).
  * Everything here is computed in the browser from committed data: no AI and no network call.
+ * One component for the standalone Salary page and the analysis report (v1.4.1), so both use the
+ * same benchmark code. In the report the role and level come from the analysis (`fromResume`):
+ * they are shown as a summary and the user only picks countries, unless they choose to adjust them.
  */
-export default function SalaryInsights({ initialFamily, suggested = false, now }: {
+export default function SalaryInsights({ initialFamily, initialSeniority, suggested = false, fromResume = false, now }: {
   initialFamily: string | null;
+  /** Experience level to start with (the career level inferred by the analysis). */
+  initialSeniority?: Seniority | null;
   /** The role was suggested from the resume (the user is asked to confirm it). */
   suggested?: boolean;
+  /** Role and level were inferred from the resume: show them as a summary with an "Adjust" option. */
+  fromResume?: boolean;
   /** Fixed clock for tests. */
   now?: Date;
 }) {
@@ -49,7 +57,9 @@ export default function SalaryInsights({ initialFamily, suggested = false, now }
   const [role, setRole] = useState<string>(findFamily(initialFamily) ? `family:${findFamily(initialFamily)!.id}` : '');
   const familyId = role.startsWith('family:') ? role.slice(7) : '';
   const groupCode = role.startsWith('group:') ? role.slice(6) : null;
-  const [seniority, setSeniority] = useState<Seniority>('mid');
+  const [seniority, setSeniority] = useState<Seniority>(initialSeniority ?? 'mid');
+  // In the report, the pickers stay hidden until the user wants to change what the analysis inferred.
+  const [adjusting, setAdjusting] = useState(!fromResume || !findFamily(initialFamily));
   const [employment, setEmployment] = useState<EmploymentType>('employee');
   const [localCountry, setLocalCountry] = useState<LocalCountry>('ID');
   const [province, setProvince] = useState<string>(ALL_INDONESIA);
@@ -69,21 +79,40 @@ export default function SalaryInsights({ initialFamily, suggested = false, now }
 
   return (
     <div className="space-y-4" data-testid="salary-insights">
-      <div className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-3">
-        <div className="sm:col-span-3 space-y-1">
-          <RolePicker value={role} onChange={setRole} testId="salary-role" />
-          {suggested && familyId && familyId === initialFamily && <p className="text-xs text-muted-foreground">{s.roleSuggested}</p>}
-          {groupCode && <p className="text-xs text-muted-foreground" data-testid="salary-group-note">{s.groupChosen}</p>}
+      {!adjusting ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4" data-testid="salary-profile">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+            <dt className="text-muted-foreground">{s.role}</dt>
+            <dd className="font-medium" data-testid="salary-profile-role">{s.families[familyId as keyof typeof s.families] ?? familyId}</dd>
+            <dt className="text-muted-foreground">{s.seniority}</dt>
+            <dd className="font-medium" data-testid="salary-profile-level">{s.seniorities[seniority]}</dd>
+            <dt className="text-muted-foreground">{s.employment}</dt>
+            <dd>{s.employmentTypes[employment]}</dd>
+          </dl>
+          <div className="space-y-1 text-right">
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setAdjusting(true)} data-testid="salary-adjust">
+              <SlidersHorizontalIcon className="size-3.5" aria-hidden /> {s.adjust}
+            </Button>
+            <p className="max-w-56 text-xs text-muted-foreground">{s.fromResume}</p>
+          </div>
         </div>
-        <Field label={s.seniority} value={seniority} onChange={v => setSeniority(v as Seniority)} items={SENIORITIES.map(v => ({ value: v, label: s.seniorities[v] }))} />
-        <Field label={s.employment} value={employment} onChange={v => setEmployment(v as EmploymentType)} items={EMPLOYMENT_TYPES.map(v => ({ value: v, label: s.employmentTypes[v] }))} />
-      </div>
+      ) : (
+        <div className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-3">
+          <div className="sm:col-span-3 space-y-1">
+            <RolePicker value={role} onChange={setRole} testId="salary-role" />
+            {suggested && familyId && familyId === initialFamily && <p className="text-xs text-muted-foreground">{s.roleSuggested}</p>}
+            {groupCode && <p className="text-xs text-muted-foreground" data-testid="salary-group-note">{s.groupChosen}</p>}
+          </div>
+          <Field label={s.seniority} value={seniority} onChange={v => setSeniority(v as Seniority)} testId="salary-seniority" items={SENIORITIES.map(v => ({ value: v, label: s.seniorities[v] }))} />
+          <Field label={s.employment} value={employment} onChange={v => setEmployment(v as EmploymentType)} items={EMPLOYMENT_TYPES.map(v => ({ value: v, label: s.employmentTypes[v] }))} />
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border border-border bg-card p-4" aria-labelledby="salary-local" data-testid="salary-local">
           <h3 id="salary-local" className="font-semibold">{s.localTitle}</h3>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <Field label={s.country} value={localCountry} onChange={v => setLocalCountry(v as LocalCountry)}
+            <Field label={s.country} value={localCountry} onChange={v => setLocalCountry(v as LocalCountry)} testId="salary-local-country"
               items={LOCAL_COUNTRIES.map(c => ({ value: c, label: c === 'OTHER' ? s.otherCountry : regionName(c) }))} />
             {localCountry === 'ID' && (
               <Field label={s.province} value={province} onChange={setProvince} testId="salary-province"
@@ -128,6 +157,9 @@ function EstimateView({ estimate, seniority, regionName }: { estimate: Estimate;
       <div className="mt-4 rounded-lg border border-dashed border-border p-3 text-sm" data-testid="salary-insufficient" role="status">
         <p className="font-medium">{s.insufficientTitle}</p>
         <p className="mt-1 text-muted-foreground">{s.insufficient[estimate.reason]}</p>
+        {estimate.reason === 'unsupported_country' && (
+          <p className="mt-1 text-xs text-muted-foreground">{f(s.tryCovered, { countries: ['ID', ...SUPPORTED_TARGETS].map(regionName).join(', ') })}</p>
+        )}
         {estimate.source && <p className="mt-2 text-xs text-muted-foreground">{s.source}: <a className="underline" href={estimate.source.url} target="_blank" rel="noreferrer">{estimate.source.name}</a> · {estimate.source.period}</p>}
       </div>
     );
@@ -147,8 +179,9 @@ function EstimateView({ estimate, seniority, regionName }: { estimate: Estimate;
           <p className="text-2xl font-semibold tabular-nums">{f(s.perMonth, { amount: money(v.mean) })}</p>
         </div>
       ) : (
-        <PercentileBlock v={v} money={money} range={range} monthly={estimate.monthly ?? null} />
+        <PercentileBlock v={v} money={money} range={range} monthly={estimate.monthly ?? null} annual={estimate.annual ?? null} perMonth={estimate.payPeriod === 'monthly'} />
       )}
+      {estimate.mean !== undefined && <p className="text-xs text-muted-foreground">{f(s.averageAlso, { amount: money(estimate.mean) })}</p>}
 
       <p className="text-xs text-muted-foreground">{'mean' in v ? s.seniorityHintMean : s.seniorityHint[seniority]}</p>
 
@@ -187,10 +220,14 @@ function EstimateView({ estimate, seniority, regionName }: { estimate: Estimate;
           <Row label={s.occupation}>
             {estimate.occupation.system === 'BPS'
               ? s.groups[estimate.occupation.code as keyof typeof s.groups] ?? estimate.occupation.title
-              : `${estimate.occupation.title} (${estimate.occupation.system} ${estimate.occupation.code})`}
+              : estimate.occupation.system === 'MASCO 2020'
+                ? `${s.mascoGroups[estimate.occupation.code as keyof typeof s.mascoGroups] ?? estimate.occupation.code} (MASCO 2020)`
+                : estimate.occupation.system === 'MOM'
+                  ? `${estimate.occupation.title} (MOM)`
+                  : `${estimate.occupation.title} (${estimate.occupation.system} ${estimate.occupation.code})`}
           </Row>
           <Row label={s.geography}>{geography}</Row>
-          <Row label={s.payBasis}>{s.bases[estimate.basis]} · {estimate.currency}</Row>
+          <Row label={s.payBasis}>{s.bases[`${estimate.basis}_${estimate.payPeriod}` as keyof typeof s.bases] ?? estimate.basis} · {estimate.currency}</Row>
           <Row label={s.period}>{date(estimate.source.referenceDate, { month: 'long', year: 'numeric' })} ({estimate.source.period})</Row>
           <Row label={s.source}>
             <a className="underline" href={estimate.source.url} target="_blank" rel="noreferrer">{estimate.source.name}</a>
@@ -214,16 +251,18 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function PercentileBlock({ v, money, range, monthly }: {
-  v: Percentiles; money: (n: number | null) => string; range: (lo: number | null, hi: number | null) => string; monthly: Percentiles | null;
+function PercentileBlock({ v, money, range, monthly, annual, perMonth }: {
+  v: Percentiles; money: (n: number | null) => string; range: (lo: number | null, hi: number | null) => string;
+  monthly: Percentiles | null; annual: Percentiles | null; perMonth: boolean;
 }) {
   const { t, f } = useI18n();
   const s = t.salary;
   return (
     <div className="space-y-1">
       <p className="text-xs text-muted-foreground">{s.median}</p>
-      <p className="text-2xl font-semibold tabular-nums">{f(s.perYear, { amount: money(v.median) })}</p>
+      <p className="text-2xl font-semibold tabular-nums">{f(perMonth ? s.perMonth : s.perYear, { amount: money(v.median) })}</p>
       {monthly?.median != null && <p className="text-xs text-muted-foreground">{f(s.monthlyEquivalent, { amount: money(monthly.median) })}</p>}
+      {annual?.median != null && <p className="text-xs text-muted-foreground">{f(s.annualEquivalent, { amount: money(annual.median) })}</p>}
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="text-muted-foreground">{s.middleRange}</dt><dd className="tabular-nums">{range(v.p25, v.p75)}</dd>
         <dt className="text-muted-foreground">{s.wideRange}</dt><dd className="tabular-nums">{range(v.p10, v.p90)}</dd>
