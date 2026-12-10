@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useResumeStore } from '@/lib/store/resumeStore';
 import { Button } from '@/components/ui/button';
 import { ZoomInIcon, ZoomOutIcon, MoveHorizontalIcon, TriangleAlertIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -18,7 +19,9 @@ export default function ResumePreview({ resume }: { resume: Resume }) {
   // null = fit the page to the panel width (default); a number = the user's own zoom.
   const [manualZoom, setManualZoom] = useState<number | null>(null);
   const [panelWidth, setPanelWidth] = useState(0);
-  const [pages, setPages] = useState(1);
+  const [pages, setLocalPages] = useState(1);
+  const setPreviewPages = useResumeStore(s => s.setPreviewPages);
+  const setPages = useCallback((n: number) => { setLocalPages(n); setPreviewPages(n); }, [setPreviewPages]);
   const [docSize, setDocSize] = useState({ width: 0, height: 0 });
   const panelRef = useRef<HTMLDivElement>(null);
   const docRef = useRef<HTMLDivElement>(null);

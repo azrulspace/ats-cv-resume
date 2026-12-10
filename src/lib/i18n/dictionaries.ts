@@ -12,6 +12,7 @@ import * as landing from './messages/landing';
 import * as login from './messages/login';
 import * as analysis from './messages/analysis';
 import * as salary from './messages/salary';
+import * as improve from './messages/improve';
 
 /**
  * All app messages by language. Server only: client components get one language's messages
@@ -29,6 +30,7 @@ const en = {
   login: login.en,
   analysis: analysis.en,
   salary: salary.en,
+  improve: improve.en,
 };
 
 export type Dictionary = Messages<typeof en>;
@@ -45,6 +47,7 @@ const id: Dictionary = {
   login: login.id,
   analysis: analysis.id,
   salary: salary.id,
+  improve: improve.id,
 };
 
 const DICTIONARIES: Record<Locale, Dictionary> = { en, id };

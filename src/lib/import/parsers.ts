@@ -1,6 +1,7 @@
 import 'server-only';
 import { getDocumentProxy } from 'unpdf';
 import mammoth from 'mammoth';
+import { inflateRawSync } from 'node:zlib';
 import { ImportError, MAX_PAGES, SCANNED_CHARS_PER_PAGE } from './limits';
 
 export interface ParsedDocument {
@@ -119,7 +120,11 @@ export function layoutLines(items: PdfItem[]): string[] {
   return out;
 }
 
-/** DOCX text keeping headings, paragraphs and list items as separate lines. */
+/**
+ * DOCX text keeping headings, paragraphs and list items as separate lines.
+ * pageCount: the page count Word saved in docProps/app.xml (0 when absent). It is metadata from
+ * the last save, not a fresh layout, so callers label it as such.
+ */
 export async function parseDocx(bytes: Uint8Array): Promise<ParsedDocument> {
   let html: string;
   try {
@@ -129,7 +134,48 @@ export async function parseDocx(bytes: Uint8Array): Promise<ParsedDocument> {
     throw new ImportError('malformed');
   }
   const text = htmlToLines(html);
-  return { text, pageCount: 0, scanned: false };
+  return { text, pageCount: docxSavedPageCount(bytes) ?? 0, scanned: false };
+}
+
+/**
+ * Reads <Pages> from docProps/app.xml inside a DOCX (a ZIP). Uses the ZIP central directory,
+ * so entries written with data descriptors work too. Returns null when anything is missing
+ * or unusual: it never throws. Exported for tests.
+ */
+export function docxSavedPageCount(bytes: Uint8Array): number | null {
+  try {
+    const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    // End of central directory: signature 0x06054b50, within the last 64 KiB + 22 bytes.
+    let eocd = -1;
+    for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65_557); i--) {
+      if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) return null;
+    const entries = buf.readUInt16LE(eocd + 10);
+    let p = buf.readUInt32LE(eocd + 16);
+    for (let n = 0; n < entries && p + 46 <= buf.length; n++) {
+      if (buf.readUInt32LE(p) !== 0x02014b50) return null;
+      const method = buf.readUInt16LE(p + 10);
+      const compressedSize = buf.readUInt32LE(p + 20);
+      const nameLen = buf.readUInt16LE(p + 28);
+      const extraLen = buf.readUInt16LE(p + 30);
+      const commentLen = buf.readUInt16LE(p + 32);
+      const localOffset = buf.readUInt32LE(p + 42);
+      const name = buf.toString('latin1', p + 46, p + 46 + nameLen);
+      if (name === 'docProps/app.xml') {
+        if (compressedSize > 1_000_000 || buf.readUInt32LE(localOffset) !== 0x04034b50) return null;
+        const start = localOffset + 30 + buf.readUInt16LE(localOffset + 26) + buf.readUInt16LE(localOffset + 28);
+        const raw = buf.subarray(start, start + compressedSize);
+        const xml = (method === 8 ? inflateRawSync(raw, { maxOutputLength: 2_000_000 }) : method === 0 ? raw : null)?.toString('utf8');
+        const pages = Number(xml?.match(/<(?:\w+:)?Pages>(\d{1,4})<\/(?:\w+:)?Pages>/)?.[1]);
+        return Number.isInteger(pages) && pages > 0 ? pages : null;
+      }
+      p += 46 + nameLen + extraLen + commentLen;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 /** Exported for tests. */

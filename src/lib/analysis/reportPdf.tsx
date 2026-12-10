@@ -15,7 +15,12 @@ import { SECTION_TITLES } from '@/lib/i18n/document';
  * Helvetica font (Western European characters, which covers Indonesian); characters outside it
  * are replaced so nothing renders as a blank box.
  */
-export type ReportPdfText = Dictionary['analysis'];
+export type ReportPdfText = Dictionary['analysis'] & {
+  /** v1.4.1 sections (summary, length, experience, career level); left out when absent. */
+  improve?: Dictionary['improve'];
+  levels?: Dictionary['salary']['seniorities'];
+  summaryFormula?: Dictionary['guidance']['summary']['formula'];
+};
 
 export interface ReportPdfData {
   language: Locale;
@@ -158,6 +163,8 @@ function ReportDocument({ data, t }: { data: ReportPdfData; t: ReportPdfText }) 
           </>
         )}
 
+        {t.improve && <WritingPdf report={report} t={t} />}
+
         {report.careerPositioning && (
           <>
             <T style={styles.h2}>{r.career.title}</T>
@@ -198,6 +205,78 @@ function ReportDocument({ data, t }: { data: ReportPdfData; t: ReportPdfText }) 
     </Document>
   );
 }
+
+/** v1.4.1: Professional Summary, length, work experience and career level, as on the report page. */
+function WritingPdf({ report, t }: { report: AnalysisReport; t: ReportPdfText }) {
+  const u = t.improve!;
+  const formula = t.summaryFormula ?? [];
+  const months = (n: number | null | undefined) => {
+    if (!n) return '';
+    const y = Math.floor(n / 12), m = n % 12;
+    return [y ? interpolate(y === 1 ? u.duration.years.one : u.duration.years.other, { count: y }) : '', m ? interpolate(m === 1 ? u.duration.months.one : u.duration.months.other, { count: m }) : ''].filter(Boolean).join(' ');
+  };
+  const { summary, experience, length, careerLevel } = report;
+  return (
+    <>
+      {summary && (
+        <>
+          <T style={styles.h2}>{u.summary.title}</T>
+          {summary.text ? <T>{summary.text}</T> : <T style={styles.small}>{summary.found ? u.summary.notLocated : u.summary.notFound}</T>}
+          {summary.current && <T style={styles.small}>{`${interpolate(u.summary.stats, { words: summary.current.words, sentences: summary.current.sentences, characters: summary.current.characters })} · ${u.summary.lengthStatus[summary.current.status]}`}</T>}
+          {summary.criteria.map(c => (
+            <View key={c.key} wrap={false} style={{ marginTop: 4 }}>
+              <T style={styles.label}>{`${formula.find(f => f.key === c.key)?.label ?? c.key}: ${u.summary.statuses[c.status]}`}</T>
+              {c.explanation ? <T>{c.explanation}</T> : null}
+              {c.recommendation ? <T style={styles.small}>{`${u.summary.recommendation}: ${c.recommendation}`}</T> : null}
+            </View>
+          ))}
+          {summary.suggestion && (
+            <View wrap={false} style={{ marginTop: 6 }}>
+              <T style={styles.label}>{u.summary.suggested}</T>
+              <T>{summary.suggestion}</T>
+              <T style={styles.small}>{u.summary.suggestionNote}</T>
+            </View>
+          )}
+        </>
+      )}
+      {(length || experience) && <T style={styles.h2}>{u.experience.title}</T>}
+      {length && (
+        <T>{`${u.length.title}: ${length.pageCount ? interpolate(length.pageCount === 1 ? u.length.pages.one : u.length.pages.other, { count: length.pageCount }) + ' · ' : ''}${u.length.status[length.status]}`}</T>
+      )}
+      {experience && (
+        <>
+          {experience.totalMonths ? <T style={styles.small}>{interpolate(u.experience.total, { duration: months(experience.totalMonths) })}</T> : null}
+          {experience.reductionIdeas.length > 0 && (<><T style={styles.label}>{u.length.reduce}</T><Bullets items={experience.reductionIdeas} /></>)}
+          {experience.entries.map((e, i) => (
+            <View key={i} style={{ marginTop: 6 }}>
+              <T style={styles.h3}>{`${e.title}${e.organization ? ` · ${e.organization}` : ''} (${u.experience.types[e.type]} · ${u.experience.relevance[e.relevance]} · ${u.experience.actions[e.action]})`}</T>
+              {e.reason ? <T>{e.reason}</T> : null}
+              {e.bullets.filter(b => b.suggestion).map((b, j) => (
+                <View key={j} wrap={false} style={{ marginTop: 3 }}>
+                  <T style={styles.small}>{`${r(b.original)}`}</T>
+                  <T>{`${u.experience.suggestion}: ${b.suggestion}`}</T>
+                </View>
+              ))}
+            </View>
+          ))}
+          {experience.plan.length > 0 && (<><T style={styles.label}>{u.experience.plan}</T><Bullets items={experience.plan.map(p => `${t.priority[p.priority]}: ${p.action}`)} /></>)}
+        </>
+      )}
+      {careerLevel && t.levels && (
+        <>
+          <T style={styles.h2}>{u.level.title}</T>
+          <T>{`${u.level.estimate}: ${t.levels[careerLevel.level]} · ${interpolate(u.level.confidence, { level: t.confidence[careerLevel.confidence] })}`}</T>
+          <T>{careerLevel.reasoning}</T>
+          {careerLevel.evidence.length > 0 && (<><T style={styles.label}>{u.level.evidence}</T><Bullets items={careerLevel.evidence} /></>)}
+          {careerLevel.nextLevel && <T style={styles.label}>{`${u.level.next}: ${t.levels[careerLevel.nextLevel]}`}</T>}
+          {careerLevel.gaps.length > 0 && <Bullets items={careerLevel.gaps} />}
+          <T style={styles.small}>{u.level.disclaimer}</T>
+        </>
+      )}
+    </>
+  );
+}
+const r = (s: string) => `“${s}”`;
 
 export async function downloadReportPdf(data: ReportPdfData, t: ReportPdfText): Promise<void> {
   const blob = await pdf(<ReportDocument data={data} t={t} />).toBlob();

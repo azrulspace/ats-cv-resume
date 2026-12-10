@@ -94,16 +94,114 @@ test('live: an uploaded fictional CV is analyzed end to end and the report opens
   test.skip(process.env.E2E_AI !== '1', 'Set E2E_AI=1 (server needs GEMINI_API_KEY) to run the live analysis.');
   test.setTimeout(240_000);
   await page.goto('/analysis');
-  await page.getByText('Upload a file', { exact: true }).click();
+  await page.getByText('Upload CV / Resume (PDF or Word)', { exact: true }).click();
   await page.getByTestId('analysis-file-input').setInputFiles('tests/fixtures/import/resume-en.pdf');
+  await page.getByText('No, only analyze it').click();
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Analyze resume' }).click();
   const outcome = await Promise.race([
     page.waitForURL(/\/analysis\/[0-9a-f-]{36}$/, { timeout: 200_000 }).then(() => 'report' as const),
-    page.locator('p[role="alert"]').waitFor({ timeout: 200_000 }).then(() => 'error' as const),
+    // Only alerts with text: Next.js's route announcer is an empty role="alert".
+    page.getByRole('alert').filter({ hasText: /\S/ }).waitFor({ timeout: 200_000 }).then(() => 'error' as const),
   ]);
-  if (outcome === 'error') throw new Error(`Analysis failed: ${await page.locator('p[role="alert"]').innerText()}`);
+  if (outcome === 'error') throw new Error(`Analysis failed: ${await page.getByRole('alert').filter({ hasText: /\S/ }).innerText()}`);
+  // v1.4.1 sections from the second (writing) call and the career level.
+  await expect(page.getByTestId('summary-assessment')).toBeVisible();
+  await expect(page.getByTestId('experience-assessment')).toBeVisible();
+  await expect(page.getByTestId('length-assessment')).toContainText('Counted from your PDF file');
   await expect(page.getByTestId('analysis-overall').or(page.getByRole('heading', { level: 1 }))).toBeVisible();
   const id = page.url().split('/').pop()!;
   await session.supabase.from('resume_analyses').delete().eq('id', id);
+});
+
+/* ---------------- v1.4.1 ---------------- */
+
+function v4Report() {
+  return {
+    ...syntheticReport(),
+    schemaVersion: 4,
+    summary: {
+      found: true, text: 'Product designer with five years in B2B software.',
+      criteria: ['identity', 'scope', 'expertise', 'impact', 'leadership'].map(key => ({
+        key, status: key === 'leadership' ? 'missing' : 'present', evidence: key === 'leadership' ? [] : ['Product designer'], explanation: `About ${key}.`, recommendation: '',
+      })),
+      overall: 'Good start.', recommendations: [], suggestion: 'Product designer with five years in B2B software, focused on research.',
+      current: { characters: 50, words: 8, sentences: 1, status: 'outside' }, suggested: { characters: 70, words: 12, sentences: 1, status: 'outside', firstPerson: false },
+      limits: { minWords: 40, maxWords: 90, minSentences: 2, maxSentences: 4, maxCharacters: null },
+    },
+    experience: {
+      direction: 'Product design', documentType: 'standard', totalMonths: 69, bulletLimit: 200, reductionIdeas: [], plan: [],
+      entries: [{ title: 'Product Designer', organization: 'Acme', type: 'core', relevance: 'high', action: 'keep', reason: 'Current role.', repetitive: false, hasImpact: false,
+        start: '2021-03', end: 'present', months: 69, bulletCount: 1, longBullets: 0,
+        bullets: [{ original: 'Ran weekly tests.', parts: { P: 'missing', R: 'present', A: 'present', Q: 'missing' }, issue: 'No result.', suggestion: 'Ran weekly usability tests, so [result].', improvement: 'Adds a result.', characters: 17, tooLong: false }] }],
+    },
+    length: { pageCount: 2, pageSource: 'builder_preview', status: 'recommended', documentType: 'standard' },
+    careerLevel: { level: 'mid', confidence: 'medium', reasoning: 'Owns projects end to end.', evidence: ['Ran weekly tests.'], limitations: [], nextLevel: 'senior', gaps: ['Lead a team'], totalMonths: 69 },
+    careerPositioning: { currentScope: 'Product designer.', evidence: ['Ran weekly tests.'], nextRoles: [], missingContext: [], jobFamily: 'ui_ux_designer' },
+    marketPositioning: [],
+  };
+}
+
+test('v1.4.1: a report shows the summary formula, length, experience, career level and the salary profile, and the builder panel opens it', async ({ page }) => {
+  test.skip(!tableReady, 'Needs the v1.3.4 migration (resume_analyses) on staging.');
+  // A synthetic resume of the test user, and a v4 report linked to it.
+  const { data: resumeId, error: createError } = await session.supabase.rpc('create_resume_with_sections', {
+    p_title: 'E2E v1.4.1 CV',
+    p_sections: [
+      { section_type: 'personal_info', title: 'Personal Information', position: 0, is_visible: true, entries: [{ full_name: 'Alex Sample', professional_title: 'Product Designer', email: 'alex@example.test', phone: '', city: '', country: '', linkedin_url: '', portfolio_url: '', github_url: '', other_links: [] }] },
+      { section_type: 'experience', title: 'Work Experience', position: 1, is_visible: true, entries: [{ job_title: 'Product Designer', company: 'Acme', employment_type: '', location: '', start_month: 'March', start_year: '2021', end_month: '', end_year: '', is_current: true, bullets: ['Ran weekly tests.'] }] },
+    ],
+  });
+  if (createError) throw createError;
+  const { data, error } = await session.supabase.from('resume_analyses').insert({
+    request_id: crypto.randomUUID(), resume_id: resumeId, source_type: 'resume', source_label: 'E2E v1.4.1 CV', language: 'en',
+    rubric_version: 'rubric-v1-2026-12', prompt_version: 'analysis-v4-2026-12-10', model: 'e2e-synthetic',
+    overall_score: 70, coverage: 90, category_scores: [], report: v4Report(),
+  }).select('id').single();
+  if (error) throw error;
+  try {
+    await page.goto(`/analysis/${data.id}`);
+    const summary = page.getByTestId('summary-assessment');
+    await expect(summary.getByText('Professional Identity')).toBeVisible();
+    await expect(summary.getByTestId('criterion-leadership')).toHaveText('Missing');
+    await expect(page.getByTestId('length-assessment')).toContainText('2 pages');
+    await expect(page.getByTestId('experience-assessment')).toContainText('Product Designer · Acme');
+    await expect(page.getByTestId('career-level-value')).toHaveText('Mid level');
+    await expect(page.getByRole('heading', { name: 'Career Level & Market Salary Insights' })).toBeVisible();
+    await expect(page.getByTestId('salary-profile-level')).toHaveText('Mid level');
+    await expect(page.getByTestId('salary-international').getByTestId('salary-estimate')).toBeVisible();
+    await expect(page.getByTestId('analyze-again')).toHaveAttribute('href', `/analysis?resume=${resumeId}`);
+
+    // Open in the builder: the report panel opens beside the editor and closes without leaving it.
+    await page.getByRole('link', { name: /Open in Resume Builder/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/resume/${resumeId}/edit`));
+    const panel = page.getByTestId('analysis-panel');
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole('link', { name: /Open full report/ })).toHaveAttribute('href', `/analysis/${data.id}`);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`/resume/${resumeId}/edit`));
+    await page.getByTestId('analysis-panel-toggle').click();
+    await expect(page.getByTestId('analysis-panel')).toBeVisible();
+  } finally {
+    await session.supabase.from('resume_analyses').delete().eq('id', data.id);
+    await session.supabase.from('resumes').delete().eq('id', resumeId);
+  }
+});
+
+test('v1.4.1: the analysis page offers the Resume Library and an upload that asks whether to save', async ({ page }) => {
+  await page.goto('/analysis');
+  const start = page.getByTestId('analysis-start');
+  test.skip(!(await start.isVisible()), 'AI analysis is not available on this server.');
+  await page.getByText('Upload CV / Resume (PDF or Word)', { exact: true }).click();
+  await page.getByTestId('analysis-file-input').setInputFiles('tests/fixtures/import/resume-en.pdf');
+  await page.getByRole('checkbox').check();
+  await expect(page.getByTestId('save-choice')).toContainText('Keep this resume in your Resume Library?');
+  await expect(start).toBeDisabled(); // no save choice yet
+  await page.getByText('No, only analyze it').click();
+  await expect(page.getByRole('radio', { name: /No, only analyze it/ })).toBeChecked();
+  // With the test user's monthly analyses used up, the button correctly stays disabled.
+  const usedUp = await page.getByTestId('analysis-quota').filter({ hasText: 'used this month' }).count();
+  if (usedUp) await expect(start).toBeDisabled();
+  else await expect(start).toBeEnabled();
 });

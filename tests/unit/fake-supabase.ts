@@ -18,6 +18,8 @@ export interface FakeDb {
   missingAnalyses: boolean;
   /** Make inserts into resume_analyses fail. */
   failAnalysisInsert: boolean;
+  /** Simulate a database without the v1.4.1 columns (content_hash, resume_updated_at). */
+  preV141: boolean;
   /** Monthly import limit used by the fake reserve_ai_usage (the server passes its own). */
   calls: { create: number };
 }
@@ -25,7 +27,7 @@ export interface FakeDb {
 export function createFakeDb(userId: string): FakeDb {
   const db: FakeDb = {
     tables: { import_jobs: [], profiles: [], resumes: [], ai_usage: [], resume_analyses: [], resume_sections: [] }, files: new Map(), rpcCalls: [], client: null,
-    breakDelete: false, preV132: false, missingAnalyses: false, failAnalysisInsert: false, calls: { create: 0 },
+    breakDelete: false, preV132: false, missingAnalyses: false, failAnalysisInsert: false, preV141: false, calls: { create: 0 },
   };
 
   function query(table: string) {
@@ -60,6 +62,7 @@ export function createFakeDb(userId: string): FakeDb {
           row.id ??= `analysis-${rows().length + 1}`;
           row.created_at ??= new Date().toISOString();
           if (db.failAnalysisInsert) return { data: null, error: { code: '23514', message: 'check' } };
+          if (db.preV141 && ('content_hash' in row || 'resume_updated_at' in row)) return { data: null, error: { code: 'PGRST204', message: 'column not found' } };
         }
         rows().push(row);
         return { data: returning ? [row] : null, error: null };
@@ -92,8 +95,9 @@ export function createFakeDb(userId: string): FakeDb {
       eq(col: string, val: unknown) { filters.push(r => r[col] === val); return builder; },
       gte(col: string, val: string) { filters.push(r => String(r[col]) >= val); return builder; },
       is(col: string, val: null) { filters.push(r => (r[col] ?? null) === val); return builder; },
-      not(col: string, _op: 'in', list: string) {
-        const values = list.replace(/[()]/g, '').split(',');
+      not(col: string, op: 'in' | 'is', list: string | null) {
+        if (op === 'is') { filters.push(r => (r[col] ?? null) !== list); return builder; }
+        const values = (list ?? '').replace(/[()]/g, '').split(',');
         filters.push(r => !values.includes(String(r[col])));
         return builder;
       },

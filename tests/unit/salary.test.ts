@@ -3,9 +3,9 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { ASHE, BLS, BPS, FAMILIES, FX } from '@/lib/salary/benchmarks';
+import { ASHE, BLS, BPS, DOSM, FAMILIES, FX, MOM } from '@/lib/salary/benchmarks';
 import {
-  ALL_INDONESIA, FX_STALE_AFTER_DAYS, INDUSTRIES, PROVINCES, TARGET_COUNTRIES, SUPPORTED_TARGETS, convert, fxStale, internationalEstimate, localEstimate, sourceRef, suggestFamily, OCCUPATION_GROUPS,
+  ALL_INDONESIA, FX_STALE_AFTER_DAYS, INDUSTRIES, LOCAL_COUNTRIES, PROVINCES, SENIORITIES, TARGET_COUNTRIES, SUPPORTED_TARGETS, convert, fxStale, internationalEstimate, localEstimate, sourceRef, suggestFamily, OCCUPATION_GROUPS,
 } from '@/lib/salary/estimate';
 import { AiAnalysisSchema, StoredReportSchema, mentionsMoney, normalizeAnalysis, type AiAnalysis } from '@/lib/analysis/schema';
 import { CATEGORY_IDS } from '@/lib/analysis/rubric';
@@ -82,7 +82,7 @@ describe('benchmark data contract', () => {
 
 describe('currency conversion', () => {
   it('is deterministic cross-conversion through the EUR reference rates', () => {
-    const fx = { ...FX, rates: { EUR: 1 as const, IDR: 20000, USD: 1.25, GBP: 0.8 } };
+    const fx = { ...FX, rates: { EUR: 1 as const, IDR: 20000, USD: 1.25, GBP: 0.8, SGD: 1.5, MYR: 5 } };
     expect(convert(100, 'USD', 'IDR', fx)).toBe(1_600_000);
     expect(convert(100, 'GBP', 'IDR', fx)).toBe(2_500_000);
     expect(convert(1_600_000, 'IDR', 'USD', fx)).toBeCloseTo(100, 10);
@@ -302,5 +302,83 @@ describe('roles that are not in the list (v1.4.0)', () => {
     expect(localEstimate({ familyId: null, groupCode: '999', country: 'ID', province: '9999', industry: null, employment: 'employee' }, NOW))
       .toMatchObject({ status: 'insufficient_data', reason: 'no_role' });
     expect(OCCUPATION_GROUPS).toContain('752');
+  });
+});
+
+describe('Singapore and Malaysia benchmarks (v1.4.1)', () => {
+  const base = { familyId: 'software_developer', country: 'SG' as const, arrangement: 'relocate' as const, employment: 'employee' as const };
+
+  it('both sources carry their metadata, and every mapped occupation exists in the committed data', () => {
+    for (const s of [MOM, DOSM]) {
+      expect(s.url).toMatch(/^https:\/\//);
+      expect(s.licence.length).toBeGreaterThan(5);
+      expect(isDate(s.referenceDate) && isDate(s.retrievedAt)).toBe(true);
+      expect(s.payPeriod).toBe('monthly');
+    }
+    expect(MOM).toMatchObject({ currency: 'SGD', basis: 'gross' });
+    expect(DOSM).toMatchObject({ currency: 'MYR', basis: 'unspecified' });
+    for (const f of FAMILIES) {
+      if (f.sg) expect(MOM.occupations[f.sg], `${f.id} → ${f.sg}`).toBeTruthy();
+      if (f.my) expect(DOSM.values[f.my], `${f.id} → ${f.my}`).toBeTruthy();
+      if (f.my) expect(salaryEn.mascoGroups[f.my as keyof typeof salaryEn.mascoGroups]).toBeTruthy();
+    }
+    for (const o of Object.values(MOM.occupations)) expect(o.p25! <= o.median! && o.median! <= o.p75!).toBe(true);
+    for (const c of ['SGD', 'MYR'] as const) expect(FX.rates[c]).toBeGreaterThan(0);
+  });
+
+  it('Singapore: MOM monthly gross percentiles, a yearly equivalent without bonuses, and a dated IDR conversion', () => {
+    const e = internationalEstimate(base, NOW);
+    const occ = MOM.occupations['software developer'];
+    expect(e).toMatchObject({ status: 'available', country: 'SG', currency: 'SGD', payPeriod: 'monthly', basis: 'gross', occupation: { system: 'MOM' } });
+    if (e.status !== 'available') return;
+    expect(e.values).toEqual({ p10: null, p25: occ.p25, median: occ.median, p75: occ.p75, p90: null });
+    expect(e.annual?.median).toBe(occ.median! * 12);
+    expect(e.conversion?.idr && 'median' in e.conversion.idr ? e.conversion.idr.median : 0).toBeCloseTo(convert(occ.median! * 12, 'SGD', 'IDR'), 6);
+    expect(e.caveats).toEqual(expect.arrayContaining(['gross_pay', 'excludes_bonus', 'annual_estimate', 'sg_coverage']));
+    expect(e.source.id).toBe('mom');
+  });
+
+  it('Malaysia: DOSM median and mean for the broad group, basis not stated, citizens only', () => {
+    const e = internationalEstimate({ ...base, country: 'MY' }, NOW);
+    expect(e).toMatchObject({ status: 'available', country: 'MY', currency: 'MYR', basis: 'unspecified', occupation: { code: 'professionals', system: 'MASCO 2020' } });
+    if (e.status !== 'available') return;
+    expect('median' in e.values && e.values.median).toBe(DOSM.values.professionals.median);
+    expect(e.mean).toBe(DOSM.values.professionals.mean);
+    expect(e.caveats).toEqual(expect.arrayContaining(['major_group', 'basis_unspecified', 'citizens_only']));
+    expect(e.confidence).toBe('low');
+  });
+
+  it('the local card also covers people living in Singapore or Malaysia, with the same numbers', () => {
+    const local = localEstimate({ familyId: 'software_developer', country: 'SG', province: ALL_INDONESIA, industry: null, employment: 'employee' }, NOW);
+    const intl = internationalEstimate(base, NOW);
+    expect(local.status === 'available' && intl.status === 'available' && local.values).toEqual(intl.status === 'available' && intl.values);
+    expect(localEstimate({ familyId: null, groupCode: '744', country: 'MY', province: ALL_INDONESIA, industry: null, employment: 'employee' }, NOW))
+      .toMatchObject({ status: 'insufficient_data', reason: 'group_only' });
+  });
+
+  it('never shows another country’s figure: a missing match or an uncovered country is insufficient data', () => {
+    expect(internationalEstimate({ ...base, familyId: 'secondary_teacher' }, NOW)).toMatchObject({ status: 'insufficient_data', reason: 'no_occupation_match' });
+    expect(internationalEstimate({ ...base, employment: 'contractor' }, NOW)).toMatchObject({ status: 'insufficient_data', reason: 'contractor_not_covered' });
+    for (const c of ['AU', 'JP', 'DE', 'NL', 'CA', 'AE'] as const) {
+      const e = internationalEstimate({ ...base, country: c }, NOW);
+      expect(e).toMatchObject({ status: 'insufficient_data', reason: 'unsupported_country' });
+      expect(JSON.stringify(e)).not.toMatch(/"median"/);
+    }
+    // Each covered country uses its own currency and source.
+    const bySource = Object.fromEntries((['US', 'GB', 'SG', 'MY'] as const).map(c => {
+      const e = internationalEstimate({ ...base, country: c }, NOW);
+      return [c, e.status === 'available' ? `${e.currency}/${e.source.id}` : null];
+    }));
+    expect(bySource).toEqual({ US: 'USD/bls', GB: 'GBP/ashe', SG: 'SGD/mom', MY: 'MYR/dosm' });
+  });
+
+  it('offers the six career levels, with a rule-of-thumb hint for each in both languages', () => {
+    expect([...SENIORITIES]).toEqual(['entry', 'junior', 'mid', 'senior', 'lead', 'manager']);
+    for (const s of SENIORITIES) {
+      expect(salaryEn.seniorities[s] && salaryId.seniorities[s]).toBeTruthy();
+      expect(salaryEn.seniorityHint[s] && salaryId.seniorityHint[s]).toBeTruthy();
+    }
+    expect(LOCAL_COUNTRIES).toEqual(['ID', 'MY', 'SG', 'OTHER']);
+    expect(TARGET_COUNTRIES).toEqual(['US', 'GB', 'SG', 'AU', 'MY', 'JP', 'DE', 'NL', 'CA', 'AE']); // nothing removed
   });
 });

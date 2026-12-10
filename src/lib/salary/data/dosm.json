@@ -1,0 +1,41 @@
+{
+ "source": "Department of Statistics Malaysia (DOSM), Salaries & Wages Survey: monthly salaries & wages by occupation (MASCO major group)",
+ "url": "https://open.dosm.gov.my/data-catalogue/wages_occupation",
+ "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0); cite DOSM as the source.",
+ "geography": "Malaysia (national)",
+ "period": "2025 (annual survey)",
+ "referenceDate": "2025-12-31",
+ "retrievedAt": "2026-12-10",
+ "currency": "MYR",
+ "payPeriod": "monthly",
+ "basis": "unspecified",
+ "population": "Paid employees who are Malaysian citizens, principal occupation; household survey run with the Labour Force Survey.",
+ "note": "Published for the nine MASCO major groups only (median and mean); this table does not state whether figures are gross or net.",
+ "values": {
+  "professionals": {
+   "median": 6124,
+   "mean": 6747,
+   "recipientsThousands": 1945.4
+  },
+  "technicians": {
+   "median": 3852,
+   "mean": 4256,
+   "recipientsThousands": 1527.9
+  },
+  "managers": {
+   "median": 6186,
+   "mean": 7344,
+   "recipientsThousands": 330.5
+  },
+  "clerical": {
+   "median": 2693,
+   "mean": 3029,
+   "recipientsThousands": 1360.1
+  },
+  "overall": {
+   "median": 2940,
+   "mean": 3803,
+   "recipientsThousands": 10381.6
+  }
+ }
+}

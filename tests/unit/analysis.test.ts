@@ -6,8 +6,11 @@ import { createFakeDb, type FakeDb } from './fake-supabase';
 
 const ai = vi.hoisted(() => ({
   enabled: true,
+  /** Main report calls (v1.4.1 adds a second, parallel writing call, counted in writingCalls). */
   calls: 0,
+  writingCalls: 0,
   next: null as null | ((userText: string) => unknown),
+  writing: null as null | ((userText: string) => unknown),
 }));
 const USAGE = { model: 'gemini-test', inputTokens: 3000, outputTokens: 1500, latencyMs: 1200, costUsd: 0.0046 };
 
@@ -18,9 +21,10 @@ vi.mock('@/lib/ai/config', async (importOriginal) => ({
 vi.mock('@/lib/ai/gemini', async () => {
   const { AiError } = await import('@/lib/ai/errors');
   return {
-    generateStructured: async (opts: { userText: string; schema: { safeParse: (v: unknown) => { success: boolean; data?: unknown } } }) => {
-      ai.calls++;
-      const raw = ai.next ? ai.next(opts.userText) : null;
+    generateStructured: async (opts: { system: string; userText: string; schema: { safeParse: (v: unknown) => { success: boolean; data?: unknown } } }) => {
+      const isWriting = opts.system.startsWith('You assess the writing');
+      if (isWriting) ai.writingCalls++; else ai.calls++;
+      const raw = isWriting ? (ai.writing ? ai.writing(opts.userText) : null) : ai.next ? ai.next(opts.userText) : null;
       const parsed = opts.schema.safeParse(raw);
       if (!parsed.success) throw Object.assign(new AiError('invalid_output'), { usage: USAGE });
       return { data: parsed.data, usage: USAGE };
@@ -239,7 +243,9 @@ describe('analysis service', () => {
     fake = createFakeDb(USER);
     ai.enabled = true;
     ai.calls = 0;
+    ai.writingCalls = 0;
     ai.next = () => aiAnswer();
+    ai.writing = null;
     vi.spyOn(console, 'error').mockImplementation(() => {});
     seedResume();
   });
@@ -277,7 +283,7 @@ describe('analysis service', () => {
     const input = fromResume();
     const first = await runAnalysis(db(), USER, input);
     const second = await runAnalysis(db(), USER, input);
-    expect(second).toEqual({ id: first.id, duplicate: true });
+    expect(second).toEqual({ id: first.id, duplicate: true, resumeId: null });
     expect(ai.calls).toBe(1);
     expect(usage().filter(u => u.status === 'succeeded')).toHaveLength(1);
   });
@@ -293,7 +299,8 @@ describe('analysis service', () => {
     ai.next = () => ({ overview: 'x', categories: [{ id: 'ats', score: 500 }] });
     await expect(runAnalysis(db(), USER, fromResume())).rejects.toMatchObject({ code: 'ai_failed' });
     expect(fake.tables.resume_analyses).toHaveLength(0);
-    expect(usage()[0]).toMatchObject({ status: 'failed', error_code: 'invalid_output', input_tokens: USAGE.inputTokens });
+    // Both calls ran (the writing call failed too here), so the failed row records the tokens of both.
+    expect(usage()[0]).toMatchObject({ status: 'failed', error_code: 'invalid_output', input_tokens: USAGE.inputTokens * 2 });
   });
 
   it('a failed save is not charged', async () => {

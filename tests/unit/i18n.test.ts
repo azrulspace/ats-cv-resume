@@ -86,7 +86,7 @@ describe('dictionaries', () => {
     // Parents whose children are picked by a runtime value (step name, error code, section type…).
     const dynamic = ['importer.steps', 'importer.errors', 'importer.warnings', 'editor.ats.checks', 'editor.ats.severity',
       'editor.sectionDescriptions', 'editor.dnd.items', 'guidance', 'landing', 'common.months',
-      'salary.families', 'salary.industries', 'salary.groups'];
+      'salary.families', 'salary.industries', 'salary.groups', 'salary.bases', 'salary.mascoGroups'];
     const unused: string[] = [];
     const walk = (o: unknown, path: string[]) => {
       if (typeof o !== 'object' || o === null || Array.isArray(o)) return;

@@ -1,0 +1,179 @@
+{
+ "source": "Ministry of Manpower Singapore, Occupational Wage Survey: Resident Occupational Wages (all industries)",
+ "url": "https://data.gov.sg/datasets/d_9917e751f7498502f70052a940a3f312/view",
+ "licence": "Singapore Open Data Licence v1.0; source: Manpower Research & Statistics Department, MOM.",
+ "geography": "Singapore (national)",
+ "period": "June 2025",
+ "referenceDate": "2025-06-30",
+ "retrievedAt": "2026-12-10",
+ "tableUpdated": "2026-11-18",
+ "currency": "SGD",
+ "payPeriod": "monthly",
+ "basis": "gross",
+ "population": "Full-time resident employees in private sector establishments with at least 25 employees. Monthly gross wage: basic wage plus overtime, commissions, allowances and other regular cash payments, before employee CPF and income tax; excludes employer CPF and bonuses.",
+ "note": "Published as 25th, 50th and 75th percentiles; no 10th or 90th. MOM appears to top-code high values (e.g. 20,000).",
+ "occupations": {
+  "software developer": {
+   "title": "Software Developer",
+   "p25": 5994,
+   "median": 7808,
+   "p75": 11092
+  },
+  "web/mobile applications developer": {
+   "title": "Web/Mobile Applications Developer",
+   "p25": 4818,
+   "median": 6290,
+   "p75": 8495
+  },
+  "data scientist": {
+   "title": "Data Scientist",
+   "p25": 7857,
+   "median": 10111,
+   "p75": 13727
+  },
+  "statistical officer/data analyst": {
+   "title": "Statistical Officer/Data Analyst",
+   "p25": 4561,
+   "median": 5869,
+   "p75": 7375
+  },
+  "security operations specialist": {
+   "title": "Security Operations Specialist",
+   "p25": 8047,
+   "median": 10148,
+   "p75": 12083
+  },
+  "systems designer/analyst": {
+   "title": "Systems Designer/Analyst",
+   "p25": 5540,
+   "median": 6840,
+   "p75": 8800
+  },
+  "network/server/applications/computer systems administrator": {
+   "title": "Network/Server/Applications/Computer Systems Administrator",
+   "p25": 4712,
+   "median": 6167,
+   "p75": 8850
+  },
+  "data/database administrator": {
+   "title": "Data/Database Administrator",
+   "p25": 5750,
+   "median": 8471,
+   "p75": 13540
+  },
+  "it support technician": {
+   "title": "It Support Technician",
+   "p25": 3150,
+   "median": 4586,
+   "p75": 6326
+  },
+  "ict service manager": {
+   "title": "Ict Service Manager",
+   "p25": 7249,
+   "median": 9510,
+   "p75": 12436
+  },
+  "interaction designer": {
+   "title": "Interaction Designer",
+   "p25": 6887,
+   "median": 10477,
+   "p75": 15966
+  },
+  "graphic designer": {
+   "title": "Graphic Designer",
+   "p25": 3200,
+   "median": 4225,
+   "p75": 5500
+  },
+  "accountant (excluding tax accountant)": {
+   "title": "Accountant (Excluding Tax Accountant)",
+   "p25": 4638,
+   "median": 5968,
+   "p75": 7953
+  },
+  "financial analyst": {
+   "title": "Financial Analyst",
+   "p25": 6050,
+   "median": 8366,
+   "p75": 12786
+  },
+  "marketing manager": {
+   "title": "Marketing Manager",
+   "p25": 6773,
+   "median": 10069,
+   "p75": 15600
+  },
+  "digital marketing professional": {
+   "title": "Digital Marketing Professional",
+   "p25": 4165,
+   "median": 5623,
+   "p75": 7754
+  },
+  "personnel/human resource officer": {
+   "title": "Personnel/Human Resource Officer",
+   "p25": 3522,
+   "median": 4565,
+   "p75": 6163
+  },
+  "business/financial project management professional": {
+   "title": "Business/Financial Project Management Professional",
+   "p25": 5400,
+   "median": 7670,
+   "p75": 10800
+  },
+  "business consultant": {
+   "title": "Business Consultant",
+   "p25": 5400,
+   "median": 7000,
+   "p75": 10690
+  },
+  "business development executive": {
+   "title": "Business Development Executive",
+   "p25": 3689,
+   "median": 5084,
+   "p75": 6600
+  },
+  "customer service officer/clerk": {
+   "title": "Customer Service Officer/Clerk",
+   "p25": 2500,
+   "median": 3300,
+   "p75": 4412
+  },
+  "secretary": {
+   "title": "Secretary",
+   "p25": 3100,
+   "median": 4480,
+   "p75": 5920
+  },
+  "chief operating officer/general manager": {
+   "title": "Chief Operating Officer/General Manager",
+   "p25": 10000,
+   "median": 13750,
+   "p75": 19585
+  },
+  "registered nurse and related nursing professional (excluding enrolled nurse)": {
+   "title": "Registered Nurse And Related Nursing Professional (Excluding Enrolled Nurse)",
+   "p25": 4261,
+   "median": 5210,
+   "p75": 6843
+  },
+  "mechanical engineer": {
+   "title": "Mechanical Engineer",
+   "p25": 4615,
+   "median": 6015,
+   "p75": 8210
+  },
+  "civil engineer": {
+   "title": "Civil Engineer",
+   "p25": 4785,
+   "median": 5974,
+   "p75": 7550
+  },
+  "electrical engineer": {
+   "title": "Electrical Engineer",
+   "p25": 4748,
+   "median": 6042,
+   "p75": 7643
+  }
+ }
+}

@@ -38,7 +38,7 @@ function record(over: Partial<AnalysisRecord> = {}): AnalysisRecord {
   return {
     id: 'a1', createdAt: '2026-12-10T08:00:00Z', sourceType: 'resume', sourceLabel: 'My CV', resumeId: 'r1', language: 'en',
     overallScore: scores.overall, coverage: scores.coverage, rubricVersion: 'rubric-v1-2026-12', promptVersion: 'analysis-v1', model: 'gemini-test',
-    report, ...over,
+    contentHash: null, resumeUpdatedAt: null, report, ...over,
   };
 }
 
@@ -70,7 +70,9 @@ describe('analysis report view', () => {
     render(<AnalysisReportView record={record()} pdfText={getDictionary('en').analysis} />);
     const links = screen.getAllByRole('link', { name: 'Open in the builder' }).map(a => a.getAttribute('href'));
     expect(links).toContain('/resume/r1/edit?section=experience');
-    expect(screen.getByRole('link', { name: /Edit this resume/ }).getAttribute('href')).toBe('/resume/r1/edit');
+    // v1.4.1: the primary action opens the builder with the report panel; "Analyze again" preselects this resume.
+    expect(screen.getByRole('link', { name: /Open in Resume Builder/ }).getAttribute('href')).toBe('/resume/r1/edit?panel=analysis');
+    expect(screen.getByTestId('analyze-again').getAttribute('href')).toBe('/analysis?resume=r1');
   });
 
   it('has no builder links for an uploaded file, and says when there is no overall score', () => {
@@ -78,7 +80,8 @@ describe('analysis report view', () => {
     const thin = computeScores({ ats: 70, summary: 70 });
     render(<AnalysisReportView record={{ ...base, overallScore: thin.overall, coverage: thin.coverage }} pdfText={getDictionary('en').analysis} />);
     expect(screen.queryAllByRole('link', { name: 'Open in the builder' })).toHaveLength(0);
-    expect(screen.getByRole('link', { name: /Import into the builder/ }).getAttribute('href')).toBe('/dashboard?new=import');
+    expect(screen.getByRole('link', { name: /Save to Resume Library/ }).getAttribute('href')).toBe('/dashboard?new=import');
+    expect(screen.getByText(/wasn’t saved/)).toBeTruthy();
     expect(screen.getAllByText('No overall score').length).toBeGreaterThan(0);
     expect(screen.getByText(/Less than 60% of the rubric/)).toBeTruthy();
   });
@@ -114,4 +117,85 @@ describe('analysis report view', () => {
     expect(screen.getByText(/Run a new analysis to see it/)).toBeTruthy();
     expect(screen.queryByTestId('market-positioning')).toBeNull();
   });
+
+  it('v1.4.1: summary formula, length, experience and career level sections, with Builder labels', () => {
+    const r = record();
+    const report = { ...r.report, schemaVersion: 4, ...V141 };
+    render(<AnalysisReportView record={{ ...r, report }} pdfText={getDictionary('en').analysis} freshness="current" />);
+    const summary = screen.getByTestId('summary-assessment');
+    // Formula step names come from the Writing tips.
+    for (const label of ['Professional Identity', 'Years / Scope of Experience', 'Core Expertise', 'Business / User Impact', 'Leadership']) expect(within(summary).getByText(label)).toBeTruthy();
+    expect(within(summary).getByTestId('criterion-leadership').textContent).toBe('Missing');
+    expect(within(summary).getByText(/The Builder sets no character limit/)).toBeTruthy();
+    expect(within(summary).getByTestId('summary-suggestion').textContent).toContain('Product designer with five years');
+    expect(screen.getByTestId('length-assessment').textContent).toContain('2 pages');
+    expect(screen.getByTestId('length-assessment').textContent).toContain('From the Resume Builder preview');
+    const exp = screen.getByTestId('experience-assessment');
+    expect(within(exp).getByText('Consider removing (your call)')).toBeTruthy();
+    expect(within(exp).getByText(/nothing is removed/)).toBeTruthy();
+    expect(within(exp).getByText('Total experience from your dates: 5 years 9 months (overlapping roles counted once).')).toBeTruthy();
+    expect(screen.getByTestId('career-level-value').textContent).toBe('Mid level');
+    expect(screen.getByText('Career Level & Market Salary Insights')).toBeTruthy();
+    // The salary section starts from the inferred level and role; no manual choice needed.
+    expect(screen.getByTestId('salary-profile-level').textContent).toBe('Mid level');
+    expect(screen.getByTestId('report-current')).toBeTruthy();
+  });
+
+  it('an outdated report says so, offers to analyze the latest version, and lists the history', () => {
+    const r = record();
+    const history = [
+      { id: 'a2', createdAt: '2026-12-12T08:00:00Z', sourceType: 'resume' as const, sourceLabel: 'My CV', resumeId: 'r1', language: 'en' as const, overallScore: 88, coverage: 100 },
+      { id: 'a1', createdAt: r.createdAt, sourceType: 'resume' as const, sourceLabel: 'My CV', resumeId: 'r1', language: 'en' as const, overallScore: r.overallScore, coverage: r.coverage },
+    ];
+    render(<AnalysisReportView record={r} pdfText={getDictionary('en').analysis} freshness="outdated" history={history} />);
+    expect(screen.getByTestId('report-outdated').textContent).toContain('Analysis outdated');
+    expect(screen.getByTestId('analyze-again').textContent).toContain('Analyze the latest version');
+    const list = screen.getByTestId('report-history');
+    expect(within(list).getByText('This report')).toBeTruthy();
+    expect(within(list).getByRole('link').getAttribute('href')).toBe('/analysis/a2');
+  });
+
+  it('reports from before 1.4.1 explain the missing sections instead of breaking', () => {
+    const r = record();
+    const old = { ...r.report, schemaVersion: 3 } as typeof r.report;
+    delete old.careerLevel;
+    render(<AnalysisReportView record={{ ...r, report: old }} pdfText={getDictionary('en').analysis} />);
+    expect(screen.getAllByText(/Reports made before version 1.4.1 don’t include this section/).length).toBe(2);
+    expect(screen.getByText(/don’t include a career level/)).toBeTruthy();
+    // Without an inferred level the salary pickers are shown.
+    expect(screen.getByTestId('salary-role')).toBeTruthy();
+  });
+
+  it('shows the new sections in Indonesian', () => {
+    const r = record({ language: 'id' });
+    render(<AnalysisReportView record={{ ...r, report: { ...r.report, schemaVersion: 4, ...V141 } }} pdfText={getDictionary('id').analysis} />, { locale: 'id' });
+    expect(screen.getByText('Identitas Profesional')).toBeTruthy();
+    expect(screen.getByText('Tingkat Karier & Wawasan Gaji Pasar')).toBeTruthy();
+    expect(screen.getByText('Panjang resume')).toBeTruthy();
+  });
 });
+
+const V141 = {
+  summary: {
+    found: true, text: 'Product designer with five years in B2B software.',
+    criteria: (['identity', 'scope', 'expertise', 'impact', 'leadership'] as const).map(key => ({
+      key, status: key === 'leadership' ? 'missing' as const : 'present' as const, evidence: key === 'leadership' ? [] : ['Product designer'], explanation: `About ${key}.`, recommendation: '',
+    })),
+    overall: 'Good start.', recommendations: [],
+    suggestion: 'Product designer with five years in B2B software, focused on research.',
+    current: { characters: 50, words: 8, sentences: 1, status: 'outside' as const },
+    suggested: { characters: 70, words: 12, sentences: 1, status: 'outside' as const, firstPerson: false },
+    limits: { minWords: 40, maxWords: 90, minSentences: 2, maxSentences: 4, maxCharacters: null },
+  },
+  experience: {
+    direction: 'Product design', documentType: 'standard' as const, totalMonths: 69, bulletLimit: 200, reductionIdeas: [],
+    plan: [{ priority: 'high' as const, action: 'Add results.' }],
+    entries: [{
+      title: 'Designer', organization: 'Old Co', type: 'older' as const, relevance: 'low' as const, action: 'consider_removing' as const, reason: 'Unrelated and old.',
+      repetitive: false, hasImpact: false, start: '2012-01', end: '2013-12', months: 24, bulletCount: 1, longBullets: 0,
+      bullets: [{ original: 'Made posters.', parts: { P: 'missing' as const, R: 'present' as const, A: 'present' as const, Q: 'missing' as const }, issue: 'No result.', suggestion: 'Made posters for [event], so [result].', improvement: 'Adds context.', characters: 13, tooLong: false }],
+    }],
+  },
+  length: { pageCount: 2, pageSource: 'builder_preview' as const, status: 'recommended' as const, documentType: 'standard' as const },
+  careerLevel: { level: 'mid' as const, confidence: 'medium' as const, reasoning: 'Owns projects.', evidence: ['Ran weekly usability tests'], limitations: [], nextLevel: 'senior' as const, gaps: ['Lead a team'], totalMonths: 69 },
+};

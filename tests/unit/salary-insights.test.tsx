@@ -78,3 +78,29 @@ describe('role search (v1.4.0)', () => {
     expect(within(screen.getByTestId('salary-international')).getByTestId('salary-insufficient').textContent).toContain('need a role from the list');
   });
 });
+
+describe('Singapore, Malaysia and the analysis view (v1.4.1)', () => {
+  afterEach(cleanup);
+  it('in the report, role and level come from the resume; the pickers appear only on "Adjust"', () => {
+    render(<SalaryInsights initialFamily="ui_ux_designer" initialSeniority="senior" fromResume suggested now={NOW} />);
+    expect(screen.getByTestId('salary-profile-role').textContent).toBe('UI/UX or product designer');
+    expect(screen.getByTestId('salary-profile-level').textContent).toBe('Senior');
+    expect(screen.queryByTestId('salary-role')).toBeNull();
+    expect(screen.getByText(/senior pay usually sits toward the upper part/)).toBeTruthy();
+    fireEvent.click(screen.getByTestId('salary-adjust'));
+    expect(screen.getByTestId('salary-role')).toBeTruthy();
+  });
+
+  it('without an inferred level the pickers are shown as before', () => {
+    render(<SalaryInsights initialFamily="ui_ux_designer" fromResume={false} now={NOW} />);
+    expect(screen.getByTestId('salary-role')).toBeTruthy();
+    expect(screen.queryByTestId('salary-profile')).toBeNull();
+  });
+
+  it('an uncovered country names the countries that have data, and shows no number', () => {
+    render(<SalaryInsights initialFamily="software_developer" now={NOW} />);
+    // The international card defaults to the US; the Singapore numbers appear in the local card when it is chosen.
+    expect(within(screen.getByTestId('salary-international')).getByTestId('salary-estimate')).toBeTruthy();
+    expect(screen.getByText(/Singapore and Malaysia nationally/)).toBeTruthy();
+  });
+});

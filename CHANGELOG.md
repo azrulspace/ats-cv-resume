@@ -7,6 +7,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [1.4.1] — 2026-12-10 (staging, in owner testing) — Resume improvement workflow
+
+Turns the analysis report into a workflow connected to the Resume Library and the Resume Builder. Needs one new, additive migration: `supabase/migrations/20261212000000_v1_4_1_analysis_versions.sql` (the app also works without it, minus version tracking). Prompt `analysis-v4.1-2026-12-10`, report schema v4. Details: [docs/DATA_MODEL.md](docs/DATA_MODEL.md), [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md), [docs/SALARY_DATA.md](docs/SALARY_DATA.md).
+
+### Added
+- **Professional Summary assessment** against the Builder's own Writing tips formula (five parts), with quotes from the resume, word/sentence/character counts against the Builder range (computed in code) and a grounded suggested summary.
+- **Work experience assessment:** relevance, type and suggested action per role; PRAQ review of every bullet with grounded rewrites; dates and durations from code; improvement plan. **Resume length** from the PDF, Word's saved page count or the builder preview.
+- **Career level** (entry to manager) with evidence, confidence, limitations and next level. The salary section is now **Career Level & Market Salary Insights** and starts from the inferred role and level.
+- **Singapore (MOM) and Malaysia (DOSM) salary benchmarks**, local and international, with SGD and MYR ECB rates; experience levels Junior and Manager.
+- **Analysis page:** Resume Library list with last analysis and "edited since" notes; upload with an explicit **save to Resume Library** choice (no duplicates, original file never kept); **real progress** streamed from the server; retry and recovery.
+- **Report versions:** fingerprint of the analyzed text; **Analysis outdated** on the report and in the builder; report history per resume; Analyze again / the latest version.
+- **Resume Builder report panel:** latest score, freshness, what to fix first with Go to section, summary review and bullet rewrites with confirmed **Apply** and **Undo**, history, analyze from the builder.
+- Report PDF includes the new sections. Shared writing standards module (`src/lib/writing/standards.ts`) used by the summary meter, ATS check and analysis.
+
+### Fixed
+- **"Future date" / "typo" remarks about recent dates** (seen in the owner's report: "Correct future dates (2026)…"): dates are now checked in code against today and the result is given to the model; when no date is in the future, such remarks are removed and the report says so. Found again by the live eval before the fix.
+- Singapore and Malaysia showed *Insufficient data*: there was no data source for them (by design), now added.
+
+### Changed
+- Analysis uses two Gemini calls in parallel (main report; summary and experience), one quota use. About 3,000 extra tokens per analysis (live: ~4 s). `POST /api/analyses` streams progress (`Accept: application/x-ndjson`) and still answers plain JSON otherwise.
+- ECB exchange-rate snapshot refreshed (9 Dec 2026).
+
 ## [1.4.0] — 2026-12-09 (staging, release candidate) — Consolidation, QA and release readiness
 
 Consolidates 1.3.2–1.3.5. Needs the three migrations listed in [docs/RELEASE_1.4.0.md](docs/RELEASE_1.4.0.md) (none new in 1.4.0). Not released to production: see the release blockers in the final release report.

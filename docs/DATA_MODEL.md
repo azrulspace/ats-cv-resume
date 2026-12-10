@@ -149,7 +149,7 @@ Without this migration the app still works: resumes are read with `select('*')`,
 | resume_id | The analyzed resume (`ON DELETE SET NULL`: the report stays when the resume is deleted); NULL for uploads |
 | source_type, source_label | `resume` or `upload`; resume title or file name (≤ 200 chars) |
 | language | Report language `en` / `id` |
-| rubric_version, prompt_version, model | Versions used (`rubric-v1-2026-12`; `analysis-v1-2026-12-10` for 1.3.4 reports, `analysis-v2-2026-12-12` for the first 1.3.5 build, `analysis-v2-2026-12-13` from the 1.4.0 live-test fix, `analysis-v3-2026-12-15` from report v3) and the Gemini model id |
+| rubric_version, prompt_version, model | Versions used (`rubric-v1-2026-12`; `analysis-v1-2026-12-10` for 1.3.4 reports, `analysis-v2-2026-12-12` for the first 1.3.5 build, `analysis-v2-2026-12-13` from the 1.4.0 live-test fix, `analysis-v3-2026-12-15` from report v3, `analysis-v4.1-2026-12-10` from 1.4.1) and the Gemini model id |
 | overall_score | 0–100 computed by the app, or NULL when coverage < 60 % |
 | coverage | Percent of the rubric's weight that could be assessed |
 | category_scores | `[{ id, weight, score\|null }]` (8 categories) |
@@ -165,9 +165,24 @@ RLS: select, insert and delete only own rows; insert also requires a linked resu
 - `marketPositioning`: `[{ action, reason }]` (up to 5).
 - New `checks` codes: `career_no_evidence`, `salary_removed` (AI text mentioning pay figures is dropped).
 
-**Salary benchmarks (1.3.5)** are not in the database. They are curated JSON files in `src/lib/salary/data/` (`families.json`, `bps.json`, `bls.json`, `ashe.json`, `fx.json`), validated by Zod at build time and refreshed by `scripts/salary/*` through pull requests. Estimates are computed in the browser and never stored. See [SALARY_DATA.md](SALARY_DATA.md).
+**Salary benchmarks (1.3.5)** are not in the database. They are curated JSON files in `src/lib/salary/data/` (`families.json`, `bps.json`, `bls.json`, `ashe.json`, `mom.json` and `dosm.json` from 1.4.1, `fx.json`), validated by Zod at build time and refreshed by `scripts/salary/*` through pull requests. Estimates are computed in the browser and never stored. See [SALARY_DATA.md](SALARY_DATA.md).
 
 **Uploads for analysis** go to the same private `resume-imports` bucket at `<user id>/analysis-<request id>.<pdf|docx>` (path built by the server). The server reads the file, deletes it and verifies the deletion before any AI call; if the request stops earlier the file is still deleted, and the import sweeper removes any leftover after its age limit.
+
+### Added in 1.4.1 (migration `20261212000000_v1_4_1_analysis_versions.sql`; staging first, idempotent, additive, rollback in its header)
+
+**`resume_analyses`** gets two nullable columns and two indexes. No data changes; reports saved earlier keep NULL.
+
+| Column / index | Meaning |
+|---|---|
+| content_hash | SHA-256 (hex, CHECK `^[0-9a-f]{64}$`) of the exact text the analysis read (the resume as plain text, cut at 30,000 characters). Not the text itself. The report page and the builder panel compare it with the resume's current text: different → **Analysis outdated** |
+| resume_updated_at | `resumes.updated_at` at the time of the analysis |
+| `resume_analyses_resume_created_idx (resume_id, created_at DESC)` | Report history and latest report of one resume |
+| `resume_analyses_user_hash_idx (user_id, content_hash)` | Finds an earlier upload of the same text, so saving an upload to the Resume Library twice reuses the first resume |
+
+- **Relationships:** one resume → many reports (history). A report links to its resume (`resume_id`) and to the version it read (`content_hash`, `resume_updated_at`). Reports from uploads link to a resume only when the user chose **Save to Resume Library**. Older reports without a hash count as outdated when the resume was edited after them, otherwise "version unknown".
+- **Without the migration** the 1.4.1 app still works: the insert is retried without the two columns (`PGRST204`/`42703`) and reports show "version unknown".
+- **Saving an upload** creates the resume with `create_resume_with_sections` from the rule-based reading of the file text (no extra AI call). The original file is never kept (unchanged privacy rule).
 
 ## 3. Problems in the current model
 
@@ -330,4 +345,13 @@ The preview, PDF, DOCX, Add-section sheet, completion and ATS checks all read fr
 ### Analysis report v3 (1.4.0)
 
 `report.schemaVersion = 3`. Each `actionPlan` item may carry `quote` (text copied from the resume, kept only when the code finds it in the resume text) and `suggestion` (replacement wording, dropped if it adds a number the resume doesn't have). Both are optional, so v1 and v2 reports still load. The prompt also carries the server's date, so recent dates aren't reported as future dates or typos.
+
+### Analysis report v4 (1.4.1)
+
+`report.schemaVersion = 4`. Four optional fields; every earlier report still loads (unknown `checks` codes are dropped when read):
+- `summary`: the Professional Summary against the Builder's five-part formula (`identity`, `scope`, `expertise`, `impact`, `leadership`), each `{ key, status: present|partial|missing|not_applicable|unknown, evidence[], explanation, recommendation }`; the summary text as analyzed; `current` and `suggested` counts (words, sentences, characters, status against 2–4 sentences / 40–90 words, computed in code); `suggestion` (dropped if it adds numbers); `limits` used at the time (`maxCharacters: null`: the Builder sets none). `null` when the writing call failed.
+- `experience`: `{ direction, documentType: standard|academic|executive, entries[], plan[], reductionIdeas[], totalMonths, bulletLimit }`. Each entry: type (core, supporting, older, internship, freelance, project, volunteer), relevance, action (keep, shorten, consolidate, move, consider_removing), reason, `repetitive`, `hasImpact`, dates and months from the resume (code), bullet count and long bullets (code), and per bullet the PRAQ parts (`P`, `R`, `A`, `Q`: present|weak|missing), issue, suggestion and improvement. Entries and bullets must be found in the resume.
+- `length`: `{ pageCount, pageSource: pdf|docx_metadata|builder_preview|null, status: recommended|review|optimize|context|unknown, documentType }`.
+- `careerLevel`: `{ level: entry|junior|mid|senior|lead|manager, confidence, reasoning, evidence[] (quotes found in the resume), limitations[], nextLevel, gaps[], totalMonths }`.
+- New `checks`: `level_no_evidence`, `date_claim_removed`, `summary_not_located`, `summary_evidence_removed`, `summary_suggestion_removed`, `entry_removed`, `bullet_removed`, `bullet_suggestion_removed`, `writing_unavailable`.
 

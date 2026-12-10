@@ -250,6 +250,9 @@ export interface Database {
           category_scores: Json;
           report: Json;
           created_at: string;
+          /** v1.4.1 (nullable): fingerprint of the analyzed text and the resume's last change at that time. */
+          content_hash: string | null;
+          resume_updated_at: string | null;
         };
         Insert: {
           id?: string;
@@ -267,6 +270,8 @@ export interface Database {
           category_scores: Json;
           report: Json;
           created_at?: string;
+          content_hash?: string | null;
+          resume_updated_at?: string | null;
         };
         // Saved reports are never changed.
         Update: { [_ in never]: never };
