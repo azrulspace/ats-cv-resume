@@ -7,9 +7,9 @@ import { DOCUMENT_TYPES, claimsFutureDate, lengthStatus, type DocumentType, type
 import { clean, mentionsMoney, normalizeForMatch, numbersIn } from './text';
 
 /**
- * Writing assessment (v1.4.1): Professional Summary against the Builder's five-part formula and
- * Work Experience against its PRAQ formula, from a second AI call that runs in parallel with the
- * main analysis. Like the main report, model output is untrusted: quotes must be in the resume,
+ * Writing assessment (v1.4.1): Professional Summary against the Builder's five-part formula,
+ * Work Experience against its PRAQ formula (with consolidated, ready-to-copy bullets per role) and
+ * Skills grouped into categories, from a second AI call that runs in parallel with the main analysis. Like the main report, model output is untrusted: quotes must be in the resume,
  * suggestions may not add numbers, and every count (words, sentences, characters, bullet lengths,
  * durations, page count) is computed in code.
  */
@@ -62,12 +62,23 @@ export const AiWritingSchema = z.object({
         A: z.enum(PART_STATUSES),
         Q: z.enum(PART_STATUSES),
         issue: text(),
-        suggestion: text(),
-        improvement: text(),
+      })),
+      // v5: the role's bullets rewritten as fewer, stronger PRAQ bullets grounded in the originals.
+      recommendedCount: z.number(),
+      consolidation: text(),
+      recommended: z.array(z.object({
+        text: text(),
+        P: text(), R: text(), A: text(), Q: text(),
+        basedOn: list(),
       })),
     })),
     plan: z.array(z.object({ priority: z.enum(['high', 'medium', 'low']), action: text() })),
     reductionIdeas: list(),
+  }),
+  // v5: skills grouped into categories: listed by the candidate, evidenced elsewhere in the resume, or suggested to develop.
+  skills: z.object({
+    categories: z.array(z.object({ name: text(), listed: list(), evidenced: list(), suggested: list() })),
+    note: text(),
   }),
 });
 export type AiWriting = z.infer<typeof AiWritingSchema>;
@@ -93,8 +104,8 @@ export interface SummaryAssessment {
   suggestion: string | null;
   current: TextStats | null;
   suggested: (TextStats & { firstPerson: boolean }) | null;
-  /** The Builder's limits at the time of the analysis (kept with the report). */
-  limits: { minWords: number; maxWords: number; minSentences: number; maxSentences: number; maxCharacters: number | null };
+  /** The Builder's limits at the time of the analysis (kept with the report): characters from v5, words in 1.4.1 reports. */
+  limits: Record<string, number | null>;
 }
 
 export interface BulletResult {
@@ -123,6 +134,33 @@ export interface EntryResult {
   bulletCount: number | null;
   longBullets: number | null;
   bullets: BulletResult[];
+  /** v5: how many bullets the role needs, why, and the recommended bullets (absent in older reports). */
+  recommendedCount?: number | null;
+  consolidation?: string;
+  recommended?: RecommendedBullet[];
+}
+
+export interface RecommendedBullet {
+  text: string;
+  /** What each PRAQ part is in this bullet; '' when the resume doesn't establish it (the user must add it). */
+  praq: Record<PraqPart, string>;
+  /** Original bullets it is built from (found in the resume). */
+  basedOn: string[];
+}
+
+export interface SkillCategory {
+  name: string;
+  /** Listed by the candidate (found in the resume). */
+  listed: string[];
+  /** Shown elsewhere in the resume (experience, projects), not in the skills list. */
+  evidenced: string[];
+  /** Suggested to develop: not claimed as the candidate's skills. */
+  suggested: string[];
+}
+
+export interface SkillsAssessment {
+  categories: SkillCategory[];
+  note: string;
 }
 
 export interface ExperienceAssessment {
@@ -143,12 +181,15 @@ export interface LengthAssessment {
   documentType: DocumentType;
 }
 
-export const WRITING_CHECKS = ['summary_not_located', 'summary_evidence_removed', 'summary_suggestion_removed', 'entry_removed', 'bullet_removed', 'bullet_suggestion_removed', 'writing_unavailable'] as const;
+export const WRITING_CHECKS = ['summary_not_located', 'summary_evidence_removed', 'summary_suggestion_removed', 'entry_removed', 'bullet_removed', 'bullet_suggestion_removed', 'skill_removed', 'writing_unavailable'] as const;
 export type WritingCheck = (typeof WRITING_CHECKS)[number] | 'date_claim_removed';
 
 /* ---------------- Stored-report validation (old or odd rows can't break the page) ---------------- */
 
-const statsSchema = z.object({ characters: z.number(), words: z.number(), sentences: z.number(), status: z.enum(['empty', 'within', 'outside']) });
+const statsSchema = z.object({
+  characters: z.number(), words: z.number(), sentences: z.number(),
+  status: z.enum(['empty', 'too_short', 'short', 'ideal', 'long', 'too_long', 'within', 'outside']),
+});
 
 export const StoredSummarySchema = z.object({
   found: z.boolean(),
@@ -162,7 +203,7 @@ export const StoredSummarySchema = z.object({
   suggestion: z.string().nullable(),
   current: statsSchema.nullable(),
   suggested: statsSchema.extend({ firstPerson: z.boolean() }).nullable(),
-  limits: z.object({ minWords: z.number(), maxWords: z.number(), minSentences: z.number(), maxSentences: z.number(), maxCharacters: z.number().nullable() }),
+  limits: z.record(z.string(), z.number().nullable()),
 }) satisfies z.ZodType<SummaryAssessment>;
 
 const partStatus = z.enum(PART_STATUSES);
@@ -179,12 +220,22 @@ export const StoredExperienceSchema = z.object({
       issue: z.string(), suggestion: z.string().nullable(), improvement: z.string().nullable(),
       characters: z.number(), tooLong: z.boolean(),
     })),
+    recommendedCount: z.number().nullable().optional(),
+    consolidation: z.string().optional(),
+    recommended: z.array(z.object({
+      text: z.string(), praq: z.object({ P: z.string(), R: z.string(), A: z.string(), Q: z.string() }), basedOn: z.array(z.string()),
+    })).optional(),
   })),
   plan: z.array(z.object({ priority: z.enum(['high', 'medium', 'low']), action: z.string() })),
   reductionIdeas: z.array(z.string()),
   totalMonths: z.number().nullable(),
   bulletLimit: z.number(),
 }) satisfies z.ZodType<ExperienceAssessment>;
+
+export const StoredSkillsSchema = z.object({
+  categories: z.array(z.object({ name: z.string(), listed: z.array(z.string()), evidenced: z.array(z.string()), suggested: z.array(z.string()) })),
+  note: z.string(),
+}) satisfies z.ZodType<SkillsAssessment>;
 
 export const StoredLengthSchema = z.object({
   pageCount: z.number().nullable(),
@@ -220,7 +271,7 @@ export interface WritingContext {
 }
 
 export function normalizeWriting(ai: AiWriting, ctx: WritingContext): {
-  summary: SummaryAssessment; experience: ExperienceAssessment; length: LengthAssessment; checks: WritingCheck[];
+  summary: SummaryAssessment; experience: ExperienceAssessment; skills: SkillsAssessment; length: LengthAssessment; checks: WritingCheck[];
 } {
   const checks = new Set<WritingCheck>();
   const source = normalizeForMatch(ctx.sourceText);
@@ -293,30 +344,37 @@ export function normalizeWriting(ai: AiWriting, ctx: WritingContext): {
         checks.add('bullet_removed');
         return [];
       }
-      let bulletSuggestion: string | null = clean(b.suggestion, 700) || null;
-      let improvement: string | null = clean(b.improvement, 400) || null;
-      if (bulletSuggestion && addsNumbers(bulletSuggestion)) {
-        bulletSuggestion = null;
-        improvement = null;
-        checks.add('bullet_suggestion_removed');
-      }
-      if (bulletSuggestion && normalizeForMatch(bulletSuggestion) === normalizeForMatch(original)) { bulletSuggestion = null; improvement = null; }
       return [{
         original,
         parts: { P: b.P, R: b.R, A: b.A, Q: b.Q },
         issue: keep(b.issue) ? clean(b.issue, 400) : '',
-        suggestion: bulletSuggestion,
-        improvement: bulletSuggestion ? improvement : null,
+        // v5: rewrites are the consolidated `recommended` bullets of the role, not one per original bullet.
+        suggestion: null,
+        improvement: null,
         characters: original.length,
         tooLong: bulletTooLong(original),
       }];
     }).slice(0, 15);
+    // Recommended bullets: each must come from bullets that are really in the resume and add no numbers.
+    const recommended: RecommendedBullet[] = e.recommended.flatMap(r => {
+      const textOut = clean(stripBullet(r.text), 400);
+      const basedOn = cleanList(r.basedOn.map(stripBullet), 8, 600).filter(b => inSource(b, source, 8));
+      if (!textOut || basedOn.length === 0 || addsNumbers(textOut) || mentionsMoney(textOut) || !keep(textOut)) {
+        checks.add('bullet_suggestion_removed');
+        return [];
+      }
+      return [{ text: textOut, praq: { P: clean(r.P, 250), R: clean(r.R, 250), A: clean(r.A, 250), Q: clean(r.Q, 250) }, basedOn }];
+    }).slice(0, 8);
+    const originalCount = fact?.bulletCount ?? bullets.length;
     return [{
       title, organization, type: e.type, relevance: e.relevance, action: e.action, reason: keep(e.reason) ? clean(e.reason, 400) : '',
       repetitive: e.repetitive, hasImpact: e.hasImpact,
       start: fact?.start ?? null, end: fact?.end ?? null, months: fact?.months ?? null,
       bulletCount: fact?.bulletCount ?? null, longBullets: fact?.longBullets ?? null,
       bullets,
+      recommendedCount: recommended.length ? Math.max(1, Math.min(Math.round(e.recommendedCount) || recommended.length, Math.max(originalCount, recommended.length))) : null,
+      consolidation: keep(e.consolidation) ? clean(e.consolidation, 500) : '',
+      recommended,
     }];
   }).slice(0, 15);
 
@@ -334,6 +392,22 @@ export function normalizeWriting(ai: AiWriting, ctx: WritingContext): {
     bulletLimit: BULLET_LIMITS.maxCharacters,
   };
 
+  /* Skills: listed and evidenced skills must be in the resume; suggestions are labelled as such, never claimed. */
+  const seen = new Set<string>();
+  const unique = (items: string[], grounded: boolean) => cleanList(items, 15, 80).filter(item => {
+    const k = normalizeForMatch(item);
+    if (!k || seen.has(k)) return false;
+    if (grounded && !inSource(item, source, 2)) { checks.add('skill_removed'); return false; }
+    seen.add(k);
+    return true;
+  });
+  const categories: SkillCategory[] = ai.skills.categories.map(c => {
+    const listed = unique(c.listed, true);
+    const evidenced = unique(c.evidenced, true);
+    return { name: clean(c.name, 80), listed, evidenced, suggested: unique(c.suggested, false).filter(x => !mentionsMoney(x)) };
+  }).filter(c => c.name && (c.listed.length || c.evidenced.length || c.suggested.length)).slice(0, 8);
+  const skills: SkillsAssessment = { categories, note: clean(ai.skills.note, 400) };
+
   const length: LengthAssessment = {
     pageCount: ctx.pageCount,
     pageSource: ctx.pageCount ? ctx.pageSource : null,
@@ -341,7 +415,7 @@ export function normalizeWriting(ai: AiWriting, ctx: WritingContext): {
     documentType: ai.experience.documentType,
   };
 
-  return { summary, experience, length, checks: [...checks, ...(dateClaims ? ['date_claim_removed' as const] : [])] as WritingCheck[] };
+  return { summary, experience, skills, length, checks: [...checks, ...(dateClaims ? ['date_claim_removed' as const] : [])] as WritingCheck[] };
 }
 
 /** Length of the report when the writing call failed: still useful from the page count alone. */

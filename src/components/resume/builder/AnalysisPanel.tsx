@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertTriangleIcon, ArrowRightIcon, CheckIcon, ExternalLinkIcon, Loader2Icon, RotateCcwIcon } from 'lucide-react';
@@ -20,7 +20,9 @@ import { toResumeLanguage, SECTION_TITLES } from '@/lib/i18n/document';
 import { scoreBand } from '@/lib/analysis/rubric';
 import AnalysisProgress, { type StageState } from '@/components/analysis/AnalysisProgress';
 import ScoreBadge from '@/components/analysis/ScoreBadge';
-import { CopyText, SummarySection } from '@/components/analysis/WritingReport';
+import { CareerLevelCard, CopyText, LengthSection, RecommendedBullets, SkillsSection, SummarySection } from '@/components/analysis/WritingReport';
+import SalarySnapshot from '@/components/salary/SalarySnapshot';
+import { suggestFamily } from '@/lib/salary/estimate';
 import type { EntryContent, Resume, SectionType } from '@/types/resume';
 import { cn } from '@/lib/utils';
 
@@ -34,6 +36,9 @@ export interface BuilderAnalysis {
 }
 
 type Freshness = 'current' | 'outdated' | 'unknown';
+
+const PANEL_TABS = ['overview', 'summary', 'experience', 'skills', 'sections', 'salary'] as const;
+type PanelTab = (typeof PANEL_TABS)[number];
 
 /**
  * The analysis report beside the editor: score, whether it still matches the resume, what to fix
@@ -123,10 +128,7 @@ export default function AnalysisPanel({ resume, analysis, open, onOpenChange }: 
   };
 
   const report = record?.report;
-  const bulletSuggestions = useMemo(
-    () => (report?.experience?.entries ?? []).flatMap(e => e.bullets.filter(b => b.suggestion).map(b => ({ entry: e.title, ...b }))).slice(0, 12),
-    [report],
-  );
+  const [tab, setTab] = useState<PanelTab>('overview');
   const sectionTitle = (s: string) => SECTION_TITLES[toResumeLanguage(resume.language)][s as SectionType] ?? s;
 
   return (
@@ -190,80 +192,137 @@ export default function AnalysisPanel({ resume, analysis, open, onOpenChange }: 
             )}
           </section>
 
-          {report && report.actionPlan.length > 0 && (
-            <section aria-labelledby="panel-fix-first">
-              <h3 id="panel-fix-first" className="text-sm font-semibold">{p.fixFirst}</h3>
-              <ol className="mt-2 space-y-2">
-                {report.actionPlan.slice(0, 6).map((item, i) => (
-                  <li key={i} className="rounded-lg border border-border p-3 text-sm">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={cn('rounded-full border px-1.5 text-[11px] font-medium',
-                        item.priority === 'high' ? 'border-destructive/40 text-destructive' : item.priority === 'medium' ? 'border-warning/40 text-warning' : 'border-border text-muted-foreground')}>
-                        {a.priority[item.priority]}
-                      </span>
-                      {item.section && <span className="text-xs text-muted-foreground">{sectionTitle(item.section)}</span>}
-                      {item.section && resume.sections.some(s => s.section_type === item.section) && (
-                        <button type="button" onClick={() => goTo(item.section)} className="ml-auto inline-flex items-center gap-1 text-xs font-medium hover:underline">
-                          {p.goTo} <ArrowRightIcon className="size-3" aria-hidden />
-                        </button>
-                      )}
-                    </div>
-                    <p className="mt-1.5 font-medium">{item.action}</p>
-                    {item.quote && <p className="mt-1 text-xs text-muted-foreground">“{item.quote}”</p>}
-                    {item.quote && item.suggestion && (
-                      <div className="mt-2 rounded-md border border-success/30 bg-success/5 p-2">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm">{item.suggestion}</p>
-                          <CopyText text={item.suggestion} />
-                        </div>
-                        {applyControls(item.quote, item.suggestion)}
+          {report && (
+            <div className="space-y-4">
+              <div role="tablist" aria-label={p.title} className="flex flex-wrap gap-1.5" data-testid="panel-tabs">
+                {PANEL_TABS.map(id => (
+                  <button
+                    key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} data-testid={`panel-tab-${id}`}
+                    className={cn('rounded-full border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                      tab === id ? 'border-foreground bg-foreground text-background' : 'border-border text-muted-foreground hover:text-foreground')}
+                  >
+                    {p.tabs[id]}
+                  </button>
+                ))}
+              </div>
+
+              {tab === 'overview' && (
+                <div className="space-y-6" role="tabpanel">
+                  {report.actionPlan.length > 0 && (
+                    <section aria-labelledby="panel-fix-first">
+                      <h3 id="panel-fix-first" className="text-sm font-semibold">{p.fixFirst}</h3>
+                      <ol className="mt-2 space-y-2">
+                        {report.actionPlan.slice(0, 6).map((item, i) => (
+                          <li key={i} className="rounded-lg border border-border p-3 text-sm">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className={cn('rounded-full border px-1.5 text-[11px] font-medium',
+                                item.priority === 'high' ? 'border-destructive/40 text-destructive' : item.priority === 'medium' ? 'border-warning/40 text-warning' : 'border-border text-muted-foreground')}>
+                                {a.priority[item.priority]}
+                              </span>
+                              {item.section && <span className="text-xs text-muted-foreground">{sectionTitle(item.section)}</span>}
+                              {item.section && resume.sections.some(s => s.section_type === item.section) && (
+                                <button type="button" onClick={() => goTo(item.section)} className="ml-auto inline-flex items-center gap-1 text-xs font-medium hover:underline">
+                                  {p.goTo} <ArrowRightIcon className="size-3" aria-hidden />
+                                </button>
+                              )}
+                            </div>
+                            <p className="mt-1.5 font-medium">{item.action}</p>
+                            {item.quote && <p className="mt-1 text-xs text-muted-foreground">“{item.quote}”</p>}
+                            {item.quote && item.suggestion && (
+                              <div className="mt-2 rounded-md border border-success/30 bg-success/5 p-2">
+                                <div className="flex items-start justify-between gap-2">
+                                  <p className="text-sm">{item.suggestion}</p>
+                                  <CopyText text={item.suggestion} />
+                                </div>
+                                {applyControls(item.quote, item.suggestion)}
+                              </div>
+                            )}
+                          </li>
+                        ))}
+                      </ol>
+                    </section>
+                  )}
+
+                  {report.weaknesses.length > 0 && (
+                    <section aria-labelledby="panel-issues">
+                      <h3 id="panel-issues" className="text-sm font-semibold">{p.keyIssues}</h3>
+                      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{report.weaknesses.slice(0, 5).map((w, i) => <li key={i}>{w}</li>)}</ul>
+                    </section>
+                  )}
+
+                </div>
+              )}
+
+              {tab === 'summary' && (
+                <div role="tabpanel" className="-mt-8">
+                  <SummarySection
+                    summary={report.summary}
+                    actions={report.summary?.suggestion ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {applyControls(report.summary.text ?? '', report.summary.suggestion)}
+                        <button type="button" onClick={() => goTo('summary')} className="mt-2 text-xs font-medium hover:underline">{p.goTo}</button>
                       </div>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
+                    ) : null}
+                  />
+                </div>
+              )}
 
-          {report && report.weaknesses.length > 0 && (
-            <section aria-labelledby="panel-issues">
-              <h3 id="panel-issues" className="text-sm font-semibold">{p.keyIssues}</h3>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{report.weaknesses.slice(0, 5).map((w, i) => <li key={i}>{w}</li>)}</ul>
-            </section>
-          )}
+              {tab === 'experience' && (
+                <div role="tabpanel" className="space-y-3">
+                  <LengthSection length={report.length} />
+                  {report.experience === undefined ? <p className="text-sm text-muted-foreground">{u.oldReport}</p>
+                    : report.experience === null ? <p className="text-sm text-muted-foreground">{u.unavailable}</p>
+                    : report.experience.entries.map((e, i) => (
+                      <div key={i} className="rounded-lg border border-border p-3" data-testid="panel-experience-entry">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-medium">{e.title}{e.organization ? ` · ${e.organization}` : ''}</p>
+                          <button type="button" onClick={() => goTo('experience')} className="shrink-0 text-xs font-medium hover:underline">{p.goTo}</button>
+                        </div>
+                        {e.reason && <p className="mt-1 text-xs text-muted-foreground">{u.experience.actions[e.action]}: {e.reason}</p>}
+                        {e.recommended && e.recommended.length > 0 && <RecommendedBullets entry={e} />}
+                        {/* 1.4.1 reports: one rewrite per original bullet, which can be applied. */}
+                        {e.bullets.filter(b => b.suggestion).map((b, j) => (
+                          <div key={j} className="mt-2 rounded-md border border-border p-2 text-sm">
+                            <p className="text-muted-foreground line-through decoration-muted-foreground/40">{b.original}</p>
+                            <div className="mt-1 flex items-start justify-between gap-2"><p>{b.suggestion}</p><CopyText text={b.suggestion as string} /></div>
+                            {applyControls(b.original, b.suggestion as string)}
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                </div>
+              )}
 
-          {report && report.summary !== undefined && (
-            <div className="-mt-8">
-              <SummarySection
-                summary={report.summary}
-                actions={report.summary?.suggestion ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {applyControls(report.summary.text ?? '', report.summary.suggestion)}
-                    <button type="button" onClick={() => goTo('summary')} className="mt-2 text-xs font-medium hover:underline">{p.goTo}</button>
-                  </div>
-                ) : null}
-              />
+              {tab === 'skills' && <div role="tabpanel"><SkillsSection skills={report.skills} compact /></div>}
+
+              {tab === 'sections' && (
+                <div role="tabpanel" className="space-y-2">
+                  <p className="text-xs text-muted-foreground">{p.sectionsIntro}</p>
+                  {report.categories.map(c => (
+                    <details key={c.id} className="rounded-lg border border-border p-3 text-sm" data-testid="panel-category">
+                      <summary className="flex cursor-pointer items-center justify-between gap-2 font-medium">
+                        <span>{a.categories[c.id]}</span>
+                        <span className="text-xs tabular-nums text-muted-foreground">{c.assessable && c.score !== null ? `${c.score} · ${a.bands[scoreBand(c.score)]}` : a.report.notAssessable}</span>
+                      </summary>
+                      {c.rationale && <p className="mt-2 leading-relaxed">{c.rationale}</p>}
+                      {c.issues.length > 0 && <><p className="mt-2 text-xs font-medium text-muted-foreground">{a.report.issues}</p><ul className="list-disc pl-5">{c.issues.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+                      {c.recommendations.length > 0 && <><p className="mt-2 text-xs font-medium text-muted-foreground">{a.report.recommendations}</p><ul className="list-disc pl-5">{c.recommendations.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+                    </details>
+                  ))}
+                </div>
+              )}
+
+              {tab === 'salary' && (
+                <div role="tabpanel" className="space-y-3">
+                  <CareerLevelCard level={report.careerLevel} isOld={report.schemaVersion < 4} />
+                  <SalarySnapshot
+                    compact
+                    level={report.careerLevel}
+                    jobFamily={report.careerPositioning?.jobFamily ?? suggestFamily(report.careerPositioning?.currentScope) ?? suggestFamily(record?.sourceLabel)}
+                  />
+                </div>
+              )}
             </div>
-          )}
-
-          {bulletSuggestions.length > 0 && (
-            <section aria-labelledby="panel-bullets">
-              <h3 id="panel-bullets" className="text-sm font-semibold">{u.experience.title}: {u.experience.suggestion}</h3>
-              <ul className="mt-2 space-y-2">
-                {bulletSuggestions.map((b, i) => (
-                  <li key={i} className="rounded-lg border border-border p-3 text-sm">
-                    <p className="text-xs text-muted-foreground">{b.entry}</p>
-                    <p className="mt-1 text-muted-foreground line-through decoration-muted-foreground/40">{b.original}</p>
-                    <div className="mt-1.5 flex items-start justify-between gap-2">
-                      <p>{b.suggestion}</p>
-                      <CopyText text={b.suggestion as string} />
-                    </div>
-                    {b.improvement && <p className="mt-1 text-xs text-muted-foreground">{u.experience.improvement}: {b.improvement}</p>}
-                    {applyControls(b.original, b.suggestion as string)}
-                  </li>
-                ))}
-              </ul>
-            </section>
           )}
 
           {analysis.history.length > 0 && (

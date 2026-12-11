@@ -34,7 +34,7 @@ describe('writing guidance', () => {
     render(<WritingTipsSheet guide={EXPERIENCE_GUIDE} />);
     fireEvent.click(screen.getByRole('button', { name: 'Writing tips' }));
     const dialog = await screen.findByRole('dialog', { name: 'Writing strong experience bullets' });
-    for (const part of ['P – Problem', 'R – Role / Responsibility', 'A – Action', 'Q – Qualitative Result']) {
+    for (const part of ['P – Problem', 'R – Role / Responsibility', 'A – Action', 'Q – Quantitative / Qualitative Result']) {
       expect(dialog.textContent).toContain(part);
     }
   });

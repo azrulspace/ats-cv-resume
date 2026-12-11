@@ -62,7 +62,8 @@ describe.skipIf(!process.env.GEMINI_API_KEY)('resume analysis (live Gemini, synt
 // v1.4.1: the writing assessment (second call) with the Builder's standards. Checks that Gemini accepts
 // the schema, that all five summary parts come back, and that nothing invented survives our checks.
 describe.skipIf(!process.env.GEMINI_API_KEY)('writing assessment (live Gemini, synthetic CVs)', () => {
-  for (const { file, language } of [CASES[0], CASES[1]]) {
+  // The repetitive fixture has 8 overlapping bullets in one role: the recommendation should consolidate them.
+  for (const { file, language } of [CASES[0], CASES[1], { file: 'tests/fixtures/analysis/repetitive-bullets-en.txt', language: 'en' } as const]) {
     it(`${file} (${language}): summary formula and PRAQ bullets, grounded`, { timeout: 300_000 }, async () => {
       const text = readFileSync(file, 'utf8');
       const facts = experienceFacts(heuristicExtract(text).experience);
@@ -82,14 +83,20 @@ describe.skipIf(!process.env.GEMINI_API_KEY)('writing assessment (live Gemini, s
         file, language,
         summary: { found: w.summary.found, located: !!w.summary.text, criteria: w.summary.criteria.map(c => `${c.key}:${c.status}`), suggested: w.summary.suggested },
         entries: w.experience.entries.map(e => `${e.type}/${e.relevance}/${e.action}`), bullets: bullets.length,
-        rewrites: bullets.filter(b => b.suggestion).length, length: w.length, checks: w.checks,
+        recommended: w.experience.entries.map(e => `${e.bulletCount}->${e.recommended?.length ?? 0}`),
+        praqQMissing: w.experience.entries.flatMap(e => e.recommended ?? []).filter(r => !r.praq.Q).length,
+        skills: w.skills.categories.map(c => `${c.name}:${c.listed.length}/${c.evidenced.length}/${c.suggested.length}`),
+        length: w.length, checks: w.checks,
         tokens: result.usage.inputTokens + result.usage.outputTokens, ms: result.usage.latencyMs,
       }));
       expect(w.summary.criteria.map(c => c.key)).toEqual([...SUMMARY_CRITERIA]);
       expect(w.experience.entries.length).toBeGreaterThan(0);
       // Nothing that survives the checks adds a number the CV doesn't have.
       const sourceNumbers = new Set(numbersIn(text));
-      for (const s of [w.summary.suggestion ?? '', ...bullets.map(b => b.suggestion ?? '')]) {
+      expect(w.experience.entries.some(e => (e.recommended ?? []).length > 0)).toBe(true);
+      expect(w.skills.categories.length).toBeGreaterThan(0);
+      const recommended = w.experience.entries.flatMap(e => (e.recommended ?? []).map(r => r.text));
+      for (const s of [w.summary.suggestion ?? '', ...recommended]) {
         for (const n of numbersIn(s)) expect(sourceNumbers.has(n), `${n} in "${s}"`).toBe(true);
       }
     });

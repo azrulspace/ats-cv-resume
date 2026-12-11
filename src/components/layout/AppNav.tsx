@@ -40,7 +40,6 @@ export default function AppNav({ profile }: AppNavProps) {
   const links = [
     { href: '/dashboard', label: t.common.navResumes },
     { href: '/analysis', label: t.common.navAnalysis },
-    { href: '/salary', label: t.common.navSalary },
   ];
 
   const handleSignOut = async () => {

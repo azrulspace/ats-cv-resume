@@ -8,17 +8,16 @@ import { Button } from '@/components/ui/button';
 import { LinkButton } from '@/components/ui/link-button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useI18n } from '@/components/i18n/I18nProvider';
-import { CATEGORY_IDS, CATEGORY_SECTION, MIN_COVERAGE, WEIGHTS, scoreBand, type ScoreBand } from '@/lib/analysis/rubric';
+import { CATEGORY_IDS, MIN_COVERAGE, WEIGHTS, scoreBand, type ScoreBand } from '@/lib/analysis/rubric';
 import type { AnalysisRecord, AnalysisSummary, Freshness } from '@/lib/analysis/service';
 import type { ReportPdfText } from '@/lib/analysis/reportPdf';
 import { cn } from '@/lib/utils';
 import ScoreBadge, { BAND_TONE } from './ScoreBadge';
-import SalaryInsights from '@/components/salary/SalaryInsights';
+import SalarySnapshot from '@/components/salary/SalarySnapshot';
 import { suggestFamily } from '@/lib/salary/estimate';
 import { SECTION_TITLES } from '@/lib/i18n/document';
 import type { SectionType } from '@/types/resume';
-import { CareerLevelCard, ExperienceSection, SummarySection } from './WritingReport';
-import { SENIORITIES, type Seniority } from '@/lib/salary/estimate';
+import { CareerLevelCard, ExperienceSection, SkillsSection, SummarySection } from './WritingReport';
 
 function List({ title, items, className }: { title: string; items: string[]; className?: string }) {
   if (!items.length) return null;
@@ -65,7 +64,6 @@ export default function AnalysisReportView({ record, pdfText, freshness = 'unkno
   const u = t.improve;
   const isOld = record.report.schemaVersion < 4;
   const level = record.report.careerLevel;
-  const initialSeniority: Seniority | null = level && (SENIORITIES as readonly string[]).includes(level.level) ? level.level as Seniority : null;
   const analyzeHref = record.resumeId ? `/analysis?resume=${record.resumeId}` : '/analysis';
   const router = useRouter();
   const { report } = record;
@@ -73,8 +71,6 @@ export default function AnalysisReportView({ record, pdfText, freshness = 'unkno
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
 
-  const sectionHref = (section: string | null | undefined) =>
-    record.resumeId && section ? `/resume/${record.resumeId}/edit?section=${section}` : record.resumeId ? `/resume/${record.resumeId}/edit` : null;
 
   const downloadPdf = async () => {
     setPdfBusy(true);
@@ -133,7 +129,7 @@ export default function AnalysisReportView({ record, pdfText, freshness = 'unkno
         {/* One primary action (go and fix it), then analyze again and the download. */}
         <div className="flex flex-wrap items-center gap-2" data-testid="report-actions">
           {record.resumeId ? (
-            <LinkButton href={`/resume/${record.resumeId}/edit?panel=analysis`} className="gap-1.5"><PencilIcon className="size-4" aria-hidden /> {u.actions.openBuilder}</LinkButton>
+            <LinkButton href={`/resume/${record.resumeId}/edit?panel=analysis`} className="gap-1.5"><PencilIcon className="size-4" aria-hidden /> {u.openEditor}</LinkButton>
           ) : record.sourceType === 'upload' ? (
             <LinkButton href="/dashboard?new=import" className="gap-1.5"><FileUpIcon className="size-4" aria-hidden /> {u.actions.saveToLibrary}</LinkButton>
           ) : null}
@@ -191,7 +187,6 @@ export default function AnalysisReportView({ record, pdfText, freshness = 'unkno
           <p className="mt-1 text-sm text-muted-foreground">{r.fixFirstNote}</p>
           <ol className="mt-3 space-y-2">
             {report.actionPlan.map((p, i) => {
-              const href = sectionHref(p.section);
               return (
                 <li key={i} className={cn(CARD, 'p-4')}>
                   <div className="flex flex-wrap items-center gap-2">
@@ -202,7 +197,6 @@ export default function AnalysisReportView({ record, pdfText, freshness = 'unkno
                     <span className="text-xs text-muted-foreground">
                       {p.section ? f(r.inSection, { section: sectionTitle(p.section) }) : a.categories[p.category]}
                     </span>
-                    {href && p.section && <Link href={href} className="ml-auto text-xs font-medium hover:underline">{r.openSection}</Link>}
                   </div>
                   <p className="mt-2 text-sm font-medium leading-relaxed">{p.action}</p>
                   {p.quote && (
@@ -283,11 +277,11 @@ export default function AnalysisReportView({ record, pdfText, freshness = 'unkno
       {/* v1.4.1: the Builder's writing standards, then resume length and work experience */}
       <SummarySection summary={report.summary} />
       <ExperienceSection experience={report.experience} length={report.length} />
+      <SkillsSection skills={report.skills} />
 
       {/* 6–13. Feedback and recommendations per category */}
       <section className="mt-8 space-y-4">
         {report.categories.map(c => {
-          const href = sectionHref(CATEGORY_SECTION[c.id]);
           return (
             <div key={c.id} id={`category-${c.id}`} className={cn(CARD, 'scroll-mt-20 p-5')}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -308,11 +302,6 @@ export default function AnalysisReportView({ record, pdfText, freshness = 'unkno
                 <List title={r.recommendations} items={c.recommendations} />
               </div>
               {c.assessable && c.limitations && <p className="mt-3 text-xs text-muted-foreground">{c.limitations}</p>}
-              {href && CATEGORY_SECTION[c.id] && (
-                <Link href={href} className="mt-3 inline-flex items-center gap-1 text-sm font-medium hover:underline">
-                  {r.openSection} <ArrowRightIcon className="size-3.5" aria-hidden />
-                </Link>
-              )}
             </div>
           );
         })}
@@ -345,17 +334,15 @@ export default function AnalysisReportView({ record, pdfText, freshness = 'unkno
         </section>
       )}
 
-      {/* v1.3.5: salary benchmarks (official data, computed in code), then AI career guidance from the same report */}
+      {/* Career Level & Salary Snapshot: level from the analysis, pay range from official statistics (computed in code). */}
       <section className="mt-8 space-y-3" aria-labelledby="salary-estimates" data-testid="career-level-salary">
         <h2 id="salary-estimates" className="text-base font-semibold">{r.salaryTitle}</h2>
+        <p className="text-sm text-muted-foreground">{u.snapshot.intro}</p>
         <CareerLevelCard level={level} isOld={isOld} />
-        <p className="text-sm text-muted-foreground">{u.salaryIntro}</p>
-        <SalaryInsights
+        <SalarySnapshot
+          level={level}
           // The AI's job family first, then what the report says about the current role, then the file or resume name.
-          initialFamily={report.careerPositioning?.jobFamily ?? suggestFamily(report.careerPositioning?.currentScope) ?? suggestFamily(record.sourceLabel)}
-          initialSeniority={initialSeniority}
-          suggested
-          fromResume={!!initialSeniority}
+          jobFamily={report.careerPositioning?.jobFamily ?? suggestFamily(report.careerPositioning?.currentScope) ?? suggestFamily(record.sourceLabel)}
         />
       </section>
 

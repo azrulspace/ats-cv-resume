@@ -20,52 +20,12 @@ const overflowing = (page: Page) => page.evaluate(() => {
     .map(el => `${el.tagName}.${String(el.getAttribute('class') ?? '').slice(0, 80)}`).slice(0, 7);
 });
 
-async function choose(page: Page, testId: string, option: string) {
-  await page.getByTestId(testId).click();
-  await page.getByRole('option', { name: option, exact: true }).click();
-}
-
-test('salary page: local and international estimates with sources, insufficient data where not covered', async ({ page }) => {
-  const aiCalls: string[] = [];
-  page.on('request', r => { if (r.url().includes('/api/analyses') || r.url().includes('generativelanguage')) aiCalls.push(r.url()); });
-
+// v1.4.1: the standalone Salary page was replaced by the Career Level & Salary Snapshot in each report.
+test('the standalone salary page is gone: no nav link, and old links land on Analysis', async ({ page }) => {
+  await page.goto('/dashboard');
+  await expect(page.getByRole('link', { name: 'Analysis', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Salary', exact: true })).toHaveCount(0);
   await page.goto('/salary');
-  await expect(page.getByRole('heading', { name: 'Salary insights', level: 1 })).toBeVisible();
-  await choose(page, 'salary-role', 'Software developer');
-
-  const local = page.getByTestId('salary-local');
-  await expect(local.getByTestId('salary-estimate')).toContainText('per month');
-  await local.getByText('About this estimate').click();
-  await expect(local.getByRole('link', { name: /BPS/ })).toBeVisible();
-
-  const intl = page.getByTestId('salary-international');
-  await expect(intl.getByTestId('salary-estimate')).toContainText('per year');
-  await expect(intl).toContainText('ECB reference rate');
-  await intl.getByText('About this estimate').click();
-  await expect(intl.getByRole('link', { name: /Bureau of Labor Statistics/ })).toBeVisible();
-
-  await choose(page, 'salary-target', 'United Kingdom');
-  await expect(intl.getByRole('link', { name: /Office for National Statistics/ })).toBeVisible();
-
-  // v1.4.1: Singapore (MOM) and Malaysia (DOSM) have official data; Australia still has none.
-  await choose(page, 'salary-target', 'Singapore');
-  await expect(intl.getByTestId('salary-estimate')).toContainText('per month');
-  // "About this estimate" is still open from the US step.
-  await expect(intl.getByRole('link', { name: /Ministry of Manpower/ })).toBeVisible();
-  await choose(page, 'salary-target', 'Malaysia');
-  await expect(intl.getByTestId('salary-estimate')).toContainText('per month');
-  await choose(page, 'salary-target', 'Australia');
-  await expect(intl.getByTestId('salary-insufficient')).toContainText('no verified official benchmark');
-  await expect(intl.getByTestId('salary-insufficient')).toContainText('Countries with data');
-  await expect(intl.getByTestId('salary-estimate')).toHaveCount(0);
-
-  await choose(page, 'salary-province', 'DKI Jakarta');
-  await expect(local.getByTestId('salary-estimate')).toContainText('DKI Jakarta');
-
+  await expect(page).toHaveURL(/\/analysis$/);
   expect(await overflowing(page)).toEqual([]);
-  // Phone width: the cards stack and nothing scrolls sideways.
-  await page.setViewportSize({ width: 375, height: 800 });
-  await expect(local.getByTestId('salary-estimate')).toBeVisible();
-  expect(await overflowing(page)).toEqual([]);
-  expect(aiCalls).toEqual([]);
 });

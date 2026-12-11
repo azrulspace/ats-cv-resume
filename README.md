@@ -91,7 +91,7 @@ Most companies screen CVs with an **Applicant Tracking System (ATS)** before a p
 
 ### Analyze and plan
 - **AI resume analysis** (optional, with consent): a general review of a resume or an uploaded PDF/DOCX against Ordalincv's own rubric: eight category scores with evidence, an overall score computed by the app, fact-preserving rewrites, an action plan with links into the editor, career positioning grounded in quotes from the CV, and what could strengthen your market position. Saved reports reopen without AI and download as PDF. Not an official ATS score.
-- **Salary insights:** local (Indonesia by province, Malaysia, Singapore) and international (United States, United Kingdom, Singapore, Malaysia) pay benchmarks from official statistics (BPS, BLS, ONS, MOM, DOSM), calculated in code, never by AI. Each number shows its source and date; the rupiah conversion uses a dated ECB rate. Where no reliable data exists, the card says *Insufficient data*. Sources: [docs/SALARY_DATA.md](docs/SALARY_DATA.md).
+- **Career Level & Salary Snapshot** (in each analysis report): the detected career level and a monthly pay range for Indonesia, the United States, the United Kingdom, Singapore and Malaysia from official statistics (BPS, BLS, ONS, MOM, DOSM), calculated in code, never by AI. Each number shows its source and date; the rupiah conversion uses a dated ECB rate. Where no reliable data exists, the card says *Insufficient data*. Sources: [docs/SALARY_DATA.md](docs/SALARY_DATA.md).
 
 ### English and Indonesian
 - The whole app in **English or Bahasa Indonesia**, remembered on your account. Each resume has its own document language, separate from the app language.
@@ -326,7 +326,7 @@ The full details are in [CHANGELOG.md](CHANGELOG.md).
 
 | Version | Date | Highlights |
 |---|---|---|
-| **1.4.1** | 2026-12-10 (staging) | **Resume improvement workflow:** summary and PRAQ experience review against the Builder's Writing tips, resume length, career level with salary benchmarks (Singapore and Malaysia added), Resume Library and save-on-upload, real progress, outdated-report detection and history, report panel in the Resume Builder with confirmed apply and undo. |
+| **1.4.1** | 2026-12-11 | **Resume improvement workflow:** summary and PRAQ experience review against the Builder's Writing tips, resume length, career level with salary benchmarks (Singapore and Malaysia added), Resume Library and save-on-upload, real progress, outdated-report detection and history, report panel in the Resume Builder with confirmed apply and undo. |
 | **1.4.0** | 2026-12-09 | **Release consolidation:** regression, security, performance and migration review of 1.3.2–1.3.5; security headers; quota rollover tests; `.env.example`; release guide ([docs/RELEASE_1.4.0.md](docs/RELEASE_1.4.0.md)). |
 | **1.3.5** | 2026-12-09 | **Salary and career insights:** local and international pay benchmarks from official statistics with sources, dates and an ECB rupiah conversion, honest "insufficient data", and AI career positioning grounded in CV quotes. |
 | **1.3.4** | 2026-12-09 | **AI resume analysis:** rubric scores with evidence, an overall score computed by the app, rewrites, an action plan, saved reports and a PDF. |

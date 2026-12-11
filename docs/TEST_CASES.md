@@ -332,6 +332,19 @@ Sample files: `tests/fixtures/import` (fictional people; regenerate with `node s
 | IMP15 **P0** | Singapore and Malaysia salaries | MOM monthly gross percentiles and DOSM median/mean with metadata; every mapped occupation exists; yearly ×12 without bonuses; IDR conversion with the dated ECB rate; local card covers living there; uncovered countries insufficient with no number; each country its own currency and source | U · C · E | ✅ `salary.test.ts`, `salary-insights.test.tsx`, `salary.spec.ts` |
 | IMP16 | Live writing quality | Gemini accepts the writing schema; five criteria; no invented numbers survive; suggested summary within range when facts allow | Eval | ✅ 2026-12-10 (en 42 words within range; id 36 words, thin CV, flagged honestly) |
 
+## Resume improvement workflow, completion (1.4.1)
+
+| ID | Scenario | Expected | Level | Status |
+|---|---|---|---|---|
+| IMP17 **P0** | One workflow (use cases A and B) | Upload on Analysis → one new Resume Library item (import pipeline, job id makes retries safe) → selected → analyze; report has exactly one Open Editor to that resume with the panel open; panel shows that resume's latest report | C · E | ✅ `analysis-workflow-ui.test.tsx`; `analysis.spec.ts` (library count +1, selected, opens in editor; one editor link) · live analysis of the upload: ⏳ test user's monthly quota used |
+| IMP18 **P0** | Summary completeness and length (v5) | Complete / Needs improvement / Missing; incomplete parts show what's missing, why it matters, how to improve; character guide 250 / 300–500 / 600 shared with the Builder meter | U · C · Eval | ✅ (live: suggestions 304–381 characters) |
+| IMP19 **P0** | PRAQ consolidation | Original vs recommended count, reason, recommended bullets with P/R/A/Q each; bullets built from originals found in the resume; no new numbers | U · C · Eval | ✅ (live: 8 repetitive bullets → 3) |
+| IMP20 **P0** | Skills categories | Listed / evidenced only when in the resume; suggested labelled; no duplicates; copy only shown skills | U · C · Eval | ✅ |
+| IMP21 **P0** | Salary snapshot replaces the Salary page | No nav link; `/salary` → Analysis; level + country + monthly range or single value from official data; uncovered countries "no reliable data"; source and date | U · C · E | ✅ `salary-snapshot.test.tsx`, `salary.spec.ts` |
+| IMP24 **P0** | Live use case B on staging | Fictional PDF uploaded on Analysis → new library resume → live Gemini analysis → report → Open Editor to that resume → panel shows this report | E (live) | ✅ 2026-12-10, 35.5 s (`E2E_AI=1`) |
+| IMP23 **P0** | Upload retry without duplicates | A retry of the same file after a lost response returns the resume the first job created; a job that stopped part-way is continued; only a failed job is replaced; one job and one resume per file | U | ✅ `import-client.test.ts` |
+| IMP22 | Copy feedback, Apply separate | Copy shows "Copied" and never changes the resume; Apply needs confirmation and has Undo | C | ✅ |
+
 ## Release regression matrix (1.4.0)
 
 The 1.4.0 checklist (owner package, doc 08 §1) mapped to the tests that cover it.

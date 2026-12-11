@@ -15,16 +15,21 @@ export const PRAQ_PARTS = ['P', 'R', 'A', 'Q'] as const;
 export type PraqPart = (typeof PRAQ_PARTS)[number];
 
 /**
- * Ideal summary length, as the Builder's summary meter shows it ("Aim for 2–4 sentences, about 40–90 words").
- * The Builder measures words and sentences and sets no character limit, so `maxCharacters` is null:
- * character counts are reported for information only and never judged.
+ * Summary length guidance (HR-oriented, a guideline rather than a rule), shown by the Builder's summary
+ * meter and used by the analysis. Characters include spaces:
+ * - under 250: probably too short to say enough;
+ * - 250–299 and 501–600: a contextual suggestion, not a failure;
+ * - 300–500: the recommended range;
+ * - over 600: probably too long, make it more concise.
+ * Sentences and words are shown for context (the Writing tips still say two to four sentences).
  */
 export const SUMMARY_LIMITS = {
-  minWords: 40,
-  maxWords: 90,
+  tooShortBelow: 250,
+  minCharacters: 300,
+  maxCharacters: 500,
+  tooLongAbove: 600,
   minSentences: 2,
   maxSentences: 4,
-  maxCharacters: null as number | null,
 } as const;
 
 /** Bullet rules of the Builder: the ATS check flags bullets over 200 characters; the tips say 3–5 bullets per role. */
@@ -34,7 +39,8 @@ export const BULLET_LIMITS = {
   maxPerRole: 5,
 } as const;
 
-export type LengthStatus = 'empty' | 'within' | 'outside';
+/** `within`/`outside` are the 1.4.1 word-based statuses, still read from older reports. */
+export type LengthStatus = 'empty' | 'too_short' | 'short' | 'ideal' | 'long' | 'too_long' | 'within' | 'outside';
 
 export interface TextStats {
   characters: number;
@@ -53,16 +59,26 @@ export function countSentences(text: string): number {
   return text.split(/[.!?]+(?:\s|$)/).filter(s => s.trim().length > 0).length;
 }
 
-/** Word, sentence and character counts of a summary, judged against SUMMARY_LIMITS (same rule as the summary meter). */
-export function summaryStats(text: string): TextStats {
-  const words = countWords(text);
-  const sentences = countSentences(text);
+/** Characters (with spaces) judged against SUMMARY_LIMITS. */
+export function summaryLengthStatus(characters: number): LengthStatus {
   const L = SUMMARY_LIMITS;
-  const status: LengthStatus = words === 0
-    ? 'empty'
-    : words < L.minWords || words > L.maxWords || sentences < L.minSentences || sentences > L.maxSentences ? 'outside' : 'within';
-  return { characters: text.trim().length, words, sentences, status };
+  if (characters === 0) return 'empty';
+  if (characters < L.tooShortBelow) return 'too_short';
+  if (characters < L.minCharacters) return 'short';
+  if (characters <= L.maxCharacters) return 'ideal';
+  if (characters <= L.tooLongAbove) return 'long';
+  return 'too_long';
 }
+
+/** Character, word and sentence counts of a summary, judged by characters (same rule as the summary meter). */
+export function summaryStats(text: string): TextStats {
+  const trimmed = text.trim();
+  const characters = trimmed.length;
+  return { characters, words: countWords(trimmed), sentences: countSentences(trimmed), status: summaryLengthStatus(characters) };
+}
+
+/** Statuses that deserve a warning colour. */
+export const isLengthWarning = (s: LengthStatus) => s === 'too_short' || s === 'too_long' || s === 'outside';
 
 /** A bullet longer than the Builder's limit (same rule as the ATS check "long bullet"). */
 export const bulletTooLong = (bullet: string) => bullet.trim().length > BULLET_LIMITS.maxCharacters;

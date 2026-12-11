@@ -66,12 +66,13 @@ describe('analysis report view', () => {
     expect(screen.getByText(/Overview <img src=x onerror=alert\(1\)> text\./)).toBeTruthy();
   });
 
-  it('links advice to the right builder section for a resume source', () => {
+  it('has exactly one Open Editor action, to the analyzed resume with the report panel open', () => {
     render(<AnalysisReportView record={record()} pdfText={getDictionary('en').analysis} />);
-    const links = screen.getAllByRole('link', { name: 'Open in the builder' }).map(a => a.getAttribute('href'));
-    expect(links).toContain('/resume/r1/edit?section=experience');
-    // v1.4.1: the primary action opens the builder with the report panel; "Analyze again" preselects this resume.
-    expect(screen.getByRole('link', { name: /Open in Resume Builder/ }).getAttribute('href')).toBe('/resume/r1/edit?panel=analysis');
+    const editors = screen.getAllByRole('link', { name: /Open Editor/ });
+    expect(editors).toHaveLength(1);
+    expect(editors[0].getAttribute('href')).toBe('/resume/r1/edit?panel=analysis');
+    expect(screen.queryAllByRole('link', { name: 'Open in the builder' })).toHaveLength(0);
+    expect(document.querySelectorAll('a[href^="/resume/"]')).toHaveLength(1);
     expect(screen.getByTestId('analyze-again').getAttribute('href')).toBe('/analysis?resume=r1');
   });
 
@@ -94,19 +95,18 @@ describe('analysis report view', () => {
     expect(screen.getByRole('button', { name: 'Unduh PDF' })).toBeTruthy();
   });
 
-  it('v1.3.5: salary estimates, career positioning and market positioning, in the order of the spec', () => {
+  it('salary snapshot, career positioning and market positioning, in this order', () => {
     render(<AnalysisReportView record={record()} pdfText={getDictionary('en').analysis} />);
-    expect(screen.getByText('Local market estimate')).toBeTruthy();
-    expect(screen.getByText('International market estimate')).toBeTruthy();
+    expect(screen.getByTestId('salary-snapshot')).toBeTruthy();
     const career = screen.getByTestId('career-positioning');
     expect(within(career).getByText(/not a prediction/)).toBeTruthy();
     expect(within(career).getByText('Designer who runs usability research.')).toBeTruthy();
     expect(within(career).getByText('“Ran weekly usability tests”')).toBeTruthy();
     expect(within(career).getByText('Senior product designer')).toBeTruthy();
     expect(within(screen.getByTestId('market-positioning')).getByText('Add a portfolio link.')).toBeTruthy();
-    // The AI's job family preselects the salary role (graphic designer); the user can change it.
-    expect(screen.getByText('Suggested from your resume. Change it if it doesn’t fit.')).toBeTruthy();
-    const order = [screen.getByTestId('salary-local'), screen.getByTestId('salary-international'), career, screen.getByTestId('market-positioning')];
+    // The AI's job family sets the salary role (graphic designer) without a manual choice.
+    expect(screen.getByTestId('snapshot-role').textContent).toBe('Graphic or multimedia designer');
+    const order = [screen.getByTestId('salary-snapshot'), career, screen.getByTestId('market-positioning')];
     for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -126,7 +126,13 @@ describe('analysis report view', () => {
     // Formula step names come from the Writing tips.
     for (const label of ['Professional Identity', 'Years / Scope of Experience', 'Core Expertise', 'Business / User Impact', 'Leadership']) expect(within(summary).getByText(label)).toBeTruthy();
     expect(within(summary).getByTestId('criterion-leadership').textContent).toBe('Missing');
-    expect(within(summary).getByText(/The Builder sets no character limit/)).toBeTruthy();
+    // An incomplete part says what is missing, why it matters and how to improve it.
+    const detail = within(summary).getByTestId('criterion-detail-leadership').textContent;
+    expect(detail).toContain('What’s missing');
+    expect(detail).toContain('Why it matters');
+    expect(detail).toContain('Leading, coordinating or mentoring');
+    expect(within(summary).getByTestId('criterion-identity').textContent).toBe('Complete');
+    expect(within(summary).getByText(/about 300–500 characters including spaces/)).toBeTruthy();
     expect(within(summary).getByTestId('summary-suggestion').textContent).toContain('Product designer with five years');
     expect(screen.getByTestId('length-assessment').textContent).toContain('2 pages');
     expect(screen.getByTestId('length-assessment').textContent).toContain('From the Resume Builder preview');
@@ -135,9 +141,14 @@ describe('analysis report view', () => {
     expect(within(exp).getByText(/nothing is removed/)).toBeTruthy();
     expect(within(exp).getByText('Total experience from your dates: 5 years 9 months (overlapping roles counted once).')).toBeTruthy();
     expect(screen.getByTestId('career-level-value').textContent).toBe('Mid level');
-    expect(screen.getByText('Career Level & Market Salary Insights')).toBeTruthy();
+    expect(screen.getByText('Career Level & Salary Snapshot')).toBeTruthy();
     // The salary section starts from the inferred level and role; no manual choice needed.
-    expect(screen.getByTestId('salary-profile-level').textContent).toBe('Mid level');
+    expect(screen.getByTestId('snapshot-level').textContent).toBe('Mid level');
+    expect(screen.getByTestId('snapshot-single')).toBeTruthy(); // Indonesia publishes only an average: one value, no invented range
+    expect(within(screen.getByTestId('skills-assessment')).getAllByTestId('skill-category')).toHaveLength(1);
+    const rec = within(exp).getByTestId('recommended-bullets');
+    expect(within(rec).getByTestId('bullet-counts').textContent).toBe('1 original bullets → 1 recommended');
+    expect(within(rec).getByText(/Not in your resume yet/)).toBeTruthy(); // Q not established
     expect(screen.getByTestId('report-current')).toBeTruthy();
   });
 
@@ -160,17 +171,18 @@ describe('analysis report view', () => {
     const old = { ...r.report, schemaVersion: 3 } as typeof r.report;
     delete old.careerLevel;
     render(<AnalysisReportView record={{ ...r, report: old }} pdfText={getDictionary('en').analysis} />);
-    expect(screen.getAllByText(/Reports made before version 1.4.1 don’t include this section/).length).toBe(2);
+    expect(screen.getAllByText(/Reports made before version 1.4.1 don’t include this section/).length).toBe(3);
     expect(screen.getByText(/don’t include a career level/)).toBeTruthy();
-    // Without an inferred level the salary pickers are shown.
-    expect(screen.getByTestId('salary-role')).toBeTruthy();
+    // The snapshot still shows the role from the job family, without a level marker.
+    expect(screen.getByTestId('salary-snapshot')).toBeTruthy();
+    expect(screen.queryByTestId('snapshot-level')).toBeNull();
   });
 
   it('shows the new sections in Indonesian', () => {
     const r = record({ language: 'id' });
     render(<AnalysisReportView record={{ ...r, report: { ...r.report, schemaVersion: 4, ...V141 } }} pdfText={getDictionary('id').analysis} />, { locale: 'id' });
     expect(screen.getByText('Identitas Profesional')).toBeTruthy();
-    expect(screen.getByText('Tingkat Karier & Wawasan Gaji Pasar')).toBeTruthy();
+    expect(screen.getByText('Tingkat Karier & Gambaran Gaji')).toBeTruthy();
     expect(screen.getByText('Panjang resume')).toBeTruthy();
   });
 });
@@ -183,9 +195,9 @@ const V141 = {
     })),
     overall: 'Good start.', recommendations: [],
     suggestion: 'Product designer with five years in B2B software, focused on research.',
-    current: { characters: 50, words: 8, sentences: 1, status: 'outside' as const },
-    suggested: { characters: 70, words: 12, sentences: 1, status: 'outside' as const, firstPerson: false },
-    limits: { minWords: 40, maxWords: 90, minSentences: 2, maxSentences: 4, maxCharacters: null },
+    current: { characters: 50, words: 8, sentences: 1, status: 'too_short' as const },
+    suggested: { characters: 70, words: 12, sentences: 1, status: 'too_short' as const, firstPerson: false },
+    limits: { tooShortBelow: 250, minCharacters: 300, maxCharacters: 500, tooLongAbove: 600, minSentences: 2, maxSentences: 4 },
   },
   experience: {
     direction: 'Product design', documentType: 'standard' as const, totalMonths: 69, bulletLimit: 200, reductionIdeas: [],
@@ -193,9 +205,12 @@ const V141 = {
     entries: [{
       title: 'Designer', organization: 'Old Co', type: 'older' as const, relevance: 'low' as const, action: 'consider_removing' as const, reason: 'Unrelated and old.',
       repetitive: false, hasImpact: false, start: '2012-01', end: '2013-12', months: 24, bulletCount: 1, longBullets: 0,
-      bullets: [{ original: 'Made posters.', parts: { P: 'missing' as const, R: 'present' as const, A: 'present' as const, Q: 'missing' as const }, issue: 'No result.', suggestion: 'Made posters for [event], so [result].', improvement: 'Adds context.', characters: 13, tooLong: false }],
+      bullets: [{ original: 'Made posters.', parts: { P: 'missing' as const, R: 'present' as const, A: 'present' as const, Q: 'missing' as const }, issue: 'No result.', suggestion: null, improvement: null, characters: 13, tooLong: false }],
+      recommendedCount: 1, consolidation: '',
+      recommended: [{ text: 'Made posters for [event], so [result].', praq: { P: 'Events needed promotion', R: 'Designer', A: 'Made posters', Q: '' }, basedOn: ['Made posters.'] }],
     }],
   },
+  skills: { categories: [{ name: 'Design', listed: ['Figma'], evidenced: ['posters'], suggested: ['Motion design'] }], note: '' },
   length: { pageCount: 2, pageSource: 'builder_preview' as const, status: 'recommended' as const, documentType: 'standard' as const },
   careerLevel: { level: 'mid' as const, confidence: 'medium' as const, reasoning: 'Owns projects.', evidence: ['Ran weekly usability tests'], limitations: [], nextLevel: 'senior' as const, gaps: ['Lead a team'], totalMonths: 69 },
 };

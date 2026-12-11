@@ -251,8 +251,16 @@ function WritingPdf({ report, t }: { report: AnalysisReport; t: ReportPdfText })
             <View key={i} style={{ marginTop: 6 }}>
               <T style={styles.h3}>{`${e.title}${e.organization ? ` · ${e.organization}` : ''} (${u.experience.types[e.type]} · ${u.experience.relevance[e.relevance]} · ${u.experience.actions[e.action]})`}</T>
               {e.reason ? <T>{e.reason}</T> : null}
-              {e.bullets.filter(b => b.suggestion).map((b, j) => (
+              {e.consolidation ? <T style={styles.small}>{`${u.experience.whyConsolidate}: ${e.consolidation}`}</T> : null}
+              {(e.recommended ?? []).map((b, j) => (
                 <View key={j} wrap={false} style={{ marginTop: 3 }}>
+                  <T>{`${j + 1}. ${b.text}`}</T>
+                  <T style={styles.small}>{(['P', 'R', 'A', 'Q'] as const).map(k => `${k}: ${b.praq[k] || u.experience.praqUnknown}`).join(' · ')}</T>
+                </View>
+              ))}
+              {/* 1.4.1 reports: one rewrite per original bullet. */}
+              {e.bullets.filter(b => b.suggestion).map((b, j) => (
+                <View key={`old-${j}`} wrap={false} style={{ marginTop: 3 }}>
                   <T style={styles.small}>{`${r(b.original)}`}</T>
                   <T>{`${u.experience.suggestion}: ${b.suggestion}`}</T>
                 </View>
@@ -260,6 +268,18 @@ function WritingPdf({ report, t }: { report: AnalysisReport; t: ReportPdfText })
             </View>
           ))}
           {experience.plan.length > 0 && (<><T style={styles.label}>{u.experience.plan}</T><Bullets items={experience.plan.map(p => `${t.priority[p.priority]}: ${p.action}`)} /></>)}
+        </>
+      )}
+      {report.skills && report.skills.categories.length > 0 && (
+        <>
+          <T style={styles.h2}>{u.skills.title}</T>
+          {report.skills.categories.map((c, i) => (
+            <View key={i} wrap={false} style={{ marginTop: 3 }}>
+              <T style={styles.label}>{c.name}</T>
+              {c.listed.length + c.evidenced.length > 0 && <T>{[...c.listed, ...c.evidenced].join(', ')}</T>}
+              {c.suggested.length > 0 && <T style={styles.small}>{`${u.skills.suggested}: ${c.suggested.join(', ')}`}</T>}
+            </View>
+          ))}
         </>
       )}
       {careerLevel && t.levels && (

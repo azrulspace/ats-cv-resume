@@ -283,7 +283,7 @@ describe('analysis service', () => {
     const input = fromResume();
     const first = await runAnalysis(db(), USER, input);
     const second = await runAnalysis(db(), USER, input);
-    expect(second).toEqual({ id: first.id, duplicate: true, resumeId: null });
+    expect(second).toEqual({ id: first.id, duplicate: true, resumeId: RESUME });
     expect(ai.calls).toBe(1);
     expect(usage().filter(u => u.status === 'succeeded')).toHaveLength(1);
   });
