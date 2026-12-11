@@ -69,6 +69,14 @@ Fixes and gaps found in the 2026-12-04 audit:
 
 ### V1.4.1 (resume improvement workflow)
 
+**Final workflow (supersedes the points below where they differ):**
+- *Use case A:* choose a resume in the Resume Library list on Analysis → tick consent → Analyze → progress → report → one **Open Editor** button → the editor with the **AI report** panel open beside the resume.
+- *Use case B:* on Analysis, upload a PDF or Word file → it is imported into the Resume Library (a normal resume with its own id; AI reading if consent is ticked first) and selected → tick consent → Analyze → same as A. A failed analysis leaves the resume in the library for another try; the original file is deleted after reading (unchanged privacy rule).
+- The standalone Salary page is removed; salary is the **Career Level & Salary Snapshot** in each report (detected level, country selector, monthly min–median–max from official statistics, or a single published value, or "no reliable data").
+- Summary length guide: 300–500 characters recommended (under 250 too short, over 600 too long). PRAQ Q = Quantitative / Qualitative Result. Skills grouped into categories (listed / shown in experience / suggested to develop).
+- Builder panel tabs: Overview, Summary, Experience, Skills, Sections, Salary; Copy everywhere, Apply only with confirmation.
+
+
 - **Two clear entry points** on Analysis: *Analyze from Resume Library* (a searchable list with each resume's last edit, last analysis and an "edited since its last analysis" note; nothing is copied) and *Upload CV / Resume (PDF or Word)*. An upload asks, with no default, whether to **save it to the Resume Library** (an editable resume made from the file's text with basic reading; the original file is never kept) or **only analyze it** (the file is deleted right after reading; only the report is saved).
 - **Real progress:** the server streams each step (checking, reading the text, structure, saving to the library, summary and experience, scores and career level, salary matching, building and saving the report). A step is marked done only when it has finished; the percentage counts finished steps. Errors stop at the step that failed with Try again; a retry after a lost connection can't charge twice; if an upload was saved but the analysis failed, the user can analyze the saved resume (not counted). Double submission is blocked.
 - **Professional Summary** is checked against the Builder's own Writing tips formula (Professional Identity, Years / Scope of Experience, Core Expertise, Business / User Impact, Leadership): status, quotes found in the resume, explanation and a recommendation for each; words, sentences and characters against the Builder's range (2–4 sentences, 40–90 words; the Builder has no character limit, so characters are shown for information); a suggested summary built only from facts in the resume.

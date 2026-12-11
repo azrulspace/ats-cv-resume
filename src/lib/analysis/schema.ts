@@ -4,8 +4,8 @@ import familiesJson from '@/lib/salary/data/families.json';
 import { clean, mentionsMoney, normalizeForMatch, numbersIn } from './text';
 import { claimsFutureDate, withoutFutureClaims } from './facts';
 import {
-  StoredExperienceSchema, StoredLengthSchema, StoredSummarySchema, WRITING_CHECKS,
-  type ExperienceAssessment, type LengthAssessment, type SummaryAssessment,
+  StoredExperienceSchema, StoredLengthSchema, StoredSkillsSchema, StoredSummarySchema, WRITING_CHECKS,
+  type ExperienceAssessment, type LengthAssessment, type SkillsAssessment, type SummaryAssessment,
 } from './writing';
 
 export { clean, mentionsMoney, normalizeForMatch, numbersIn };
@@ -17,7 +17,7 @@ export { clean, mentionsMoney, normalizeForMatch, numbersIn };
  * grounded in the CV, no invented numbers. Text is rendered as plain text (React escapes it;
  * no HTML or Markdown is interpreted anywhere).
  */
-export const ANALYSIS_SCHEMA_VERSION = 4;
+export const ANALYSIS_SCHEMA_VERSION = 5;
 
 /**
  * Career levels (v1.4.1). A superset of the salary estimate's experience levels, which gained
@@ -153,6 +153,8 @@ export interface AnalysisReport {
   /** v4+: absent in older reports; null when it couldn't be assessed. */
   summary?: SummaryAssessment | null;
   experience?: ExperienceAssessment | null;
+  /** v5+: skills grouped into categories. */
+  skills?: SkillsAssessment | null;
   length?: LengthAssessment;
   careerLevel?: CareerLevel | null;
   /** Notes added by our checks (e.g. a category without evidence), as codes for translation. */
@@ -182,6 +184,7 @@ export const StoredReportSchema = z.object({
   marketPositioning: z.array(z.object({ action: z.string(), reason: z.string() })).optional(),
   summary: StoredSummarySchema.nullable().optional(),
   experience: StoredExperienceSchema.nullable().optional(),
+  skills: StoredSkillsSchema.nullable().optional(),
   length: StoredLengthSchema.optional(),
   careerLevel: z.object({
     level: z.enum(CAREER_LEVELS), confidence: z.enum(['low', 'medium', 'high']), reasoning: z.string(),

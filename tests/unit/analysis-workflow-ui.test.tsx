@@ -14,8 +14,10 @@ import { CATEGORY_IDS, computeScores } from '@/lib/analysis/rubric';
 import type { AnalysisRecord } from '@/lib/analysis/service';
 import type { Resume } from '@/types/resume';
 
-const router = { push: vi.fn(), refresh: vi.fn() };
+const router = { push: vi.fn(), refresh: vi.fn(), replace: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
+// The browser uploads to the job's private storage path; here the upload simply succeeds.
+vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ storage: { from: () => ({ upload: async () => ({ error: null }) }) } }) }));
 afterEach(cleanup);
 
 const BULLET = 'Ran weekly usability tests with the support team for 12 merchants.';
@@ -43,6 +45,9 @@ async function record(r: Resume): Promise<AnalysisRecord> {
       bullets: [{ original: BULLET, parts: { P: 'missing', R: 'present', A: 'present', Q: 'missing' }, issue: 'No result.', suggestion: SUGGESTION, improvement: 'Adds a result.', characters: BULLET.length, tooLong: false }] }],
   };
   report.summary = null;
+  report.skills = { categories: [{ name: 'Design', listed: ['Figma'], evidenced: ['usability tests'], suggested: ['Motion design'] }], note: '' };
+  report.careerLevel = { level: 'mid', confidence: 'medium', reasoning: 'Runs research.', evidence: ['Ran weekly usability tests'], limitations: [], nextLevel: 'senior', gaps: [], totalMonths: 60 };
+  report.careerPositioning = { currentScope: 'Designer', evidence: [BULLET], nextRoles: [], missingContext: [], jobFamily: 'ui_ux_designer' };
   const s = computeScores(Object.fromEntries(CATEGORY_IDS.map(id => [id, 80])));
   return {
     id: 'a1', createdAt: '2026-12-02T00:00:00Z', sourceType: 'resume', sourceLabel: 'My CV', resumeId: 'r1', language: 'en', overallScore: s.overall, coverage: s.coverage,
@@ -58,7 +63,7 @@ describe('analysis progress', () => {
     expect(screen.getByTestId('stage-validating').dataset.state).toBe('done');
     expect(screen.getByTestId('stage-writing').dataset.state).toBe('active');
     expect(screen.queryByTestId('stage-library')).toBeNull();
-    expect(screen.getByRole('status').textContent).toContain('Professional Summary and Work Experience…');
+    expect(screen.getByRole('status').textContent).toContain('Summary, Work Experience (PRAQ) and Skills…');
   });
 });
 
@@ -84,12 +89,31 @@ describe('report panel in the Resume Builder', () => {
   it('applies a bullet rewrite only after confirmation, and Undo restores the original', async () => {
     render(<Panel value={await analysis()} />);
     const bullets = () => (useResumeStore.getState().resume!.sections[1].entries[0].content as { bullets: string[] }).bullets;
+    fireEvent.click(screen.getByTestId('panel-tab-experience'));
     fireEvent.click(screen.getAllByTestId('apply-suggestion')[0]);
     expect(bullets()).toEqual([BULLET]); // nothing changed yet
     fireEvent.click(await screen.findByTestId('apply-confirm'));
     expect(bullets()).toEqual([SUGGESTION]);
     fireEvent.click(screen.getByRole('button', { name: /Undo/ }));
     expect(bullets()).toEqual([BULLET]);
+  });
+
+  it('has tabs for every part of the report: skills copy only what the resume shows; sections; salary snapshot', async () => {
+    const writeText = vi.fn(async () => {});
+    Object.assign(navigator, { clipboard: { writeText } });
+    render(<Panel value={await analysis()} />);
+    expect(within(screen.getByTestId('panel-tabs')).getAllByRole('tab').map(t => t.textContent)).toEqual(['Overview', 'Summary', 'Experience', 'Skills', 'Sections', 'Salary']);
+    fireEvent.click(screen.getByTestId('panel-tab-skills'));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy all categories' }));
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('Design: Figma, usability tests'));
+    expect(await screen.findByText('Copied')).toBeTruthy(); // visual feedback
+    // Copying never changes the resume.
+    expect((useResumeStore.getState().resume!.sections[1].entries[0].content as { bullets: string[] }).bullets).toEqual([BULLET]);
+    fireEvent.click(screen.getByTestId('panel-tab-sections'));
+    expect(screen.getAllByTestId('panel-category')).toHaveLength(8);
+    fireEvent.click(screen.getByTestId('panel-tab-salary'));
+    expect(screen.getByTestId('career-level-value').textContent).toBe('Mid level');
+    expect(screen.getByTestId('snapshot-role').textContent).toBe('UI/UX or product designer');
   });
 
   it('offers to analyze from the builder (consent first) and links the full report', async () => {
@@ -121,19 +145,41 @@ describe('Analysis page: library and upload', () => {
     expect(within(list).getByText(/Last analysis .*: 82/)).toBeTruthy();
     expect(within(list).getByText('Edited since its last analysis')).toBeTruthy();
     expect(within(list).getByText(/Not analyzed yet/)).toBeTruthy();
-    expect(screen.getByTestId('library-selected').textContent).toContain('Nothing is copied');
+    expect(screen.getByTestId('library-selected').textContent).toContain('Designer CV');
   });
 
-  it('for an upload, the save-or-not choice is required before starting', () => {
+  it('an upload becomes a Resume Library item through the import pipeline, then it is selected and analyzed', async () => {
+    const calls: string[] = [];
+    const job = (status: string, extra = {}) => ({ job: { id: 'job-1', status, fileName: 'cv.pdf', filePath: 'u1/job-1.pdf', resumeId: null, error: null, ...extra } });
+    const replies: Record<string, unknown[]> = {
+      'POST /api/imports': [job('awaiting_upload')],
+      'POST /api/imports/job-1/process': [job('analyzing'), job('review')],
+      'POST /api/imports/job-1/confirm': [job('creating')],
+    };
+    replies['POST /api/imports/job-1/process'].push(job('completed', { resumeId: 'new-resume' }));
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const key = `${init?.method ?? 'GET'} ${url}`;
+      calls.push(key + (init?.body ? ` ${init.body}` : ''));
+      return new Response(JSON.stringify(replies[key]?.shift() ?? {}), { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
     render(<AnalysisHome {...props} />);
-    fireEvent.click(screen.getByLabelText(/Upload CV \/ Resume/));
     const input = screen.getByTestId('analysis-file-input') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File(['%PDF-1.4'], 'cv.pdf', { type: 'application/pdf' })] } });
-    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByTestId('upload-start'));
+    await screen.findByTestId('upload-done');
+    // Created once (one job), confirmed without edits, and the page reloads the library with the new resume selected.
+    expect(calls.filter(c => c.startsWith('POST /api/imports ')).length).toBe(1);
+    expect(calls.some(c => c.startsWith('POST /api/imports/job-1/confirm') && c.includes('"personal":{}'))).toBe(true);
+    expect(router.replace).toHaveBeenCalledWith('/analysis?resume=new-resume');
+    expect(router.refresh).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('analyzing needs a selected resume and consent', () => {
+    render(<AnalysisHome {...props} />);
     const start = screen.getByTestId('analysis-start') as HTMLButtonElement;
     expect(start.disabled).toBe(true);
-    expect(screen.getByText(/The original file itself is never kept/)).toBeTruthy();
-    fireEvent.click(screen.getByLabelText(/No, only analyze it/));
+    fireEvent.click(screen.getByRole('checkbox'));
     expect(start.disabled).toBe(false);
   });
 
@@ -141,6 +187,7 @@ describe('Analysis page: library and upload', () => {
     render(<AnalysisHome {...props} />, { locale: 'id' });
     expect(screen.getByText('Analisis dari Pustaka Resume')).toBeTruthy();
     expect(screen.getByText('Unggah CV / Resume (PDF atau Word)')).toBeTruthy();
+    expect(screen.getByText(/Pustaka Resume Anda, jadi Anda bisa mengeditnya/)).toBeTruthy();
   });
 });
 

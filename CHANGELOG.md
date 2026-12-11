@@ -7,7 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
-## [1.4.1] — 2026-12-10 (staging, in owner testing) — Resume improvement workflow
+## [1.4.1] — 2026-12-11 (production) — Resume improvement workflow
+
+**Released to production on 2026-12-11** together with 1.3.2–1.4.0, which had only been on staging. Before the release the owner took a full production backup (verified by restoring it) and applied migrations `20261209000000` to `20261212000000`. Uploaded files are never stored: they are read into the Resume Builder and deleted. New helper scripts: `scripts/db/backup-production.sh`, `scripts/db/copy-release-sql.sh`. In production the AI features stay off until `GEMINI_API_KEY` and `GEMINI_PAID_TIER=true` are set; uploads are then read with the rule-based reader.
 
 Turns the analysis report into a workflow connected to the Resume Library and the Resume Builder. Needs one new, additive migration: `supabase/migrations/20261212000000_v1_4_1_analysis_versions.sql` (the app also works without it, minus version tracking). Prompt `analysis-v4.1-2026-12-10`, report schema v4. Details: [docs/DATA_MODEL.md](docs/DATA_MODEL.md), [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md), [docs/SALARY_DATA.md](docs/SALARY_DATA.md).
 
@@ -24,6 +26,17 @@ Turns the analysis report into a workflow connected to the Resume Library and th
 ### Fixed
 - **"Future date" / "typo" remarks about recent dates** (seen in the owner's report: "Correct future dates (2026)…"): dates are now checked in code against today and the result is given to the model; when no date is in the future, such remarks are removed and the report says so. Found again by the live eval before the fix.
 - Singapore and Malaysia showed *Insufficient data*: there was no data source for them (by design), now added.
+
+### Completed in 1.4.1 (workflow and recommendations, 2026-12-10)
+- **One workflow:** an upload on the Analysis page now always becomes a normal Resume Library item through the existing import pipeline (validated, read with AI when consent is ticked, safe to retry by job id), is selected, and is analyzed like any library resume. If the analysis fails, the resume stays in the library and can be analyzed again without uploading.
+- **Report page:** exactly one **Open Editor** button (to the analyzed resume, report panel open); the per-section "Open in the builder" links are gone.
+- **Builder report panel ("AI report")** with tabs: Overview, Summary, Experience, Skills, Sections, Salary. Copy with visual feedback for the improved summary, each recommended bullet (or all of them), each skills category (or all); Apply stays separate and needs confirmation.
+- **Professional Summary:** statuses Complete / Needs improvement / Missing, and for each incomplete part what is missing, why it matters and how to improve it. Length guide in characters (300–500 recommended; under 250 too short; over 600 too long; 250–299 and 501–600 contextual), shared with the Builder's summary meter and Writing tips.
+- **Work Experience (PRAQ):** per role, original vs recommended bullet count, why bullets were merged or cut, and concise recommended bullets with what P, R, A and Q are in each (or "not in your resume yet"). The Writing tips' Q is now "Quantitative / Qualitative Result" in the Builder and the analysis alike.
+- **Skills:** categories with skills listed by the candidate, skills shown elsewhere in the resume, and suggested skills to develop (never claimed), ready to copy.
+- **Salary:** the standalone Salary page and its menu link are removed (`/salary` redirects to Analysis). Each report has a **Career Level & Salary Snapshot**: detected level, country selector, monthly min–median–max range in local currency from official statistics (single value where only a median or average is published), source and date, disclaimer. No AI salary figures.
+- **Upload retries never duplicate a resume:** a retry of the same file continues its import job (or returns the resume that job already created) instead of starting a new one, so a lost response can't leave two copies in the library.
+- Report schema v5, prompt `analysis-v5-2026-12-10`. No database migration.
 
 ### Changed
 - Analysis uses two Gemini calls in parallel (main report; summary and experience), one quota use. About 3,000 extra tokens per analysis (live: ~4 s). `POST /api/analyses` streams progress (`Accept: application/x-ndjson`) and still answers plain JSON otherwise.

@@ -223,5 +223,5 @@ test('writing tips open in a side sheet beside Summary and Work Experience and n
 
   await nav.getByRole('button', { name: 'Work Experience', exact: true }).click();
   await page.getByTestId('writing-guide-experience').click();
-  await expect(page.getByRole('dialog', { name: 'Writing strong experience bullets' })).toContainText('Q – Qualitative Result');
+  await expect(page.getByRole('dialog', { name: 'Writing strong experience bullets' })).toContainText('Q – Quantitative / Qualitative Result');
 });

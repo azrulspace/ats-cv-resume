@@ -5,7 +5,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import type { ResumeSection, SummaryContent } from '@/types/resume';
 import { useFormText } from './useFormText';
-import { summaryStats } from '@/lib/writing/standards';
+import { isLengthWarning, summaryStats } from '@/lib/writing/standards';
 
 const EMPTY: SummaryContent = { summary: '', highlights: [] };
 
@@ -36,17 +36,15 @@ export default function SummaryForm({ section }: { section: ResumeSection }) {
   );
 }
 
-/** Words and sentences against the ideal range (shared rule: src/lib/writing/standards.ts). UI hint only: the ATS score is unchanged. */
+/** Characters against the recommended range (shared rule: src/lib/writing/standards.ts). UI hint only: the ATS score is unchanged. */
 function SummaryMeter({ text }: { text: string }) {
-  const { fm, plural } = useFormText();
+  const { fm, f, plural } = useFormText();
   const s = fm.summary;
-  const { words, sentences, status } = summaryStats(text);
-  const empty = status === 'empty';
-  const outOfRange = status === 'outside';
+  const { characters, words, sentences, status } = summaryStats(text);
   return (
-    <p id="summary-meter" className={`flex flex-wrap justify-between gap-2 text-xs ${outOfRange ? 'text-warning' : 'text-text-tertiary'}`} aria-live="polite">
-      <span>{plural(words, s.words)} · {plural(sentences, s.sentences)}</span>
-      <span>{empty ? s.aim : outOfRange ? s.outside : s.within}</span>
+    <p id="summary-meter" className={`flex flex-wrap justify-between gap-2 text-xs ${isLengthWarning(status) ? 'text-warning' : 'text-text-tertiary'}`} aria-live="polite" data-testid="summary-meter">
+      <span>{f(s.characters, { count: characters })} · {plural(words, s.words)} · {plural(sentences, s.sentences)}</span>
+      <span>{s.lengthStatus[status as keyof typeof s.lengthStatus] ?? s.aim}</span>
     </p>
   );
 }

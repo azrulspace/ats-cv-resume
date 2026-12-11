@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { AnalysisFailedAfterSave, runAnalysis, StartAnalysisSchema } from '@/lib/analysis/service';
+import { runAnalysis, StartAnalysisSchema } from '@/lib/analysis/service';
 import { AnalysisError, ANALYSIS_ERROR_STATUS, type AnalysisErrorCode } from '@/lib/analysis/errors';
 import type { AnalysisEvent } from '@/lib/analysis/stages';
 
@@ -12,7 +12,7 @@ const fail = (code: AnalysisErrorCode, resumeId?: string | null) =>
 
 const errorOf = (e: unknown): { code: AnalysisErrorCode; resumeId: string | null } => {
   if (!(e instanceof AnalysisError)) console.error('[analysis] unexpected error:', e instanceof Error ? e.name : 'unknown');
-  return { code: e instanceof AnalysisError ? e.code : 'internal', resumeId: e instanceof AnalysisFailedAfterSave ? e.resumeId : null };
+  return { code: e instanceof AnalysisError ? e.code : 'internal', resumeId: null };
 };
 
 /**

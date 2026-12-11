@@ -1,5 +1,7 @@
 # Salary benchmark data (v1.3.5, Singapore and Malaysia from v1.4.1)
 
+**From 1.4.1 the data is shown only in the analysis report's Career Level & Salary Snapshot** (`src/lib/salary/snapshot.ts`, `SalarySnapshot.tsx`); the standalone Salary page was removed and `/salary` redirects to Analysis. The snapshot shows one monthly range per role and country: the lowest and highest published percentiles (10th–90th for the US and UK, 25th–75th for Singapore) and the median; annual sources are divided by 12. Malaysia shows the published median (with the mean); Indonesia the published average. The level from the analysis is a marker on the range (rule of thumb: entry 20th, junior 35th, mid 50th, senior 75th, lead and manager 85th percentile), never an adjusted number. The committed files are the cache: nothing is fetched when a report opens, and no AI produces salary figures.
+
 Salary estimates in Ordalincv come **only** from published official statistics. The data is curated in the repository (`src/lib/salary/data/`), checked against a schema when the app builds, and converted into estimates by deterministic code (`src/lib/salary/estimate.ts`). No AI model produces, adjusts or converts any salary number, and no request goes to an external service when a user views an estimate.
 
 **Data owner:** the repository owner. Every change goes through a pull request.

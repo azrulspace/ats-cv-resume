@@ -355,3 +355,12 @@ The preview, PDF, DOCX, Add-section sheet, completion and ATS checks all read fr
 - `careerLevel`: `{ level: entry|junior|mid|senior|lead|manager, confidence, reasoning, evidence[] (quotes found in the resume), limitations[], nextLevel, gaps[], totalMonths }`.
 - New `checks`: `level_no_evidence`, `date_claim_removed`, `summary_not_located`, `summary_evidence_removed`, `summary_suggestion_removed`, `entry_removed`, `bullet_removed`, `bullet_suggestion_removed`, `writing_unavailable`.
 
+### Analysis report v5 (1.4.1 completion)
+
+`report.schemaVersion = 5`, prompt `analysis-v5-2026-12-10`. Additions (all optional, so v1–v4 reports load unchanged):
+- `summary.current/suggested.status`: `empty | too_short | short | ideal | long | too_long` (character guide; v4 reports keep `within | outside`); `summary.limits` now `{ tooShortBelow, minCharacters, maxCharacters, tooLongAbove, minSentences, maxSentences }` (v4: word limits).
+- `experience.entries[].recommendedCount`, `consolidation`, `recommended[{ text, praq: { P, R, A, Q }, basedOn[] }]`: consolidated bullets; `basedOn` must be found in the resume and `text` may not add numbers. Per-bullet `suggestion`/`improvement` are null from v5.
+- `skills`: `{ categories[{ name, listed[], evidenced[], suggested[] }], note }`: `listed` and `evidenced` must be found in the resume; `suggested` is never shown as the candidate's skill.
+- New check `skill_removed`.
+- Uploads on the Analysis page create resumes through `import_jobs` (unchanged table); reports always link to that resume. No migration in this completion.
+

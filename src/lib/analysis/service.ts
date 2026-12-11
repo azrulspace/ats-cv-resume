@@ -16,9 +16,6 @@ import { experienceFacts, futureDates, totalExperienceMonths } from './facts';
 import { contentHash } from './resumeText';
 import { BULLET_LIMITS, SUMMARY_LIMITS } from '@/lib/writing/standards';
 import { EXPERIENCE_GUIDE, SUMMARY_GUIDE } from '@/lib/guidance';
-import { createResumeWithSections } from '@/lib/resumes/create';
-import { importedTitle, mapToSections } from '@/lib/import/mapToSections';
-import { isEmptyExtraction } from '@/lib/import/normalize';
 import type { AnalysisStage } from './stages';
 
 type Db = SupabaseClient<Database>;
@@ -37,8 +34,9 @@ export const StartAnalysisSchema = z.object({
   source: z.discriminatedUnion('type', [
     // pageCount: pages in the builder's live preview, sent when the analysis starts from the builder.
     z.object({ type: z.literal('resume'), resumeId: z.uuid(), pageCount: z.number().int().min(1).max(50).optional() }),
-    // saveToLibrary: the user chose to keep this resume in the Resume Library (v1.4.1).
-    z.object({ type: z.literal('upload'), fileType: z.enum(['pdf', 'docx']), fileName: z.string().min(1).max(255), saveToLibrary: z.boolean().optional() }),
+    // Uploads analyzed without a resume (1.3.4 API). Since 1.4.1 the app first imports an upload into the
+    // Resume Library (import pipeline) and analyzes that resume; this stays for compatibility.
+    z.object({ type: z.literal('upload'), fileType: z.enum(['pdf', 'docx']), fileName: z.string().min(1).max(255) }),
   ]),
 });
 export type StartAnalysis = z.infer<typeof StartAnalysisSchema>;
@@ -67,13 +65,8 @@ export interface AnalysisRecord extends AnalysisSummary {
 export interface RunResult {
   id: string;
   duplicate: boolean;
-  /** Set when the upload was saved to the Resume Library (new or an existing copy of the same text). */
+  /** The analyzed resume (null for an upload analyzed without a resume). */
   resumeId: string | null;
-}
-
-/** Thrown after an upload was saved to the library but the analysis failed: the user can analyze the saved resume. */
-export class AnalysisFailedAfterSave extends AnalysisError {
-  constructor(code: AnalysisError['code'], public resumeId: string) { super(code); }
 }
 
 type Row = Database['public']['Tables']['resume_analyses']['Row'];
@@ -182,29 +175,6 @@ function sumUsage(a: AiUsage | null, b: AiUsage | null): AiUsage | null {
   };
 }
 
-/**
- * Saves an uploaded resume to the Resume Library with the rule-based reading (no extra AI call).
- * The same text saved before (and still in the library) is reused, so analyzing a file twice
- * doesn't create duplicates. The original file is never kept (privacy policy).
- */
-async function saveToLibrary(db: Db, source: SourceText, hash: string, language: 'en' | 'id', fileName: string): Promise<string | null> {
-  const { data: previous } = await db.from('resume_analyses')
-    .select('resume_id').eq('content_hash', hash).eq('source_type', 'upload').not('resume_id', 'is', null).limit(1);
-  const previousId = (previous as { resume_id: string | null }[] | null)?.[0]?.resume_id;
-  if (previousId) {
-    const { data: still } = await db.from('resumes').select('id').eq('id', previousId).maybeSingle();
-    if (still) return previousId;
-  }
-  const extraction = source.extraction;
-  if (!extraction || isEmptyExtraction(extraction)) return null;
-  const created = await createResumeWithSections(db, importedTitle(extraction, fileName), mapToSections(extraction, language), language);
-  if ('error' in created) {
-    console.error('[analysis] library save failed');
-    return null;
-  }
-  return created.id;
-}
-
 async function analyze(
   db: Db, userId: string, input: StartAnalysis, upload: string | null, state: { uploadRead: boolean },
   onStage: (stage: AnalysisStage, status: 'active' | 'done') => void,
@@ -218,7 +188,7 @@ async function analyze(
   const { error: tableError } = await db.from('resume_analyses').select('id').limit(1);
   if (tableError && MISSING_TABLE.has(tableError.code)) throw new AnalysisError('not_set_up');
   const existing = await existingFor(db, input.requestId);
-  if (existing) return { id: existing, duplicate: true, resumeId: null };
+  if (existing) return { id: existing, duplicate: true, resumeId: input.source.type === 'resume' ? input.source.resumeId : null };
   onStage('validating', 'done');
 
   onStage('extracting', 'active');
@@ -246,19 +216,13 @@ async function analyze(
   const reservation = await reserveAi(db, 'analysis', input.requestId);
   if (reservation.status === 'duplicate') {
     const saved = await existingFor(db, input.requestId);
-    if (saved) return { id: saved, duplicate: true, resumeId: null };
+    if (saved) return { id: saved, duplicate: true, resumeId: input.source.type === 'resume' ? input.source.resumeId : null };
     throw new AnalysisError('busy');
   }
   if (reservation.status !== 'reserved' || !reservation.id) throw new AnalysisError(RESERVE_ERRORS[reservation.status as keyof typeof RESERVE_ERRORS] ?? 'internal');
 
-  let resumeId = source.resumeId;
-  if (input.source.type === 'upload' && input.source.saveToLibrary) {
-    onStage('library', 'active');
-    resumeId = await saveToLibrary(db, source, hash, input.language, input.source.fileName);
-    onStage('library', 'done');
-  }
-  const savedUpload = input.source.type === 'upload' && resumeId ? resumeId : null;
-  const fail = (code: AnalysisError['code']) => (savedUpload ? new AnalysisFailedAfterSave(code, savedUpload) : new AnalysisError(code));
+  const resumeId = source.resumeId;
+  const fail = (code: AnalysisError['code']) => new AnalysisError(code);
 
   const userText = analysisUserText(text, {
     kind: source.kind, pageCount: source.pageCount, truncated, fileName: input.source.type === 'upload' ? source.label : undefined,
@@ -298,11 +262,11 @@ async function analyze(
         sourceText: text, knownSummary: source.kind === 'ordalincv' ? source.summary ?? '' : null,
         facts, totalMonths, pageCount, pageSource, futureDates: future,
       });
-      Object.assign(normalized.report, { summary: w.summary, experience: w.experience, length: w.length });
+      Object.assign(normalized.report, { summary: w.summary, experience: w.experience, skills: w.skills, length: w.length });
       normalized.report.checks.push(...(w.checks as ReportCheck[]));
     } else {
       console.error('[analysis] writing step failed:', safeAiErrorInfo(writing.reason));
-      Object.assign(normalized.report, { summary: null, experience: null, length: lengthOnly(pageCount, pageSource) });
+      Object.assign(normalized.report, { summary: null, experience: null, skills: null, length: lengthOnly(pageCount, pageSource) });
       normalized.report.checks.push('writing_unavailable');
     }
     onStage('report', 'done');
@@ -348,5 +312,5 @@ async function analyze(
     throw fail('ai_failed');
   }
   onStage('saving', 'done');
-  return { id: saved.id, duplicate: false, resumeId: savedUpload };
+  return { id: saved.id, duplicate: false, resumeId };
 }

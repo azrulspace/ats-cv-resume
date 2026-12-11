@@ -11,7 +11,7 @@ export type StartBody = {
   requestId: string;
   language: 'en' | 'id';
   consent: true;
-  source: { type: 'resume'; resumeId: string; pageCount?: number } | { type: 'upload'; fileType: 'pdf' | 'docx'; fileName: string; saveToLibrary?: boolean };
+  source: { type: 'resume'; resumeId: string; pageCount?: number } | { type: 'upload'; fileType: 'pdf' | 'docx'; fileName: string };
 };
 
 export type AnalysisOutcome =

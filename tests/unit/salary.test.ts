@@ -10,6 +10,7 @@ import {
 import { AiAnalysisSchema, StoredReportSchema, mentionsMoney, normalizeAnalysis, type AiAnalysis } from '@/lib/analysis/schema';
 import { CATEGORY_IDS } from '@/lib/analysis/rubric';
 import { en as salaryEn, id as salaryId } from '@/lib/i18n/messages/salary';
+import { LEVEL_PERCENTILE } from '@/lib/salary/snapshot';
 
 const NOW = new Date('2026-12-09T12:00:00Z');
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(new Date(s).getTime());
@@ -372,11 +373,11 @@ describe('Singapore and Malaysia benchmarks (v1.4.1)', () => {
     expect(bySource).toEqual({ US: 'USD/bls', GB: 'GBP/ashe', SG: 'SGD/mom', MY: 'MYR/dosm' });
   });
 
-  it('offers the six career levels, with a rule-of-thumb hint for each in both languages', () => {
+  it('offers the six career levels, each with a label in both languages and a place on the snapshot range', () => {
     expect([...SENIORITIES]).toEqual(['entry', 'junior', 'mid', 'senior', 'lead', 'manager']);
     for (const s of SENIORITIES) {
       expect(salaryEn.seniorities[s] && salaryId.seniorities[s]).toBeTruthy();
-      expect(salaryEn.seniorityHint[s] && salaryId.seniorityHint[s]).toBeTruthy();
+      expect(LEVEL_PERCENTILE[s]).toBeGreaterThan(0); // where the snapshot marks the level on the range
     }
     expect(LOCAL_COUNTRIES).toEqual(['ID', 'MY', 'SG', 'OTHER']);
     expect(TARGET_COUNTRIES).toEqual(['US', 'GB', 'SG', 'AU', 'MY', 'JP', 'DE', 'NL', 'CA', 'AE']); // nothing removed

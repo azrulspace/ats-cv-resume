@@ -33,6 +33,7 @@ export const en = {
       { key: 'leadership', label: 'Leadership', hint: 'A time you led, coordinated or mentored people.' },
     ],
     dos: [
+      'Keep it to about 300–500 characters (two to four sentences).',
       'Use numbers you can back up; with none, describe the result in words.',
       'Match your skills to the job ad, using the same words it uses.',
       'Starting out? Internships, final projects, organisations and volunteering count.',
@@ -133,7 +134,7 @@ export const en = {
       { key: 'P', label: 'P – Problem', hint: 'The situation or problem that needed solving.' },
       { key: 'R', label: 'R – Role / Responsibility', hint: 'Your position and what you were responsible for.' },
       { key: 'A', label: 'A – Action', hint: 'What you did, starting with a strong verb (built, organised, created).' },
-      { key: 'Q', label: 'Q – Qualitative Result', hint: 'What changed because of your work. Add a number only if you can back it up.' },
+      { key: 'Q', label: 'Q – Quantitative / Qualitative Result', hint: 'What changed because of your work: a number when you can back it up, otherwise the result in words.' },
     ],
     dos: [
       'Start each bullet with an action verb, past tense for past roles.',
@@ -262,6 +263,7 @@ export const id: Messages<typeof en> = {
       { key: 'leadership', label: 'Kepemimpinan', hint: 'Saat Anda memimpin, mengoordinasi, atau membimbing orang lain.' },
     ],
     dos: [
+      'Jaga panjangnya sekitar 300–500 karakter (dua sampai empat kalimat).',
       'Gunakan angka yang bisa Anda buktikan; jika tidak ada, jelaskan hasilnya dengan kata-kata.',
       'Sesuaikan keahlian Anda dengan lowongan, memakai istilah yang sama dengan iklannya.',
       'Baru memulai karier? Magang, tugas akhir, organisasi, dan kegiatan relawan tetap dihitung.',
@@ -362,7 +364,7 @@ export const id: Messages<typeof en> = {
       { key: 'P', label: 'P – Permasalahan', hint: 'Situasi atau masalah yang perlu diselesaikan.' },
       { key: 'R', label: 'R – Peran / Tanggung Jawab', hint: 'Posisi Anda dan apa yang menjadi tanggung jawab Anda.' },
       { key: 'A', label: 'A – Aksi', hint: 'Apa yang Anda lakukan, diawali kata kerja yang kuat (membangun, mengatur, membuat).' },
-      { key: 'Q', label: 'Q – Hasil Kualitatif', hint: 'Apa yang berubah berkat kerja Anda. Tambahkan angka hanya jika bisa Anda buktikan.' },
+      { key: 'Q', label: 'Q – Hasil Kuantitatif / Kualitatif', hint: 'Apa yang berubah berkat kerja Anda: angka jika bisa Anda buktikan, jika tidak jelaskan hasilnya dengan kata-kata.' },
     ],
     dos: [
       'Awali setiap poin dengan kata kerja aktif.',

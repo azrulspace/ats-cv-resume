@@ -69,9 +69,9 @@ test('a saved report opens without AI, shows every category, downloads as PDF an
     await expect(page.getByTestId('category-scores').getByRole('listitem')).toHaveCount(8);
     await expect(page.getByTestId('category-scores').getByText('Not assessable')).toHaveCount(1);
     await expect(report.getByText('Led weekly usability tests, improving [metric].')).toBeVisible();
-    // v1.3.5: salary cards from official data; a v1 report (no career fields) says how to get guidance.
-    await expect(page.getByTestId('salary-local')).toBeVisible();
-    await expect(page.getByTestId('salary-international')).toBeVisible();
+    // Old (v1) reports still open: the salary snapshot (official data) shows; career guidance says how to get it.
+    await expect(page.getByTestId('salary-snapshot')).toBeVisible();
+    await expect(page.getByRole('link', { name: /Open Editor/ })).toHaveCount(0); // upload report without a resume
     await expect(page.getByTestId('career-positioning')).toContainText('Run a new analysis to see it');
 
     const download = page.waitForEvent('download');
@@ -94,24 +94,36 @@ test('live: an uploaded fictional CV is analyzed end to end and the report opens
   test.skip(process.env.E2E_AI !== '1', 'Set E2E_AI=1 (server needs GEMINI_API_KEY) to run the live analysis.');
   test.setTimeout(240_000);
   await page.goto('/analysis');
-  await page.getByText('Upload CV / Resume (PDF or Word)', { exact: true }).click();
   await page.getByTestId('analysis-file-input').setInputFiles('tests/fixtures/import/resume-en.pdf');
-  await page.getByText('No, only analyze it').click();
+  await page.getByTestId('upload-start').click();
+  await expect(page.getByTestId('upload-done')).toBeVisible({ timeout: 90_000 });
+  // The page selects the new library item and puts its id in the address.
+  await page.waitForURL(/[?&]resume=[0-9a-f-]{36}/);
+  const createdId = new URL(page.url()).searchParams.get('resume');
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Analyze resume' }).click();
   const outcome = await Promise.race([
     page.waitForURL(/\/analysis\/[0-9a-f-]{36}$/, { timeout: 200_000 }).then(() => 'report' as const),
-    // Only alerts with text: Next.js's route announcer is an empty role="alert".
-    page.getByRole('alert').filter({ hasText: /\S/ }).waitFor({ timeout: 200_000 }).then(() => 'error' as const),
+    // Only the app's own alerts (inside <main>): Next.js's route announcer is a role="alert" outside it
+    // that reads out the page title after a navigation.
+    page.locator('main').getByRole('alert').filter({ hasText: /\S/ }).waitFor({ timeout: 200_000 }).then(() => 'error' as const),
   ]);
-  if (outcome === 'error') throw new Error(`Analysis failed: ${await page.getByRole('alert').filter({ hasText: /\S/ }).innerText()}`);
+  if (outcome === 'error') throw new Error(`Analysis failed: ${await page.locator('main').getByRole('alert').filter({ hasText: /\S/ }).innerText()}`);
   // v1.4.1 sections from the second (writing) call and the career level.
   await expect(page.getByTestId('summary-assessment')).toBeVisible();
   await expect(page.getByTestId('experience-assessment')).toBeVisible();
-  await expect(page.getByTestId('length-assessment')).toContainText('Counted from your PDF file');
+  await expect(page.getByTestId('skills-assessment')).toBeVisible();
   await expect(page.getByTestId('analysis-overall').or(page.getByRole('heading', { level: 1 }))).toBeVisible();
   const id = page.url().split('/').pop()!;
+  await expect(page.getByRole('link', { name: /Open Editor/ })).toHaveAttribute('href', `/resume/${createdId}/edit?panel=analysis`);
+  // Use case B to the end: the uploaded resume opens in the builder with this report beside it.
+  await page.getByRole('link', { name: /Open Editor/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/resume/${createdId}/edit`));
+  const panel = page.getByTestId('analysis-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('link', { name: /Open full report/ })).toHaveAttribute('href', `/analysis/${id}`);
   await session.supabase.from('resume_analyses').delete().eq('id', id);
+  if (createdId) await session.supabase.from('resumes').delete().eq('id', createdId);
 });
 
 /* ---------------- v1.4.1 ---------------- */
@@ -142,7 +154,7 @@ function v4Report() {
   };
 }
 
-test('v1.4.1: a report shows the summary formula, length, experience, career level and the salary profile, and the builder panel opens it', async ({ page }) => {
+test('v1.4.1: a report shows the summary formula, length, experience, career level and the salary snapshot, with one Open Editor that opens the report panel', async ({ page }) => {
   test.skip(!tableReady, 'Needs the v1.3.4 migration (resume_analyses) on staging.');
   // A synthetic resume of the test user, and a v4 report linked to it.
   const { data: resumeId, error: createError } = await session.supabase.rpc('create_resume_with_sections', {
@@ -167,13 +179,16 @@ test('v1.4.1: a report shows the summary formula, length, experience, career lev
     await expect(page.getByTestId('length-assessment')).toContainText('2 pages');
     await expect(page.getByTestId('experience-assessment')).toContainText('Product Designer · Acme');
     await expect(page.getByTestId('career-level-value')).toHaveText('Mid level');
-    await expect(page.getByRole('heading', { name: 'Career Level & Market Salary Insights' })).toBeVisible();
-    await expect(page.getByTestId('salary-profile-level')).toHaveText('Mid level');
-    await expect(page.getByTestId('salary-international').getByTestId('salary-estimate')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Career Level & Salary Snapshot' })).toBeVisible();
+    await expect(page.getByTestId('snapshot-level')).toHaveText('Mid level');
+    await expect(page.getByTestId('snapshot-estimate')).toBeVisible();
     await expect(page.getByTestId('analyze-again')).toHaveAttribute('href', `/analysis?resume=${resumeId}`);
+    // Exactly one editor link on the report.
+    await expect(page.getByRole('link', { name: /Open Editor/ })).toHaveCount(1);
+    await expect(page.locator('a[href^="/resume/"]')).toHaveCount(1);
 
-    // Open in the builder: the report panel opens beside the editor and closes without leaving it.
-    await page.getByRole('link', { name: /Open in Resume Builder/ }).click();
+    // Open Editor: the report panel opens beside the editor and closes without leaving it.
+    await page.getByRole('link', { name: /Open Editor/ }).click();
     await expect(page).toHaveURL(new RegExp(`/resume/${resumeId}/edit`));
     const panel = page.getByTestId('analysis-panel');
     await expect(panel).toBeVisible();
@@ -183,25 +198,40 @@ test('v1.4.1: a report shows the summary formula, length, experience, career lev
     await expect(page).toHaveURL(new RegExp(`/resume/${resumeId}/edit`));
     await page.getByTestId('analysis-panel-toggle').click();
     await expect(page.getByTestId('analysis-panel')).toBeVisible();
+    await page.getByTestId('panel-tab-salary').click();
+    await expect(page.getByTestId('analysis-panel').getByTestId('salary-snapshot')).toBeVisible();
   } finally {
     await session.supabase.from('resume_analyses').delete().eq('id', data.id);
     await session.supabase.from('resumes').delete().eq('id', resumeId);
   }
 });
 
-test('v1.4.1: the analysis page offers the Resume Library and an upload that asks whether to save', async ({ page }) => {
+test('v1.4.1: an upload on the Analysis page becomes one new Resume Library item, selected for analysis', async ({ page }) => {
   await page.goto('/analysis');
-  const start = page.getByTestId('analysis-start');
-  test.skip(!(await start.isVisible()), 'AI analysis is not available on this server.');
-  await page.getByText('Upload CV / Resume (PDF or Word)', { exact: true }).click();
-  await page.getByTestId('analysis-file-input').setInputFiles('tests/fixtures/import/resume-en.pdf');
-  await page.getByRole('checkbox').check();
-  await expect(page.getByTestId('save-choice')).toContainText('Keep this resume in your Resume Library?');
-  await expect(start).toBeDisabled(); // no save choice yet
-  await page.getByText('No, only analyze it').click();
-  await expect(page.getByRole('radio', { name: /No, only analyze it/ })).toBeChecked();
-  // With the test user's monthly analyses used up, the button correctly stays disabled.
-  const usedUp = await page.getByTestId('analysis-quota').filter({ hasText: 'used this month' }).count();
-  if (usedUp) await expect(start).toBeDisabled();
-  else await expect(start).toBeEnabled();
+  const uploadCard = page.getByTestId('upload-to-library');
+  await expect(uploadCard.or(page.getByTestId('analysis-unavailable'))).toBeVisible();
+  test.skip(!(await uploadCard.isVisible()), 'AI analysis is not available on this server.');
+  // Other tests create resumes in parallel, so compare ids, not totals.
+  const ids = async () => new Set(((await session.supabase.from('resumes').select('id')).data ?? []).map(r => r.id as string));
+  const before = await ids();
+  await page.getByTestId('analysis-file-input').setInputFiles('tests/fixtures/import/resume-id.docx');
+  await page.getByTestId('upload-start').click();
+  await expect(page.getByTestId('upload-done')).toBeVisible({ timeout: 90_000 });
+  await expect(page).toHaveURL(/\/analysis\?resume=[0-9a-f-]{36}$/);
+  const createdId = new URL(page.url()).searchParams.get('resume')!;
+  try {
+    expect(before.has(createdId)).toBe(false);
+    expect((await ids()).has(createdId)).toBe(true);
+    // Exactly one resume came from this upload: its import job points to it.
+    const { data: jobs } = await session.supabase.from('import_jobs').select('id').eq('resume_id', createdId);
+    expect(jobs).toHaveLength(1);
+    // The new resume is listed and selected; analysis needs consent.
+    await expect(page.getByTestId('library-list').locator(`input[value="${createdId}"]`)).toBeChecked();
+    await expect(page.getByTestId('analysis-start')).toBeDisabled();
+    // It is a normal resume: it opens in the editor.
+    await page.goto(`/resume/${createdId}/edit`);
+    await expect(page.getByTestId('analysis-panel-toggle')).toBeVisible();
+  } finally {
+    await session.supabase.from('resumes').delete().eq('id', createdId);
+  }
 });

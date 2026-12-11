@@ -80,6 +80,8 @@ All three are additive and idempotent, with rollback statements in their headers
 
 Production: see [RELEASE_1.4.0.md](RELEASE_1.4.0.md) and the rules in §5–6.
 
+**Applied to production on 2026-12-11** (with `20261212000000_v1_4_1_analysis_versions.sql`), by the owner in the SQL Editor, after a verified backup (§6). The update was first rehearsed twice on a schema-only restore of that backup. `bash scripts/db/copy-release-sql.sh` copies these four files plus a read-only check to the clipboard.
+
 ## 4. Does the baseline match production?
 
 | Object | Status | How it was checked |
@@ -110,7 +112,9 @@ Known history gap: production was built by running `supabase/legacy/supabase-mig
 
 ## 6. Backups (prerequisite for Phase B)
 
-There's currently **no verified full backup** of production. The file `~/Documents/ats-cv-resume-backups/entry-positions-2026-12-04-pre-F1.json` covers one column of one table, and **isn't** a backup.
+**Last verified full backup: 2026-12-11** (16 users, 15 resumes; every table's row count matched after restoring). To take a new one: `brew install postgresql@17` once, then `bash scripts/db/backup-production.sh`. It asks for the Session pooler connection string in the terminal, saves the dump to `~/Documents/ats-cv-resume-backups/` and verifies it by restoring it into a temporary local database.
+
+The file `~/Documents/ats-cv-resume-backups/entry-positions-2026-12-04-pre-F1.json` covers one column of one table, and **isn't** a backup.
 
 Required before any production migration:
 

@@ -20,10 +20,10 @@ const overflowing = (page: Page) => page.evaluate(() => {
 });
 
 const WIDTHS = [{ name: 'phone', width: 375, height: 800 }, { name: 'tablet', width: 768, height: 1024 }, { name: 'desktop', width: 1280, height: 800 }];
-const PAGES = ['/dashboard', '/analysis', '/salary', '/settings'];
+const PAGES = ['/dashboard', '/analysis', '/settings'];
 
 for (const locale of ['en', 'id'] as const) {
-  test(`dashboard, analysis, salary and settings fit phone, tablet and desktop (${locale})`, async ({ page, context, baseURL }) => {
+  test(`dashboard, analysis and settings fit phone, tablet and desktop (${locale})`, async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: 'ordalincv-locale', value: locale, url: baseURL! }]);
     for (const size of WIDTHS) {
       await page.setViewportSize({ width: size.width, height: size.height });
