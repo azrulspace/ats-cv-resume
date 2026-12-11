@@ -106,3 +106,13 @@ export async function saveFontPreference(resumeId: string, font: ResumeFont) {
     .select('id');
   return !error && (data?.length ?? 0) === 1;
 }
+
+export async function saveResumeLanguage(resumeId: string, language: string) {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from('resumes')
+    .update({ language, updated_at: new Date().toISOString() })
+    .eq('id', resumeId)
+    .select('id');
+  return !error && (data?.length ?? 0) === 1;
+}

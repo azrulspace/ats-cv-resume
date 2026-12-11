@@ -1,5 +1,6 @@
 'use client';
 
+import { useFormText } from './useFormText';
 import { useResumeStore } from '@/lib/store/resumeStore';
 import { addEntry as addEntryApi } from '@/lib/supabase/resumeApi';
 import { nextEntryPosition } from '@/lib/resumeHelpers';
@@ -11,10 +12,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import EntryList from '../builder/EntryList';
 import SortableTextList from '../dnd/SortableTextList';
 import { PlusIcon } from 'lucide-react';
-import { MONTHS, YEARS } from '@/types/resume';
+import { YEARS } from '@/types/resume';
 import type { ResumeSection, ResumeEntry, ExperienceContent } from '@/types/resume';
 
-const EMPLOYMENT_TYPES = ['Full-time', 'Part-time', 'Contract', 'Freelance', 'Internship', 'Other'];
 
 const EMPTY: ExperienceContent = {
   job_title: '', company: '', employment_type: '', location: '',
@@ -24,6 +24,7 @@ const EMPTY: ExperienceContent = {
 
 export default function ExperienceForm({ section }: { section: ResumeSection }) {
   const { addEntry } = useResumeStore();
+  const { fm } = useFormText();
 
   const handleAdd = async () => {
     const newEntry = await addEntryApi(section.id, 'experience', EMPTY, nextEntryPosition(section.entries));
@@ -32,11 +33,11 @@ export default function ExperienceForm({ section }: { section: ResumeSection }) 
 
   return (
     <div className="space-y-3">
-      <EntryList section={section} entryLabel={entry => (entry.content as ExperienceContent).job_title || 'New Experience'}>
+      <EntryList section={section} entryLabel={entry => (entry.content as ExperienceContent).job_title || fm.experience.newItem}>
         {entry => <ExperienceEntryForm entry={entry} sectionId={section.id} />}
       </EntryList>
       <Button variant="outline" size="sm" onClick={handleAdd} className="w-full">
-        <PlusIcon className="size-4 mr-1" /> Add Experience
+        <PlusIcon className="size-4 mr-1" /> {fm.experience.add}
       </Button>
     </div>
   );
@@ -44,6 +45,7 @@ export default function ExperienceForm({ section }: { section: ResumeSection }) 
 
 function ExperienceEntryForm({ entry, sectionId }: { entry: ResumeEntry; sectionId: string }) {
   const { updateEntry } = useResumeStore();
+  const { t, fm, monthItems, employmentItems } = useFormText();
   const content = entry.content as ExperienceContent;
 
   const update = (field: keyof ExperienceContent, value: unknown) => {
@@ -55,46 +57,46 @@ function ExperienceEntryForm({ entry, sectionId }: { entry: ResumeEntry; section
     <div className="space-y-3">
       <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
-          <Label>Job Title *</Label>
-          <Input value={content.job_title} onChange={e => update('job_title', e.target.value)} placeholder="e.g. Software Engineer" className="mt-1.5" />
+          <Label>{fm.experience.jobTitle}</Label>
+          <Input value={content.job_title} onChange={e => update('job_title', e.target.value)} placeholder={fm.experience.jobTitlePh} className="mt-1.5" />
         </div>
         <div>
-          <Label>Company *</Label>
-          <Input value={content.company} onChange={e => update('company', e.target.value)} placeholder="e.g. Acme Corp" className="mt-1.5" />
+          <Label>{fm.experience.company}</Label>
+          <Input value={content.company} onChange={e => update('company', e.target.value)} placeholder={fm.orgPh} className="mt-1.5" />
         </div>
       </div>
       <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
-          <Label>Employment Type</Label>
-          <Select value={content.employment_type} onValueChange={v => update('employment_type', v)}>
+          <Label>{fm.experience.employmentType}</Label>
+          <Select items={employmentItems} value={content.employment_type} onValueChange={v => update('employment_type', v)}>
             <SelectTrigger className="mt-1.5 w-full">
-              <SelectValue placeholder="Select type" />
+              <SelectValue placeholder={fm.experience.selectType} />
             </SelectTrigger>
             <SelectContent>
-              {EMPLOYMENT_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+              {employmentItems.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
         <div>
-          <Label>Location</Label>
-          <Input value={content.location} onChange={e => update('location', e.target.value)} placeholder="e.g. Jakarta, Indonesia" className="mt-1.5" />
+          <Label>{fm.location}</Label>
+          <Input value={content.location} onChange={e => update('location', e.target.value)} placeholder={fm.locationPh} className="mt-1.5" />
         </div>
       </div>
       <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <div>
-          <Label>Start Date</Label>
+          <Label>{fm.startDate}</Label>
           <div className="flex gap-2 mt-1.5">
-            <Select value={content.start_month} onValueChange={v => update('start_month', v)}>
+            <Select items={monthItems} value={content.start_month} onValueChange={v => update('start_month', v)}>
               <SelectTrigger className="flex-1">
-                <SelectValue placeholder="Month" />
+                <SelectValue placeholder={fm.month} />
               </SelectTrigger>
               <SelectContent>
-                {MONTHS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                {monthItems.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={content.start_year} onValueChange={v => update('start_year', v)}>
               <SelectTrigger className="w-20">
-                <SelectValue placeholder="Year" />
+                <SelectValue placeholder={fm.year} />
               </SelectTrigger>
               <SelectContent>
                 {YEARS.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
@@ -103,22 +105,22 @@ function ExperienceEntryForm({ entry, sectionId }: { entry: ResumeEntry; section
           </div>
         </div>
         <div>
-          <Label>End Date</Label>
+          <Label>{fm.endDate}</Label>
           {content.is_current ? (
-            <p className="mt-1.5 flex h-8 items-center text-sm text-muted-foreground pointer-coarse:h-10">Present</p>
+            <p className="mt-1.5 flex h-8 items-center text-sm text-muted-foreground pointer-coarse:h-10">{t.common.present}</p>
           ) : (
             <div className="flex gap-2 mt-1.5">
-              <Select value={content.end_month} onValueChange={v => update('end_month', v)}>
+              <Select items={monthItems} value={content.end_month} onValueChange={v => update('end_month', v)}>
                 <SelectTrigger className="flex-1">
-                  <SelectValue placeholder="Month" />
+                  <SelectValue placeholder={fm.month} />
                 </SelectTrigger>
                 <SelectContent>
-                  {MONTHS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                  {monthItems.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
                 </SelectContent>
               </Select>
               <Select value={content.end_year} onValueChange={v => update('end_year', v)}>
                 <SelectTrigger className="w-20">
-                  <SelectValue placeholder="Year" />
+                  <SelectValue placeholder={fm.year} />
                 </SelectTrigger>
                 <SelectContent>
                   {YEARS.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
@@ -131,17 +133,17 @@ function ExperienceEntryForm({ entry, sectionId }: { entry: ResumeEntry; section
               checked={content.is_current}
               onCheckedChange={checked => update('is_current', checked)}
             />
-            Currently working here
+            {fm.experience.current}
           </label>
         </div>
       </div>
       <div className="border-t border-border pt-5">
         <SortableTextList
-          label="Responsibilities & Achievements"
+          label={fm.experience.bullets}
           values={content.bullets}
           onChange={values => update('bullets', values)}
           itemName="bullet"
-          placeholder="Achieved X by doing Y, resulting in Z..."
+          placeholder={fm.experience.bulletsPh}
           minItems={1}
         />
       </div>

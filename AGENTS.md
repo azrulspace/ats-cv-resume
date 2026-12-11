@@ -26,6 +26,7 @@ Read before changing code. The source of truth for each topic:
 | Architecture, audit findings (F#), risks, phases | [PLANS.md](docs/PLANS.md) |
 | Schema, RLS, RPCs, JSONB content, adding section types | [DATA_MODEL.md](docs/DATA_MODEL.md) |
 | Test IDs and current pass/fail status | [TEST_CASES.md](docs/TEST_CASES.md) |
+| Salary data sources, coverage, refresh | [SALARY_DATA.md](docs/SALARY_DATA.md) |
 
 When a change alters behavior, schema or a test's status, update the matching document in the same commit. User-facing overview and version history: [README.md](README.md) and [CHANGELOG.md](CHANGELOG.md).
 
@@ -35,7 +36,7 @@ When a change alters behavior, schema or a test's status, update the matching do
 |---|---|
 | `src/app/` | Routes: `(public)` landing and login, `(auth)` dashboard, editor and settings, `api/imports` import pipeline, `auth/callback` |
 | `src/components/` | `dashboard/`, `resume/builder` (layout, sidebar, editor), `resume/forms` (one form per section), `resume/dnd`, `resume/preview`, `resume/guidance`, `ui/` (shadcn on Base UI) |
-| `src/lib/` | `sections/registry.ts` (Zod schemas), `supabase/` (clients, `resumeApi.ts`), `resumes/create.ts`, `import/` (parsers, reader, AI providers, pipeline), `export/` (PDF, DOCX), `store/` (Zustand) |
+| `src/lib/` | `sections/registry.ts` (Zod schemas), `supabase/` (clients, `resumeApi.ts`), `resumes/create.ts`, `import/` (parsers, reader, AI providers, pipeline), `ai/` (Gemini adapter, quotas), `analysis/` (rubric, report schema), `salary/` (curated benchmarks in `data/`, estimates), `i18n/`, `export/` (PDF, DOCX), `store/` (Zustand) |
 | `supabase/` | `migrations/` (schema, applied in order), `functions/import-sweeper`, `seed/`, `tests/`, `introspection/`, `legacy/` (history, never run) |
 | `tests/` | `unit/` (Vitest), `e2e/` (Playwright; `authed/` needs a staging test user), `fixtures/` (fictional sample resumes) |
 | `docs/` | Product spec, plans, data model, test cases, setup guides |

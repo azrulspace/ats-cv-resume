@@ -102,6 +102,88 @@ Indexes: `resumes(user_id)`, `resume_sections(resume_id, position)`, `resume_ent
 
 **Grants:** `TRUNCATE`, `TRIGGER` and `REFERENCES` removed from `anon` and `authenticated` on all public tables (part of D6). `anon` keeps `SELECT` for parity with production (RLS returns 0 rows); that is removed with the V1.1 migration.
 
+### Added in 1.3.2 (migration `20261209000000_v1_3_2_ai_usage_and_import_review.sql`; staging first, idempotent, rollback in its header)
+
+**`import_jobs.status`** also allows `review`: `analyzing` → `review` → (user confirms) `creating` → `completed`, or (user cancels) `failed` with `error_code = 'cancelled'`. At `review` the original file is already deleted and `extracted_text` is null; only `result` (the parsed data the user is checking) remains, and it is cleared when the job ends. A job left in `review` for 60 minutes is failed by the sweeper or by the user's next import. Without this migration the app skips the review step (it detects the CHECK violation) and creates the resume directly.
+
+**`warnings`** entries are now `{ "code": "…", "count"?: n }` (translatable codes, see `ImportWarningCode` in `src/lib/import/limits.ts`); older string entries are still shown as they are.
+
+**`ai_usage`**: the AI usage ledger, one row per AI request (import or analysis). No resume content, prompts or outputs are stored.
+
+| Column | Meaning |
+|---|---|
+| id, user_id | Row and owner (`auth.users`, cascade delete) |
+| feature | `import` or `analysis` |
+| request_key | Idempotency key (the import job id, the analysis request id); `UNIQUE (user_id, feature, request_key)` |
+| status | `reserved` → `succeeded` / `failed` / `released`; `expired` if a reservation is older than 10 minutes |
+| model, input_tokens, output_tokens, latency_ms, cost_usd | Usage and estimated cost (no content) |
+| error_code | Safe error code on failure |
+| created_at, finished_at | When reserved and finished |
+
+RLS: a user can **select** their own rows (to see the quota). No insert, update or delete grants for `anon` or `authenticated`: rows change only through the two functions below, so a user can't reset their quota without the service-role key.
+
+**`reserve_ai_usage(p_feature, p_request_key, p_monthly_limit, p_daily_attempt_limit, p_global_daily_limit) → jsonb`**: `SECURITY DEFINER`, `search_path = ''`, executable by `authenticated` only, user = `auth.uid()`. Takes a per-user transaction advisory lock, expires stale reservations, then returns one of `duplicate` (same key; returns its state), `busy` (another AI task running), `quota_exceeded` (monthly successes ≥ limit), `daily_limit`, `global_limit`, or `reserved` with the new row id, plus `used`, `limit`, `resets_at`. Only successes count toward the monthly quota; failures and released reservations don't.
+
+**`finish_ai_usage(p_id, p_outcome, p_model, p_input_tokens, p_output_tokens, p_latency_ms, p_cost_usd, p_error_code) → boolean`**: `SECURITY DEFINER`, the caller's own row only, only from `reserved` and within 10 minutes. The server uses an AI result only when this returns `true` (commit before use), so a lost commit can't give free AI output.
+
+Tests: `supabase/tests/ai_usage_quota.sql` (staging only, always rolls back).
+
+### Added in 1.3.3 (migration `20261210000000_v1_3_3_locale_preferences.sql`; staging first, idempotent, additive, rollback in its header)
+
+**`profiles.locale`** `TEXT NULL`, `CHECK (locale IS NULL OR locale IN ('en','id'))`: the app language the user chose. `NULL` means "never chosen" (English). On sign-in, `/auth/callback` copies it into the `ordalincv-locale` cookie, or saves the device's cookie to the profile when the profile has none. `setLocaleAction` writes both. Pages read only the cookie, so there is no extra query per page. Existing RLS on `profiles` (own row) applies.
+
+**`resumes.language`** `TEXT NOT NULL DEFAULT 'en'`, `CHECK (language IN ('en','id'))`: the language of the resume **document**, chosen when creating (from scratch or import) and in the editor's Document menu. Existing rows get `'en'`, so nothing changes for them. It controls only the words the app adds to the document (section default titles, "Present", month names, degree "in", employment types, proficiency levels, placeholders). It never translates what the user typed.
+
+Stored values stay English (`"March"`, `"Full-time"`, `"Native / Bilingual"`), so `content` JSONB and the Zod schemas are unchanged; `src/lib/i18n/document.ts` displays them in the resume language. Section titles are stored content: changing the resume language renames only sections whose title is still a default title in some language (a renamed section is never touched). Duplicate copies the language; `create_resume_with_sections` gets it as a separate update in the same request, so the RPC signature is unchanged.
+
+Without this migration the app still works: resumes are read with `select('*')`, so a missing `language` is just absent (the editor then hides the document language selector and everything stays English); writes to `resumes.language` and `profiles.locale` fail quietly (only the error code is logged) and the language lives in the device cookie only.
+
+### Added in 1.3.4 (migration `20261211000000_v1_3_4_resume_analyses.sql`; staging first, idempotent, additive, rollback in its header)
+
+**`resume_analyses`**: one row per completed, validated AI resume analysis. No raw CV text and no uploaded file are stored. The report keeps the model's feedback, including short quotes from the CV used as evidence.
+
+| Column | Meaning |
+|---|---|
+| id, user_id | Row and owner (`auth.users`, cascade delete; default `auth.uid()`) |
+| request_id | Client idempotency key; `UNIQUE (user_id, request_id)`. A repeated request returns the saved report |
+| resume_id | The analyzed resume (`ON DELETE SET NULL`: the report stays when the resume is deleted); NULL for uploads |
+| source_type, source_label | `resume` or `upload`; resume title or file name (≤ 200 chars) |
+| language | Report language `en` / `id` |
+| rubric_version, prompt_version, model | Versions used (`rubric-v1-2026-12`; `analysis-v1-2026-12-10` for 1.3.4 reports, `analysis-v2-2026-12-12` for the first 1.3.5 build, `analysis-v2-2026-12-13` from the 1.4.0 live-test fix, `analysis-v3-2026-12-15` from report v3, `analysis-v4.1-2026-12-10` from 1.4.1) and the Gemini model id |
+| overall_score | 0–100 computed by the app, or NULL when coverage < 60 % |
+| coverage | Percent of the rubric's weight that could be assessed |
+| category_scores | `[{ id, weight, score\|null }]` (8 categories) |
+| report | Validated report JSON (schema version 1 in 1.3.4, 2 from 1.3.5; see `src/lib/analysis/schema.ts`); ≤ 200 KB |
+| created_at | When it was saved |
+
+RLS: select, insert and delete only own rows; insert also requires a linked resume to be the user's own; no update (a saved report never changes); nothing for `anon`. Reading a report never calls the AI or touches the quota. Retention: until the user deletes the report or their account. Tests: `supabase/tests/resume_analyses_rls.sql` (staging only, always rolls back).
+
+**Scoring** (`src/lib/analysis/rubric.ts`, `RUBRIC_VERSION`): weights ATS 20, Summary 15, Experience 20, Skills 10, Education 10, Grammar 10, Visual 10, Positioning 5. The model scores each category 0–100 with evidence, or marks it not assessable; it never computes the overall score. Overall = Σ(score × weight) / Σ(weight of assessable categories), rounded (equal to Σ(score × weight) / 100 when all are assessable). Unassessable categories are left out, never counted as 0 or 100; below 60 % coverage there is no overall score. A score without evidence or rationale is turned into "not assessable".
+
+**Report schema version 2 (1.3.5)** adds two optional fields, so version 1 rows still load unchanged (no migration):
+- `careerPositioning`: `{ currentScope, evidence[], nextRoles[{ title, rationale, gaps[] }], missingContext[], jobFamily|null }`, or `null` when the evidence was too thin. Evidence quotes must appear in the CV; `jobFamily` must be one of the ids in `src/lib/salary/data/families.json`.
+- `marketPositioning`: `[{ action, reason }]` (up to 5).
+- New `checks` codes: `career_no_evidence`, `salary_removed` (AI text mentioning pay figures is dropped).
+
+**Salary benchmarks (1.3.5)** are not in the database. They are curated JSON files in `src/lib/salary/data/` (`families.json`, `bps.json`, `bls.json`, `ashe.json`, `mom.json` and `dosm.json` from 1.4.1, `fx.json`), validated by Zod at build time and refreshed by `scripts/salary/*` through pull requests. Estimates are computed in the browser and never stored. See [SALARY_DATA.md](SALARY_DATA.md).
+
+**Uploads for analysis** go to the same private `resume-imports` bucket at `<user id>/analysis-<request id>.<pdf|docx>` (path built by the server). The server reads the file, deletes it and verifies the deletion before any AI call; if the request stops earlier the file is still deleted, and the import sweeper removes any leftover after its age limit.
+
+### Added in 1.4.1 (migration `20261212000000_v1_4_1_analysis_versions.sql`; staging first, idempotent, additive, rollback in its header)
+
+**`resume_analyses`** gets two nullable columns and two indexes. No data changes; reports saved earlier keep NULL.
+
+| Column / index | Meaning |
+|---|---|
+| content_hash | SHA-256 (hex, CHECK `^[0-9a-f]{64}$`) of the exact text the analysis read (the resume as plain text, cut at 30,000 characters). Not the text itself. The report page and the builder panel compare it with the resume's current text: different → **Analysis outdated** |
+| resume_updated_at | `resumes.updated_at` at the time of the analysis |
+| `resume_analyses_resume_created_idx (resume_id, created_at DESC)` | Report history and latest report of one resume |
+| `resume_analyses_user_hash_idx (user_id, content_hash)` | Finds an earlier upload of the same text, so saving an upload to the Resume Library twice reuses the first resume |
+
+- **Relationships:** one resume → many reports (history). A report links to its resume (`resume_id`) and to the version it read (`content_hash`, `resume_updated_at`). Reports from uploads link to a resume only when the user chose **Save to Resume Library**. Older reports without a hash count as outdated when the resume was edited after them, otherwise "version unknown".
+- **Without the migration** the 1.4.1 app still works: the insert is retried without the two columns (`PGRST204`/`42703`) and reports show "version unknown".
+- **Saving an upload** creates the resume with `create_resume_with_sections` from the rule-based reading of the file text (no extra AI call). The original file is never kept (unchanged privacy rule).
+
 ## 3. Problems in the current model
 
 | # | Problem | Effect |
@@ -259,3 +341,26 @@ The preview, PDF, DOCX, Add-section sheet, completion and ATS checks all read fr
 **Field changes within a type:** add optional fields freely. For a rename or removal, bump `schema_version` and add an `upgrade(v1) → v2` function to the definition; content is upgraded when it's read and rewritten on the next save.
 
 **Custom sections** use the generic `custom` schema and a user-chosen `title`. Several can exist per resume (no singleton index).
+
+### Analysis report v3 (1.4.0)
+
+`report.schemaVersion = 3`. Each `actionPlan` item may carry `quote` (text copied from the resume, kept only when the code finds it in the resume text) and `suggestion` (replacement wording, dropped if it adds a number the resume doesn't have). Both are optional, so v1 and v2 reports still load. The prompt also carries the server's date, so recent dates aren't reported as future dates or typos.
+
+### Analysis report v4 (1.4.1)
+
+`report.schemaVersion = 4`. Four optional fields; every earlier report still loads (unknown `checks` codes are dropped when read):
+- `summary`: the Professional Summary against the Builder's five-part formula (`identity`, `scope`, `expertise`, `impact`, `leadership`), each `{ key, status: present|partial|missing|not_applicable|unknown, evidence[], explanation, recommendation }`; the summary text as analyzed; `current` and `suggested` counts (words, sentences, characters, status against 2–4 sentences / 40–90 words, computed in code); `suggestion` (dropped if it adds numbers); `limits` used at the time (`maxCharacters: null`: the Builder sets none). `null` when the writing call failed.
+- `experience`: `{ direction, documentType: standard|academic|executive, entries[], plan[], reductionIdeas[], totalMonths, bulletLimit }`. Each entry: type (core, supporting, older, internship, freelance, project, volunteer), relevance, action (keep, shorten, consolidate, move, consider_removing), reason, `repetitive`, `hasImpact`, dates and months from the resume (code), bullet count and long bullets (code), and per bullet the PRAQ parts (`P`, `R`, `A`, `Q`: present|weak|missing), issue, suggestion and improvement. Entries and bullets must be found in the resume.
+- `length`: `{ pageCount, pageSource: pdf|docx_metadata|builder_preview|null, status: recommended|review|optimize|context|unknown, documentType }`.
+- `careerLevel`: `{ level: entry|junior|mid|senior|lead|manager, confidence, reasoning, evidence[] (quotes found in the resume), limitations[], nextLevel, gaps[], totalMonths }`.
+- New `checks`: `level_no_evidence`, `date_claim_removed`, `summary_not_located`, `summary_evidence_removed`, `summary_suggestion_removed`, `entry_removed`, `bullet_removed`, `bullet_suggestion_removed`, `writing_unavailable`.
+
+### Analysis report v5 (1.4.1 completion)
+
+`report.schemaVersion = 5`, prompt `analysis-v5-2026-12-10`. Additions (all optional, so v1–v4 reports load unchanged):
+- `summary.current/suggested.status`: `empty | too_short | short | ideal | long | too_long` (character guide; v4 reports keep `within | outside`); `summary.limits` now `{ tooShortBelow, minCharacters, maxCharacters, tooLongAbove, minSentences, maxSentences }` (v4: word limits).
+- `experience.entries[].recommendedCount`, `consolidation`, `recommended[{ text, praq: { P, R, A, Q }, basedOn[] }]`: consolidated bullets; `basedOn` must be found in the resume and `text` may not add numbers. Per-bullet `suggestion`/`improvement` are null from v5.
+- `skills`: `{ categories[{ name, listed[], evidenced[], suggested[] }], note }`: `listed` and `evidenced` must be found in the resume; `suggested` is never shown as the candidate's skill.
+- New check `skill_removed`.
+- Uploads on the Analysis page create resumes through `import_jobs` (unchanged table); reports always link to that resume. No migration in this completion.
+

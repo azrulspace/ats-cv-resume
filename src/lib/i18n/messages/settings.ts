@@ -1,0 +1,43 @@
+import type { Messages } from '../types';
+
+export const en = {
+  title: 'Settings',
+  profile: 'Profile',
+  profileDescription: 'Your account information from Google.',
+  noName: 'No name',
+  signedInWithGoogle: 'Signed in with Google',
+  appearance: 'Appearance',
+  appearanceDescription: 'Theme of the app on this device. Your resume always stays a white sheet of paper, and PDF and DOCX files don’t change.',
+  appTheme: 'App theme',
+  language: 'Language',
+  languageDescription: 'Language of the app’s menus, buttons and messages. Saved to your account. Your resumes keep their own language: change a resume’s language in its Document settings.',
+  languageFailed: 'Couldn’t save the language. Please try again.',
+  account: 'Account',
+  aiUsage: 'AI usage this month',
+  aiUsageDescription: 'Fair-use limits per calendar month (UTC). A use counts only when it succeeds.',
+  aiImports: 'AI imports',
+  aiAnalyses: 'AI analyses',
+  usedOf: '{used} of {limit} used',
+  resetsOn: 'Resets {date}',
+};
+
+export const id: Messages<typeof en> = {
+  title: 'Pengaturan',
+  profile: 'Profil',
+  profileDescription: 'Informasi akun Anda dari Google.',
+  noName: 'Tanpa nama',
+  signedInWithGoogle: 'Masuk dengan Google',
+  appearance: 'Tampilan',
+  appearanceDescription: 'Tema aplikasi di perangkat ini. Resume Anda selalu tampil sebagai kertas putih, dan file PDF serta DOCX tidak berubah.',
+  appTheme: 'Tema aplikasi',
+  language: 'Bahasa',
+  languageDescription: 'Bahasa untuk menu, tombol, dan pesan aplikasi. Disimpan di akun Anda. Resume tetap memakai bahasanya sendiri: ubah bahasa resume di Pengaturan dokumen.',
+  languageFailed: 'Bahasa gagal disimpan. Silakan coba lagi.',
+  account: 'Akun',
+  aiUsage: 'Pemakaian AI bulan ini',
+  aiUsageDescription: 'Batas pemakaian wajar per bulan kalender (UTC). Hanya pemakaian yang berhasil yang dihitung.',
+  aiImports: 'Impor dengan AI',
+  aiAnalyses: 'Analisis AI',
+  usedOf: '{used} dari {limit} terpakai',
+  resetsOn: 'Direset {date}',
+};

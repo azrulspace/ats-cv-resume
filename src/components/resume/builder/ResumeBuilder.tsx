@@ -1,11 +1,13 @@
 'use client';
 
+import { useI18n } from '@/components/i18n/I18nProvider';
 import { useEffect, useRef, useState } from 'react';
 import { useResumeStore } from '@/lib/store/resumeStore';
 import { useAutosave } from '@/hooks/useAutosave';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import ImportReviewBanner, { type ImportReview } from './ImportReviewBanner';
 import BuilderNav from './BuilderNav';
+import AnalysisPanel, { type BuilderAnalysis } from './AnalysisPanel';
 import SectionSidebar from './SectionSidebar';
 import EditorPanel from './EditorPanel';
 import ResumePreview from '@/components/resume/preview/ResumePreview';
@@ -18,21 +20,28 @@ import type { Resume, ResumeSection } from '@/types/resume';
 interface ResumeBuilderProps {
   initialResume: Resume;
   importReview?: ImportReview | null;
+  /** Opens this section first (`?section=experience`, used by analysis report links). */
+  initialSectionType?: string | null;
+  /** v1.4.1: latest analysis report of this resume, for the report panel. */
+  analysis?: BuilderAnalysis;
 }
 
-export default function ResumeBuilder({ initialResume, importReview }: ResumeBuilderProps) {
+export default function ResumeBuilder({ initialResume, importReview, initialSectionType, analysis }: ResumeBuilderProps) {
+  const { t } = useI18n();
   const { resume, activeSectionId, setResume, setActiveSectionId } = useResumeStore();
   // One layout at a time (finding F19): two mounted editors meant duplicate ids and inputs.
   const isDesktop = useMediaQuery('(min-width: 768px)');
   // Below 1280 px the preview is hidden behind a "Preview" toggle so the form keeps its width.
   const isWide = useMediaQuery('(min-width: 1280px)');
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [analysisOpen, setAnalysisOpen] = useState(analysis?.openOnLoad ?? false);
   const showPreview = isWide || previewOpen;
 
   useEffect(() => {
     setResume(initialResume);
     if (initialResume.sections.length > 0) {
-      setActiveSectionId(initialResume.sections[0].id);
+      const requested = initialSectionType ? initialResume.sections.find(s => s.section_type === initialSectionType) : undefined;
+      setActiveSectionId((requested ?? initialResume.sections[0]).id);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialResume.id]);
@@ -42,7 +51,7 @@ export default function ResumeBuilder({ initialResume, importReview }: ResumeBui
   if (!resume || resume.id !== initialResume.id || isDesktop === null) {
     return (
       <div className="flex-1 flex items-center justify-center text-muted-foreground">
-        Loading...
+        {t.common.loading}
       </div>
     );
   }
@@ -57,7 +66,9 @@ export default function ResumeBuilder({ initialResume, importReview }: ResumeBui
         resume={resume}
         compact={!isDesktop}
         previewToggle={isDesktop && !isWide ? { open: previewOpen, onToggle: () => setPreviewOpen(v => !v) } : undefined}
+        analysisToggle={analysis ? { open: analysisOpen, onToggle: () => setAnalysisOpen(v => !v), score: analysis.latest?.overallScore ?? null } : undefined}
       />
+      {analysis && <AnalysisPanel resume={resume} analysis={analysis} open={analysisOpen} onOpenChange={setAnalysisOpen} />}
       {importReview && <ImportReviewBanner review={importReview} />}
       {isDesktop ? (
         // Desktop columns: sections ~15 % (192-256 px), editor takes the rest (~45 %), preview 40 %.
@@ -86,6 +97,8 @@ export default function ResumeBuilder({ initialResume, importReview }: ResumeBui
 function MobileBuilder({ resume, activeSection }: { resume: Resume; activeSection: ResumeSection | null }) {
   const { setActiveSectionId } = useResumeStore();
   const [view, setView] = useState<'edit' | 'preview'>('edit');
+  const { t, f } = useI18n();
+  const m = t.editor.mobile;
   const [sectionsOpen, setSectionsOpen] = useState(false);
   const editorRef = useRef<HTMLDivElement>(null);
 
@@ -113,10 +126,10 @@ function MobileBuilder({ resume, activeSection }: { resume: Resume; activeSectio
             variant="ghost"
             className="h-10 min-w-0 flex-1 justify-start gap-2 px-2"
             onClick={() => setSectionsOpen(true)}
-            aria-label={`Change section. Current: ${activeSection?.title ?? 'none'}`}
+            aria-label={f(m.changeSection, { title: activeSection?.title ?? m.none })}
           >
             <ListIcon className="size-4 shrink-0 text-muted-foreground" />
-            <span className="truncate font-medium">{activeSection?.title ?? 'Sections'}</span>
+            <span className="truncate font-medium">{activeSection?.title ?? m.sections}</span>
             {index >= 0 && (
               <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">
                 {index + 1}/{resume.sections.length}
@@ -124,10 +137,10 @@ function MobileBuilder({ resume, activeSection }: { resume: Resume; activeSectio
             )}
             <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
           </Button>
-          <Button variant="ghost" size="icon-lg" disabled={!prev} onClick={() => prev && goTo(prev)} aria-label="Previous section">
+          <Button variant="ghost" size="icon-lg" disabled={!prev} onClick={() => prev && goTo(prev)} aria-label={m.previous}>
             <ChevronLeftIcon />
           </Button>
-          <Button variant="ghost" size="icon-lg" disabled={!next} onClick={() => next && goTo(next)} aria-label="Next section">
+          <Button variant="ghost" size="icon-lg" disabled={!next} onClick={() => next && goTo(next)} aria-label={m.next}>
             <ChevronRightIcon />
           </Button>
         </div>
@@ -143,13 +156,13 @@ function MobileBuilder({ resume, activeSection }: { resume: Resume; activeSectio
           )}
           {next ? (
             <Button className="h-11 min-w-0 flex-1" onClick={() => goTo(next)}>
-              <span className="truncate">Next: {next.title}</span>
+              <span className="truncate">{f(m.nextLabel, { title: next.title })}</span>
               <ChevronRightIcon className="shrink-0" />
             </Button>
           ) : (
             <Button className="h-11 min-w-0 flex-1" onClick={() => setView('preview')}>
               <EyeIcon className="shrink-0" />
-              <span className="truncate">Preview resume</span>
+              <span className="truncate">{m.previewResume}</span>
             </Button>
           )}
         </div>
@@ -162,19 +175,19 @@ function MobileBuilder({ resume, activeSection }: { resume: Resume; activeSectio
       )}
 
       <nav
-        aria-label="Builder views"
+        aria-label={m.views}
         className="grid shrink-0 grid-cols-3 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] group-has-[input:focus,textarea:focus]/builder:hidden"
       >
-        <BottomBarButton label="Sections" active={sectionsOpen} onClick={() => setSectionsOpen(true)} icon={<ListIcon />} />
-        <BottomBarButton label="Edit" active={view === 'edit' && !sectionsOpen} onClick={showEditor} icon={<PencilIcon />} />
-        <BottomBarButton label="Preview" active={view === 'preview' && !sectionsOpen} onClick={() => setView('preview')} icon={<EyeIcon />} />
+        <BottomBarButton label={m.sections} active={sectionsOpen} onClick={() => setSectionsOpen(true)} icon={<ListIcon />} />
+        <BottomBarButton label={m.edit} active={view === 'edit' && !sectionsOpen} onClick={showEditor} icon={<PencilIcon />} />
+        <BottomBarButton label={m.preview} active={view === 'preview' && !sectionsOpen} onClick={() => setView('preview')} icon={<EyeIcon />} />
       </nav>
 
       <Sheet open={sectionsOpen} onOpenChange={setSectionsOpen}>
         <SheetContent side="bottom" className="max-h-[85dvh] gap-0 rounded-t-2xl pb-[env(safe-area-inset-bottom)]">
           <SheetHeader className="pb-0">
-            <SheetTitle>Sections</SheetTitle>
-            <p className="text-xs text-muted-foreground">Tap to edit. Hold the handle to reorder.</p>
+            <SheetTitle>{m.sections}</SheetTitle>
+            <p className="text-xs text-muted-foreground">{m.sheetHint}</p>
           </SheetHeader>
           <SectionSidebar resume={resume} className="min-h-0 flex-1 w-full pt-2" showHeading={false} onSelected={showEditor} />
         </SheetContent>

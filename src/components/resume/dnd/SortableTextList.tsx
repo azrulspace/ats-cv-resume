@@ -1,5 +1,6 @@
 'use client';
 
+import { useI18n } from '@/components/i18n/I18nProvider';
 import { useEffect, useRef, useState } from 'react';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -22,14 +23,14 @@ export default function SortableTextList({
   onChange,
   itemName,
   placeholder,
-  addLabel = 'Add',
+  addLabel,
   minItems = 0,
 }: {
   label: string;
   values: string[];
   onChange: (values: string[]) => void;
-  /** Singular noun used in accessible names, e.g. "bullet". */
-  itemName: string;
+  /** What one line is called in accessible names and buttons ("bullet" → "Bullet 1", "Add bullet"). */
+  itemName: 'bullet' | 'achievement' | 'contribution';
   placeholder: string;
   addLabel?: string;
   /** Lines that can't be deleted (1 keeps one empty line ready to type in). */
@@ -38,6 +39,7 @@ export default function SortableTextList({
   const [ids, setIds] = useState<string[]>(() => values.map(newId));
   const focusRequest = useRef<string | null>(null); // line to focus after the next render
   const inputs = useRef(new Map<string, HTMLTextAreaElement>());
+  const { t, f } = useI18n();
 
   // The list was replaced from outside (another resume, an import): give the new lines new ids.
   // Our own add/remove/move keep ids and values in step, so this only runs for outside changes.
@@ -70,10 +72,12 @@ export default function SortableTextList({
     onChange(moveItem(values, from, to));
   };
 
-  const noun = itemName.charAt(0).toUpperCase() + itemName.slice(1);
+  const d = t.editor.dnd;
+  const item = d.items[itemName];
+  const words = { item: item.one, items: item.other, Item: item.label };
   const describe = (id: string) => {
     const text = values[ids.indexOf(id)]?.trim();
-    return text ? `${itemName} "${text.slice(0, 60)}"` : `empty ${itemName}`;
+    return text ? f(d.describeItem, { ...words, text: text.slice(0, 60) }) : f(d.describeEmpty, words);
   };
 
   return (
@@ -81,12 +85,12 @@ export default function SortableTextList({
       <div className="mb-2 flex items-center justify-between">
         <Label>{label}</Label>
         <Button variant="ghost" size="xs" onClick={() => add()}>
-          <PlusIcon className="size-3 mr-1" /> {addLabel}
+          <PlusIcon className="size-3 mr-1" /> {addLabel ?? d.add}
         </Button>
       </div>
       {ids.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border px-3 py-3 text-sm text-text-tertiary">
-          No {itemName}s yet. Start with an action verb and a result.
+          {f(d.noItems, words)}
         </p>
       ) : (
         <SortableList ids={ids} onMove={move} describe={describe}>
@@ -97,7 +101,7 @@ export default function SortableTextList({
                 id={id}
                 value={values[index]}
                 position={index + 1}
-                noun={noun}
+                words={words}
                 placeholder={placeholder}
                 canDrag={values.length > 1}
                 canDelete={values.length > minItems}
@@ -115,19 +119,19 @@ export default function SortableTextList({
         </SortableList>
       )}
       <Button variant="ghost" size="xs" onClick={() => add()} className="mt-2 text-muted-foreground">
-        <PlusIcon className="size-3 mr-1" /> Add {itemName}
+        <PlusIcon className="size-3 mr-1" /> {f(d.addItem, words)}
       </Button>
     </div>
   );
 }
 
 function TextRow({
-  id, value, position, noun, placeholder, canDrag, canDelete, inputRef, onChange, onEnter, onBackspaceEmpty, onDelete,
+  id, value, position, words, placeholder, canDrag, canDelete, inputRef, onChange, onEnter, onBackspaceEmpty, onDelete,
 }: {
   id: string;
   value: string;
   position: number;
-  noun: string;
+  words: { item: string; items: string; Item: string };
   placeholder: string;
   canDrag: boolean;
   canDelete: boolean;
@@ -140,6 +144,7 @@ function TextRow({
   onDelete: () => void;
 }) {
   const { setNodeRef, style, isDragging, handleProps } = useSortableItem(id, { disabled: !canDrag });
+  const { t, f } = useI18n();
   return (
     <div
       ref={setNodeRef}
@@ -153,7 +158,7 @@ function TextRow({
         {canDrag && (
           <DragHandle
             handleProps={handleProps}
-            label={`Reorder ${noun.toLowerCase()} ${position}`}
+            label={f(t.editor.dnd.reorderItem, { ...words, n: position })}
             className="absolute inset-0 flex items-center justify-center p-0 opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:p-0 pointer-coarse:opacity-100"
           />
         )}
@@ -174,7 +179,7 @@ function TextRow({
           }
         }}
         placeholder={placeholder}
-        aria-label={`${noun} ${position}`}
+        aria-label={f(t.editor.dnd.field, { ...words, n: position })}
         className="min-h-8 flex-1 resize-none border-transparent px-2 py-1 shadow-none hover:border-border focus-visible:border-edge-strong pointer-coarse:min-h-10 pointer-coarse:py-2 dark:bg-transparent"
       />
       <Button
@@ -183,7 +188,7 @@ function TextRow({
         onClick={onDelete}
         className="mt-0.5 shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:mt-0 pointer-coarse:size-10 pointer-coarse:opacity-100"
         disabled={!canDelete}
-        aria-label={`Delete ${noun.toLowerCase()} ${position}`}
+        aria-label={f(t.editor.dnd.deleteItem, { ...words, n: position })}
       >
         <Trash2Icon className="size-4" />
       </Button>

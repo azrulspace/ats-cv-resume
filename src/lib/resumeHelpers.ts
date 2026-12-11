@@ -1,4 +1,5 @@
 import type { Resume, ResumeSection, PersonalInfoContent, SummaryContent } from '@/types/resume';
+import { displayMonth, docWords, UNTITLED_TITLES, type ResumeLanguage } from '@/lib/i18n/document';
 
 export function getPersonalInfo(resume: Resume): PersonalInfoContent | null {
   const section = resume.sections.find(s => s.section_type === 'personal_info');
@@ -64,10 +65,11 @@ export function formatDateRange(
   startYear: string,
   endMonth: string,
   endYear: string,
-  isCurrent: boolean
+  isCurrent: boolean,
+  lang: ResumeLanguage = 'en',
 ): string {
-  const start = [startMonth, startYear].filter(Boolean).join(' ');
-  const end = isCurrent ? 'Present' : [endMonth, endYear].filter(Boolean).join(' ');
+  const start = [displayMonth(startMonth, lang), startYear].filter(Boolean).join(' ');
+  const end = isCurrent ? docWords(lang).present : [displayMonth(endMonth, lang), endYear].filter(Boolean).join(' ');
   if (!start && !end) return '';
   if (!start) return end;
   if (!end) return start;
@@ -101,23 +103,6 @@ export function sectionItemCount(section: ResumeSection): number | null {
   return section.entries.length;
 }
 
-/** One-line description under each section heading in the editor. */
-export const SECTION_DESCRIPTIONS: Record<string, string> = {
-  personal_info: 'How recruiters reach you. Name and email are required.',
-  summary: 'Two to four sentences on who you are and the value you bring.',
-  experience: 'Show achievements, not only duties: problem, action, result.',
-  education: 'Degrees, bootcamps and relevant courses, most recent first.',
-  projects: 'Work you can show, with a link and the outcome.',
-  skills: 'Group related tools so recruiters can scan them in seconds.',
-  certifications: 'Credentials that prove a skill, with issuer and date.',
-  awards: 'Recognition that backs up your impact.',
-  volunteer: 'Unpaid work that shows initiative or leadership.',
-  leadership: 'Roles where you led people, projects or organisations.',
-  publications: 'Articles, papers or talks, with where they appeared.',
-  languages: 'Languages you can work in, with your level.',
-  references: 'People who can vouch for your work, with their consent.',
-  custom: 'Anything else that strengthens your application.',
-};
 
 function hasText(value: unknown): boolean {
   if (typeof value === 'string') return value.trim().length > 0;
@@ -128,6 +113,6 @@ function hasText(value: unknown): boolean {
 
 /** True while nothing has been typed anywhere: no text in any entry and the title is still the default. */
 export function isResumeEmpty(resume: Resume): boolean {
-  if (resume.title.trim() !== 'Untitled Resume') return false;
+  if (!UNTITLED_TITLES.includes(resume.title.trim())) return false;
   return !resume.sections.some(s => s.entries.some(e => hasText(e.content)));
 }

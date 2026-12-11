@@ -1,7 +1,7 @@
 // Import Existing Resume on STAGING: real upload to private storage, server pipeline,
 // editor review, original file deleted. Also writing tips. Uses fictional sample files
 // (tests/fixtures/import) and deletes the resumes it creates.
-// AI reading is tested only when the server has ANTHROPIC_API_KEY (E2E_AI=1); without it
+// AI reading is tested only when the server has GEMINI_API_KEY (E2E_AI=1); without it
 // the rule-based reader is used and scanned PDFs are refused with a clear message.
 import { test, expect, type Page } from '@playwright/test';
 import { hasTestUser, signInTestUser } from './session';
@@ -35,6 +35,15 @@ async function importFile(page: Page, file: string, { ai = false } = {}) {
   await expect(page.getByRole('dialog').getByText(file)).toBeVisible();
   if (ai) await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Import resume' }).click();
+  // Since v1.3.2 the user reviews the result before the resume is created (when the
+  // database has the v1.3.2 migration; older databases go straight to the editor).
+  const review = page.getByTestId('import-review-step');
+  const outcome = await Promise.race([
+    review.waitFor({ timeout: 60_000 }).then(() => 'review' as const),
+    page.waitForURL(/\/resume\/.+\/edit/, { timeout: 60_000 }).then(() => 'editor' as const),
+    page.getByRole('alert').waitFor({ timeout: 60_000 }).then(() => 'error' as const),
+  ]).catch(() => 'timeout' as const);
+  if (outcome === 'review') await review.getByRole('button', { name: 'Create resume' }).click();
 }
 
 /** The import job as the database sees it (RLS: the test user's own job). */
@@ -95,6 +104,65 @@ test('import a text PDF resume', async ({ page }) => {
   await expect(page.locator('body')).toContainText('PT Contoh Digital');
 });
 
+/** Uploads a file and waits for the review step; skips if the database predates v1.3.2. */
+async function reachReview(page: Page, file: string) {
+  await openImport(page);
+  await page.getByTestId('import-file-input').setInputFiles(`tests/fixtures/import/${file}`);
+  await page.getByRole('button', { name: 'Import resume' }).click();
+  const review = page.getByTestId('import-review-step');
+  const outcome = await Promise.race([
+    review.waitFor({ timeout: 60_000 }).then(() => 'review' as const),
+    page.waitForURL(/\/resume\/.+\/edit/, { timeout: 60_000 }).then(() => 'editor' as const),
+  ]);
+  if (outcome === 'editor') created.push(new URL(page.url()).pathname.split('/').at(-2)!);
+  test.skip(outcome !== 'review', 'Staging database has no v1.3.2 migration (review step); apply it to test this.');
+  return review;
+}
+
+test('review step: corrections and left-out entries are applied, nothing saved before confirming', async ({ page }) => {
+  const review = await reachReview(page, 'resume-en.pdf');
+  const { data: pending } = await session.supabase.from('import_jobs').select('*')
+    .eq('file_name', 'resume-en.pdf').order('created_at', { ascending: false }).limit(1).single();
+  expect(pending!.status).toBe('review');
+  expect(pending!.resume_id).toBeNull();
+  // The original file is already deleted while the user reviews.
+  expect(pending!.file_deleted_at).not.toBeNull();
+  expect(pending!.extracted_text).toBeNull();
+
+  await review.getByLabel('Professional title').fill('Senior QA Analyst (edited)');
+  const experience = review.locator('fieldset', { hasText: 'Work experience' });
+  const entries = experience.getByRole('checkbox');
+  const count = await entries.count();
+  if (count > 1) await entries.nth(count - 1).uncheck();
+  await review.getByRole('button', { name: 'Create resume' }).click();
+  await expect(page).toHaveURL(/\/edit\?import=/, { timeout: 60_000 });
+  const resumeId = new URL(page.url()).pathname.split('/').at(-2)!;
+  created.push(resumeId);
+
+  const { data: sections } = await session.supabase.from('resume_sections')
+    .select('section_type, resume_entries(content)').eq('resume_id', resumeId);
+  const personal = sections!.find(s => s.section_type === 'personal_info')!;
+  expect(JSON.stringify(personal.resume_entries)).toContain('Senior QA Analyst (edited)');
+  if (count > 1) {
+    const exp = sections!.find(s => s.section_type === 'experience');
+    expect(exp?.resume_entries.length ?? 0).toBe(count - 1);
+  }
+  expect((await job(pending!.id)).status).toBe('completed');
+});
+
+test('review step: cancelling creates no resume and closes the job', async ({ page }) => {
+  const review = await reachReview(page, 'resume-id.docx');
+  const { data: pending } = await session.supabase.from('import_jobs').select('id')
+    .eq('file_name', 'resume-id.docx').order('created_at', { ascending: false }).limit(1).single();
+  await review.getByRole('button', { name: 'Cancel import' }).click();
+  await expect(page.getByTestId('import-review-step')).toHaveCount(0);
+  const row = await job(pending!.id);
+  expect(row.status).toBe('failed');
+  expect(row.error_code).toBe('cancelled');
+  expect(row.resume_id).toBeNull();
+  expect(row.result).toBeNull();
+});
+
 test('a scanned PDF without AI reading is refused clearly and its file deleted', async ({ page }) => {
   test.skip(process.env.E2E_AI === '1', 'With AI configured the scanned file is read instead (next test).');
   await importFile(page, 'resume-scanned.pdf');
@@ -111,7 +179,7 @@ test('a scanned PDF without AI reading is refused clearly and its file deleted',
 });
 
 test('a scanned PDF is read with OCR when AI reading is allowed', async ({ page }) => {
-  test.skip(process.env.E2E_AI !== '1', 'Needs ANTHROPIC_API_KEY on the server (E2E_AI=1).');
+  test.skip(process.env.E2E_AI !== '1', 'Needs GEMINI_API_KEY on the server (E2E_AI=1).');
   test.setTimeout(240_000);
   await importFile(page, 'resume-scanned.pdf', { ai: true });
   await expect(page.getByTestId('import-step-ocr')).toBeVisible({ timeout: 60_000 });
@@ -155,5 +223,5 @@ test('writing tips open in a side sheet beside Summary and Work Experience and n
 
   await nav.getByRole('button', { name: 'Work Experience', exact: true }).click();
   await page.getByTestId('writing-guide-experience').click();
-  await expect(page.getByRole('dialog', { name: 'Writing strong experience bullets' })).toContainText('Q – Qualitative Result');
+  await expect(page.getByRole('dialog', { name: 'Writing strong experience bullets' })).toContainText('Q – Quantitative / Qualitative Result');
 });

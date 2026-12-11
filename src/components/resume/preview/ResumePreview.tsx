@@ -1,21 +1,27 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useResumeStore } from '@/lib/store/resumeStore';
 import { Button } from '@/components/ui/button';
 import { ZoomInIcon, ZoomOutIcon, MoveHorizontalIcon, TriangleAlertIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import DocumentRenderer, { pageSizeOf } from './DocumentRenderer';
 import type { Resume } from '@/types/resume';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 1.5;
 const PADDING_PX = 24; // p-6 around the pages
 
 export default function ResumePreview({ resume }: { resume: Resume }) {
+  const { t, f, plural } = useI18n();
+  const pp = t.editor.previewPanel;
   // null = fit the page to the panel width (default); a number = the user's own zoom.
   const [manualZoom, setManualZoom] = useState<number | null>(null);
   const [panelWidth, setPanelWidth] = useState(0);
-  const [pages, setPages] = useState(1);
+  const [pages, setLocalPages] = useState(1);
+  const setPreviewPages = useResumeStore(s => s.setPreviewPages);
+  const setPages = useCallback((n: number) => { setLocalPages(n); setPreviewPages(n); }, [setPreviewPages]);
   const [docSize, setDocSize] = useState({ width: 0, height: 0 });
   const panelRef = useRef<HTMLDivElement>(null);
   const docRef = useRef<HTMLDivElement>(null);
@@ -47,23 +53,23 @@ export default function ResumePreview({ resume }: { resume: Resume }) {
   return (
     <div className="flex flex-col h-full">
       <div className="sticky top-0 z-10 flex items-center gap-1 border-b border-border bg-background px-2 py-1.5">
-        <Button variant="ghost" size="icon-sm" onClick={() => step(-0.1)} aria-label="Zoom out">
+        <Button variant="ghost" size="icon-sm" onClick={() => step(-0.1)} aria-label={pp.zoomOut}>
           <ZoomOutIcon />
         </Button>
         <button
           type="button"
           onClick={() => setManualZoom(null)}
-          title="Reset to fit width"
-          aria-label={`Zoom ${Math.round(zoom * 100)}%. Reset to fit width`}
+          title={pp.reset}
+          aria-label={f(pp.zoomLabel, { zoom: Math.round(zoom * 100) })}
           className="w-12 rounded-md py-1 text-center text-xs tabular-nums text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
           {Math.round(zoom * 100)}%
         </button>
-        <Button variant="ghost" size="icon-sm" onClick={() => step(0.1)} aria-label="Zoom in">
+        <Button variant="ghost" size="icon-sm" onClick={() => step(0.1)} aria-label={pp.zoomIn}>
           <ZoomInIcon />
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => setManualZoom(null)} aria-label="Fit to width" aria-pressed={manualZoom === null} className="ml-1 gap-1.5 text-muted-foreground">
-          <MoveHorizontalIcon className="size-3.5" /> Fit width
+        <Button variant="ghost" size="sm" onClick={() => setManualZoom(null)} aria-label={pp.fit} aria-pressed={manualZoom === null} className="ml-1 gap-1.5 text-muted-foreground">
+          <MoveHorizontalIcon className="size-3.5" /> {pp.fitShort}
         </Button>
         <span
           className={cn('ml-auto flex items-center gap-1.5 pr-2 text-xs', pages > 2 ? 'text-warning' : 'text-text-tertiary')}
@@ -71,8 +77,8 @@ export default function ResumePreview({ resume }: { resume: Resume }) {
           aria-live="polite"
         >
           {pages > 2 && <TriangleAlertIcon className="size-3.5" aria-hidden />}
-          {pages} {pages === 1 ? 'page' : 'pages'} · {resume.page_size === 'A4' ? 'A4' : 'US Letter'}
-          {pages > 2 && <span> · recommended 1 to 2</span>}
+          {plural(pages, pp.pages)} · {resume.page_size === 'A4' ? 'A4' : t.editor.usLetter}
+          {pages > 2 && <span> · {pp.recommended}</span>}
         </span>
       </div>
       <div ref={panelRef} className="flex-1 overflow-auto bg-preview-canvas p-6">

@@ -202,6 +202,8 @@ export interface Resume {
   template_id: string;
   page_size: PageSize;
   font: import('@/lib/fonts').ResumeFont;
+  /** Language of the document's headings and dates (v1.3.3). Undefined on databases without the column. */
+  language?: import('@/lib/i18n/document').ResumeLanguage;
   sections: ResumeSection[];
   created_at: string;
   updated_at: string;

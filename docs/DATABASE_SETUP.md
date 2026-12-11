@@ -62,6 +62,26 @@ All four files were run against a local Postgres 14 with a minimal stand-in for 
 
 Supabase runs a newer Postgres, so step 5 on real staging is the authoritative check.
 
+### Migrations since 1.3.2 (release 1.4.0)
+
+Run after the two files above, in this order, on **staging** first:
+
+| # | File | Check afterwards |
+|---|---|---|
+| 6 | `migrations/20261209000000_v1_3_2_ai_usage_and_import_review.sql` | `tests/ai_usage_quota.sql` → `PASS: all AI usage checks` |
+| 7 | `migrations/20261210000000_v1_3_3_locale_preferences.sql` | Settings → Language is remembered after signing out and in |
+| 8 | `migrations/20261211000000_v1_3_4_resume_analyses.sql` | `tests/resume_analyses_rls.sql` → `PASS: all resume_analyses checks`; then `tests/rls_isolation.sql` |
+
+All three are additive and idempotent, with rollback statements in their headers. On 2026-12-09 they were rehearsed on a local Postgres with the Supabase stand-in:
+- applied in order and applied twice;
+- rolled back (3 → 2 → 1);
+- applied again;
+- both SQL tests passed after each step.
+
+Production: see [RELEASE_1.4.0.md](RELEASE_1.4.0.md) and the rules in §5–6.
+
+**Applied to production on 2026-12-11** (with `20261212000000_v1_4_1_analysis_versions.sql`), by the owner in the SQL Editor, after a verified backup (§6). The update was first rehearsed twice on a schema-only restore of that backup. `bash scripts/db/copy-release-sql.sh` copies these four files plus a read-only check to the clipboard.
+
 ## 4. Does the baseline match production?
 
 | Object | Status | How it was checked |
@@ -92,7 +112,9 @@ Known history gap: production was built by running `supabase/legacy/supabase-mig
 
 ## 6. Backups (prerequisite for Phase B)
 
-There's currently **no verified full backup** of production. The file `~/Documents/ats-cv-resume-backups/entry-positions-2026-12-04-pre-F1.json` covers one column of one table, and **isn't** a backup.
+**Last verified full backup: 2026-12-11** (16 users, 15 resumes; every table's row count matched after restoring). To take a new one: `brew install postgresql@17` once, then `bash scripts/db/backup-production.sh`. It asks for the Session pooler connection string in the terminal, saves the dump to `~/Documents/ats-cv-resume-backups/` and verifies it by restoring it into a temporary local database.
+
+The file `~/Documents/ats-cv-resume-backups/entry-positions-2026-12-04-pre-F1.json` covers one column of one table, and **isn't** a backup.
 
 Required before any production migration:
 

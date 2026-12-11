@@ -2,8 +2,7 @@
 
 import { useState } from 'react';
 import { useAtsValidation } from '@/hooks/useAtsValidation';
-import { SECTION_DESCRIPTIONS } from '@/lib/resumeHelpers';
-import { SUMMARY_GUIDE, EXPERIENCE_GUIDE } from '@/lib/guidance';
+import { useI18n } from '@/components/i18n/I18nProvider';
 import { ChevronDownIcon, TriangleAlertIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ResumeSection, Resume } from '@/types/resume';
@@ -29,10 +28,9 @@ interface EditorPanelProps {
   resume: Resume;
 }
 
-const GUIDES = { summary: SUMMARY_GUIDE, experience: EXPERIENCE_GUIDE } as const;
-
 export default function EditorPanel({ section, resume }: EditorPanelProps) {
   const warnings = useAtsValidation(resume);
+  const { t } = useI18n();
 
   const renderForm = () => {
     if (!section) return null;
@@ -56,19 +54,19 @@ export default function EditorPanel({ section, resume }: EditorPanelProps) {
   };
 
   if (!section) {
-    return <div className="py-16 text-center text-sm text-muted-foreground">Select a section to start editing.</div>;
+    return <div className="py-16 text-center text-sm text-muted-foreground">{t.editor.selectSection}</div>;
   }
 
-  const guide = GUIDES[section.section_type as keyof typeof GUIDES];
+  const guide = section.section_type === 'summary' ? t.guidance.summary : section.section_type === 'experience' ? t.guidance.experience : undefined;
   // The score lives in the header pill; here only this section's problems, and only if there are any.
-  const issues = warnings.filter(w => w.section === section.title && w.severity !== 'info');
+  const issues = warnings.filter(w => w.sectionId === section.id && w.severity !== 'info');
 
   return (
     // @container: form rows switch to two columns by the editor's own width (phone, desktop column).
     <div className="@container mx-auto max-w-2xl p-4 md:px-8 md:py-6">
       <SectionHeader
         title={section.title}
-        description={SECTION_DESCRIPTIONS[section.section_type]}
+        description={t.editor.sectionDescriptions[section.section_type]}
         action={guide ? <WritingTipsSheet guide={guide} /> : undefined}
       />
       {issues.length > 0 && <SectionIssues messages={issues.map(i => ({ id: i.id, text: i.message }))} />}
@@ -79,6 +77,7 @@ export default function EditorPanel({ section, resume }: EditorPanelProps) {
 
 function SectionIssues({ messages }: { messages: { id: string; text: string }[] }) {
   const [open, setOpen] = useState(false);
+  const { t, plural } = useI18n();
   return (
     <div className="mb-6 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-sm" role="status">
       <button
@@ -88,8 +87,8 @@ function SectionIssues({ messages }: { messages: { id: string; text: string }[] 
         className="flex w-full items-center gap-2 text-left text-warning focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-sm"
       >
         <TriangleAlertIcon className="size-4 shrink-0" aria-hidden />
-        <span className="flex-1 font-medium">{messages.length} {messages.length === 1 ? 'issue' : 'issues'} in this section</span>
-        <span className="text-xs underline-offset-2 hover:underline">{open ? 'Hide' : 'Details'}</span>
+        <span className="flex-1 font-medium">{plural(messages.length, t.editor.issues)}</span>
+        <span className="text-xs underline-offset-2 hover:underline">{open ? t.editor.hide : t.editor.details}</span>
         <ChevronDownIcon className={cn('size-3.5 transition-transform', open && 'rotate-180')} aria-hidden />
       </button>
       {open && (

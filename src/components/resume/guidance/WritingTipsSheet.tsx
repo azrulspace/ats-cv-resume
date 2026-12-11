@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { CheckIcon, LightbulbIcon, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Guide } from '@/lib/guidance';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 /** Step colors (design tokens). The step number is always shown too, so color is never the only cue. */
 const STEP = [
@@ -23,6 +24,8 @@ const STEP = [
  */
 export default function WritingTipsSheet({ guide }: { guide: Guide }) {
   const [open, setOpen] = useState(false);
+  const { t, f } = useI18n();
+  const ui = t.guidance.ui;
   const [exampleIndex, setExampleIndex] = useState(0);
   const [annotated, setAnnotated] = useState(true);
   const step = (key?: string) => guide.formula.findIndex(p => p.key === key);
@@ -33,7 +36,7 @@ export default function WritingTipsSheet({ guide }: { guide: Guide }) {
       <SheetTrigger
         render={<Button variant="ghost" size="sm" className="gap-1.5" data-testid={`writing-guide-${guide.id}`} />}
       >
-        <LightbulbIcon className="size-3.5" aria-hidden /> Writing tips
+        <LightbulbIcon className="size-3.5" aria-hidden /> {ui.button}
       </SheetTrigger>
       <SheetContent
         side="right"
@@ -52,7 +55,7 @@ export default function WritingTipsSheet({ guide }: { guide: Guide }) {
 
         <div className="space-y-8 p-5">
           <section aria-labelledby={`${guide.id}-formula`}>
-            <h3 id={`${guide.id}-formula`} className="mb-3 text-[13px] font-medium text-muted-foreground">The formula</h3>
+            <h3 id={`${guide.id}-formula`} className="mb-3 text-[13px] font-medium text-muted-foreground">{ui.formula}</h3>
             <ol className="space-y-3">
               {guide.formula.map((part, i) => (
                 <li key={part.key} className="flex gap-3">
@@ -68,14 +71,14 @@ export default function WritingTipsSheet({ guide }: { guide: Guide }) {
             </ol>
           </section>
 
-          <section aria-label="Do and don't" className="grid gap-3 sm:grid-cols-2">
-            <TipCard tone="do" items={guide.dos} />
-            <TipCard tone="dont" items={guide.donts} />
+          <section aria-label={ui.doDont} className="grid gap-3 sm:grid-cols-2">
+            <TipCard tone="do" items={guide.dos} label={ui.do} />
+            <TipCard tone="dont" items={guide.donts} label={ui.dont} />
           </section>
 
           <section aria-labelledby={`${guide.id}-examples`}>
-            <h3 id={`${guide.id}-examples`} className="mb-3 text-[13px] font-medium text-muted-foreground">Examples</h3>
-            <div role="tablist" aria-label="Example persona" className="flex flex-wrap gap-1.5">
+            <h3 id={`${guide.id}-examples`} className="mb-3 text-[13px] font-medium text-muted-foreground">{ui.examples}</h3>
+            <div role="tablist" aria-label={ui.persona} className="flex flex-wrap gap-1.5">
               {guide.examples.map((ex, i) => (
                 <button
                   key={ex.title}
@@ -96,8 +99,8 @@ export default function WritingTipsSheet({ guide }: { guide: Guide }) {
             <div className="mt-3 rounded-xl border border-border">
               <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
                 <span className="text-[13px] font-medium">{example.title}</span>
-                <div role="radiogroup" aria-label="Example style" className="inline-flex rounded-md border border-border p-0.5">
-                  {[{ v: true, l: 'Annotated' }, { v: false, l: 'Concise' }].map(o => (
+                <div role="radiogroup" aria-label={ui.style} className="inline-flex rounded-md border border-border p-0.5">
+                  {[{ v: true, l: ui.annotated }, { v: false, l: ui.concise }].map(o => (
                     <button
                       key={o.l}
                       type="button"
@@ -120,7 +123,7 @@ export default function WritingTipsSheet({ guide }: { guide: Guide }) {
                         <mark key={i} className={cn('rounded px-0.5 text-foreground', STEP[n].mark)}>
                           {seg.text}
                           <sup className="ml-0.5 text-[10px] font-semibold text-muted-foreground" aria-hidden>{n + 1}</sup>
-                          <span className="sr-only"> (step {n + 1}: {guide.formula[n].label})</span>
+                          <span className="sr-only"> ({f(ui.step, { n: n + 1, label: guide.formula[n].label })})</span>
                         </mark>
                       ) : <span key={i}>{seg.text}</span>;
                     })
@@ -128,7 +131,7 @@ export default function WritingTipsSheet({ guide }: { guide: Guide }) {
               </p>
             </div>
             <p className="mt-2 text-xs text-text-tertiary">
-              Examples only. Don’t copy them: write about your own real experience.
+              {ui.examplesOnly}
               {guide.exampleNote ? ` ${guide.exampleNote}` : ''}
             </p>
           </section>
@@ -138,12 +141,12 @@ export default function WritingTipsSheet({ guide }: { guide: Guide }) {
   );
 }
 
-function TipCard({ tone, items }: { tone: 'do' | 'dont'; items: string[] }) {
+function TipCard({ tone, items, label }: { tone: 'do' | 'dont'; items: readonly string[]; label: string }) {
   const Icon = tone === 'do' ? CheckIcon : XIcon;
   return (
     <div className="rounded-xl border border-border p-3">
       <p className={cn('mb-2 flex items-center gap-1.5 text-[13px] font-medium', tone === 'do' ? 'text-success' : 'text-danger')}>
-        <Icon className="size-3.5" aria-hidden /> {tone === 'do' ? 'Do' : 'Don’t'}
+        <Icon className="size-3.5" aria-hidden /> {label}
       </p>
       <ul className="space-y-1.5 text-[13px] text-muted-foreground">
         {items.map(item => <li key={item}>{item}</li>)}

@@ -142,7 +142,11 @@ function blocks(lines: string[]): Block[] {
       continue;
     }
     // A non-bullet line after bullets, or a new date range when one exists, starts a new entry.
-    const startsNew = !cur || cur.bullets.length > 0 || (range && cur.range && cur.header.length > 0);
+    // Also new: the current entry already has its dates and the next lines look like another
+    // entry's header ("Institution" / "Degree" / "2017 – 2020"), with no bullet in between.
+    const nextIsHeaderHere = dated(lines[i + 1]) || (!!lines[i + 1] && !BULLET_RE.test(lines[i + 1]) && dated(lines[i + 2]));
+    const startsNew = !cur || cur.bullets.length > 0 || (range && cur.range && cur.header.length > 0)
+      || (!range && !!cur.range && cur.header.length > 0 && nextIsHeaderHere);
     if (startsNew) {
       // A lowercase continuation of the last bullet is not a new entry.
       if (cur && cur.bullets.length > 0 && /^[a-z]/.test(line) && !range) {
@@ -178,6 +182,13 @@ function splitTitleCompany(line: string): [string, string] | null {
 
 const LOCATION_HINT = /\b(remote|hybrid|indonesia|jakarta|bandung|surabaya|yogyakarta|jogja|medan|semarang|bali|denpasar|makassar|malang|bogor|depok|tangerang|bekasi|singapore|malaysia|kuala lumpur|usa|united states|uk|london|australia)\b/i;
 
+/** "Austin, TX", "Jakarta", "Kuala Lumpur, Malaysia", "Remote": a short place name. */
+function looksLikeLocation(line: string): boolean {
+  if (line.length > 60 || /\d{3,}/.test(line)) return false;
+  if (LOCATION_HINT.test(line)) return true;
+  return /^\p{Lu}[\p{L} .'-]{1,30},\s*\p{Lu}[\p{L} .'-]{1,30}$/u.test(line);
+}
+
 function splitCompanyLocation(line: string): [string, string] {
   const parts = line.split(/\s*[|,]\s*/);
   if (parts.length > 1 && LOCATION_HINT.test(parts.slice(1).join(' '))) return [parts[0], parts.slice(1).join(', ')];
@@ -196,11 +207,16 @@ function parseRoleBlocks(lines: string[]) {
     let title = b.header[0] ?? '';
     let org = b.header[1] ?? '';
     let location = '';
+    let extra = b.header.slice(2);
     const split = splitTitleCompany(title);
     if (split && !org) [title, org] = split;
-    if (org) [org, location] = splitCompanyLocation(org);
-    const extra = b.header.slice(2);
-    if (!location && extra[0] && LOCATION_HINT.test(extra[0])) location = extra.shift()!;
+    else if (split && org && looksLikeLocation(org)) {
+      // "Senior Analyst | Northwind" + "Austin, TX" (its dates were taken out of that line).
+      location = org;
+      [title, org] = split;
+    }
+    if (org && !location) [org, location] = splitCompanyLocation(org);
+    if (!location && extra[0] && LOCATION_HINT.test(extra[0])) [location, ...extra] = extra;
     return { title, org, location, bullets: [...extra, ...b.bullets], range: b.range };
   });
 }
@@ -242,7 +258,10 @@ function parseEducation(lines: string[]) {
     // "Bachelor of Computer Science" / "S1 Teknik Informatika" / "B.Sc. in Physics"
     let degree = degreeLine;
     let field = '';
-    const df = degreeLine.match(/^(.+?)\s+(?:in|of|-|–|,|jurusan|program studi)\s+(.+)$/i);
+    const inSplit = degreeLine.match(/^(.+?)\s+in\s+(.+)$/i);
+    const df = inSplit && DEGREE_HINT.test(inSplit[1])
+      ? inSplit
+      : degreeLine.match(/^(.+?)\s+(?:in|of|-|–|,|jurusan|program studi)\s+(.+)$/i);
     if (df && DEGREE_HINT.test(df[1])) { degree = df[1].trim(); field = df[2].trim(); }
     // The "Major in …" line fills an empty field; otherwise it stays as written, so nothing is lost.
     if (!field && majorField) field = majorField;
@@ -290,6 +309,14 @@ function takeTrailingDate(line: string): { rest: string; month: string; year: st
   return { rest: line.slice(0, m.index).replace(/[\s|,–-]+$/, '').trim(), month: m[1] ? normalizeMonth(m[1].trim()) : '', year: m[2] };
 }
 
+/** "Google Data Analytics Certificate, Google": a short last comma part is the issuer. */
+function splitTrailingIssuer(line: string): [string, string] | null {
+  const i = line.lastIndexOf(', ');
+  if (i <= 0) return null;
+  const issuer = line.slice(i + 2).trim();
+  return issuer.split(/\s+/).length <= 4 ? [line.slice(0, i).trim(), issuer] : null;
+}
+
 function simpleItems(lines: string[]) {
   return lines.map(l => l.replace(BULLET_RE, '').trim()).filter(Boolean);
 }
@@ -320,7 +347,9 @@ export function heuristicExtract(text: string): ExtractedResume {
   out.personal.portfolio_url = otherUrl;
 
   const isContact = (l: string) => EMAIL_RE.test(l) || PHONE_RE.test(l) || LINKEDIN_RE.test(l) || GITHUB_RE.test(l) || URL_RE.test(l);
-  const plain = headerLines.filter(l => !isContact(l));
+  // A dated "Cashier at Fourth Coffee, 2022 – 2024" line before any heading is a job, not the title.
+  const headerJobs = headerLines.filter((l, i) => i > 0 && !isContact(l) && RANGE_RE.test(l) && /\s(?:at|@|di)\s/i.test(l));
+  const plain = headerLines.filter(l => !isContact(l) && !headerJobs.includes(l));
   if (plain[0] && plain[0].split(/\s+/).length <= 6) out.personal.full_name = plain[0];
   const hasTitle = !!plain[1] && plain[1].length <= 80 && plain[1].split(/\s+/).length <= 10;
   if (hasTitle) out.personal.professional_title = plain[1];
@@ -339,6 +368,11 @@ export function heuristicExtract(text: string): ExtractedResume {
     job_title: r.title, company: r.org, employment_type: /intern|magang/i.test(r.title) ? 'Internship' : '',
     location: r.location, ...dateOf(r.range), bullets: r.bullets,
   }));
+  if (!out.experience.length && headerJobs.length) {
+    out.experience = parseRoleBlocks(headerJobs).map(r => ({
+      job_title: r.title, company: r.org.replace(/,\s*$/, ''), employment_type: '', location: r.location, ...dateOf(r.range), bullets: r.bullets,
+    }));
+  }
   out.volunteer = parseRoleBlocks(sections.get('volunteer') ?? []).map(r => ({
     organization: r.org || r.title, role: r.org ? r.title : '', location: r.location, ...dateOf(r.range), bullets: r.bullets,
   }));
@@ -362,7 +396,7 @@ export function heuristicExtract(text: string): ExtractedResume {
     const { rest, month, year } = takeTrailingDate(line);
     const cred = rest.match(/\s*\((?:credential\s*id|id\s*kredensial|license(?:\s*no\.?)?)\s*[:：]\s*([^)]+)\)/i);
     const withoutCred = cred ? rest.replace(cred[0], '').trim() : rest;
-    const [name, issuer] = splitBy(withoutCred) ?? splitTitleCompany(withoutCred) ?? [withoutCred, ''];
+    const [name, issuer] = splitBy(withoutCred) ?? splitTitleCompany(withoutCred) ?? splitTrailingIssuer(withoutCred) ?? [withoutCred, ''];
     return { name, issuer, issue_month: month, issue_year: year, credential_id: cred ? cred[1].trim() : '', url: '' };
   });
   out.awards = simpleItems(sections.get('awards') ?? []).map(line => {

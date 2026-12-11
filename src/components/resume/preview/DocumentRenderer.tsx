@@ -21,7 +21,9 @@ import type {
   CustomEntryContent,
 } from '@/types/resume';
 import { getResumeFontCSS } from '@/lib/fonts';
-import { getPersonalInfo, getVisibleSections, formatDateRange } from '@/lib/resumeHelpers';
+import { getPersonalInfo, getVisibleSections, formatDateRange as formatRange } from '@/lib/resumeHelpers';
+import { DocLangContext, useDocLang } from './docLang';
+import { degreeLine, displayMonth, docWords, valueLabel } from '@/lib/i18n/document';
 import { DOC, contactLines } from '@/lib/export/documentLayout';
 
 /**
@@ -175,7 +177,7 @@ export function DocumentBody({ resume }: { resume: Resume }) {
   const contact = contactLines(pi);
 
   return (
-    <>
+    <DocLangContext.Provider value={resume.language ?? 'en'}>
       {/* Header */}
       {pi && (
         <div data-block="block" style={{ textAlign: 'center' }}>
@@ -206,7 +208,7 @@ export function DocumentBody({ resume }: { resume: Resume }) {
         .map(section => (
           <SectionRenderer key={section.id} section={section} />
         ))}
-    </>
+    </DocLangContext.Provider>
   );
 }
 
@@ -267,6 +269,7 @@ function BulletList({ items }: { items: string[] }) {
 
 function SectionRenderer({ section }: { section: ResumeSection }) {
   const type = section.section_type;
+  const lang = useDocLang();
 
   if (type === 'summary') {
     const content = section.entries[0]?.content as SummaryContent | undefined;
@@ -310,7 +313,7 @@ function SectionRenderer({ section }: { section: ResumeSection }) {
           const c = entry.content as LanguageContent;
           return (
             <Line key={entry.id}>
-              <strong>{c.language}</strong>{c.proficiency ? `: ${c.proficiency}` : ''}
+              <strong>{c.language}</strong>{c.proficiency ? `: ${valueLabel(c.proficiency, lang)}` : ''}
             </Line>
           );
         })}
@@ -333,15 +336,19 @@ function SectionRenderer({ section }: { section: ResumeSection }) {
 }
 
 function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType: SectionType }) {
+  const lang = useDocLang();
+  const w = docWords(lang);
+  const formatDateRange = (sm: string, sy: string, em: string, ey: string, cur: boolean) => formatRange(sm, sy, em, ey, cur, lang);
+  const month = (m: string) => displayMonth(m, lang);
   switch (sectionType) {
     case 'experience': {
       const c = entry.content as ExperienceContent;
       const dateStr = formatDateRange(c.start_month, c.start_year, c.end_month, c.end_year, c.is_current);
-      const titleParts = [c.job_title, c.employment_type].filter(Boolean).join(', ');
+      const titleParts = [c.job_title, valueLabel(c.employment_type, lang)].filter(Boolean).join(', ');
       const subParts = [c.company, c.location].filter(Boolean).join(' | ');
       return (
         <div>
-          <EntryHeader left={titleParts || <em>Untitled</em>} right={dateStr} />
+          <EntryHeader left={titleParts || <em>{w.ph.untitled}</em>} right={dateStr} />
           {subParts && <SubLine>{subParts}</SubLine>}
           <BulletList items={c.bullets} />
         </div>
@@ -350,12 +357,12 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
 
     case 'education': {
       const c = entry.content as EducationContent;
-      const degreeStr = [c.degree, c.field].filter(Boolean).join(' in ');
+      const degreeStr = degreeLine(c.degree, c.field, lang);
       const dateStr = formatDateRange('', c.start_year, '', c.end_year, false);
       const subParts = [c.institution, c.location].filter(Boolean).join(', ');
       return (
         <div>
-          <EntryHeader left={degreeStr || <em>Degree</em>} right={dateStr} />
+          <EntryHeader left={degreeStr || <em>{w.ph.degree}</em>} right={dateStr} />
           {subParts && <SubLine>{subParts}</SubLine>}
           {c.gpa && <Line>GPA: {c.gpa}</Line>}
           {c.achievements && c.achievements.length > 0 && <BulletList items={c.achievements} />}
@@ -371,13 +378,13 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
       const subParts = [c.client, c.url].filter(Boolean).join(' | ');
       return (
         <div>
-          <EntryHeader left={headerLeft || <em>Project</em>} right={dateStr} />
+          <EntryHeader left={headerLeft || <em>{w.ph.project}</em>} right={dateStr} />
           {subParts && <SubLine>{subParts}</SubLine>}
           {c.description && <Line>{c.description}</Line>}
           <BulletList items={c.contributions} />
           {c.technologies && c.technologies.length > 0 && (
             <Line>
-              <strong>Technologies:</strong> {c.technologies.join(', ')}
+              <strong>{w.technologies}:</strong> {c.technologies.join(', ')}
             </Line>
           )}
         </div>
@@ -386,13 +393,13 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
 
     case 'certifications': {
       const c = entry.content as CertificationContent;
-      const issueDate = [c.issue_month, c.issue_year].filter(Boolean).join(' ');
-      const expiryDate = [c.expiry_month, c.expiry_year].filter(Boolean).join(' ');
+      const issueDate = [month(c.issue_month), c.issue_year].filter(Boolean).join(' ');
+      const expiryDate = [month(c.expiry_month), c.expiry_year].filter(Boolean).join(' ');
       const dateStr = expiryDate ? `${issueDate} – ${expiryDate}` : issueDate;
       const subParts = [c.issuer, c.credential_id ? `ID: ${c.credential_id}` : ''].filter(Boolean).join(' · ');
       return (
         <div>
-          <EntryHeader left={c.name || <em>Certification</em>} right={dateStr} />
+          <EntryHeader left={c.name || <em>{w.ph.certification}</em>} right={dateStr} />
           {subParts && <SubLine>{subParts}</SubLine>}
         </div>
       );
@@ -403,7 +410,7 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
       const headerLeft = [c.name, c.issuer].filter(Boolean).join(' | ');
       return (
         <div>
-          <EntryHeader left={headerLeft || <em>Award</em>} right={c.date} />
+          <EntryHeader left={headerLeft || <em>{w.ph.award}</em>} right={c.date} />
           {c.description && <Line>{c.description}</Line>}
         </div>
       );
@@ -415,7 +422,7 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
       const headerLeft = [c.role, c.organization].filter(Boolean).join(' — ');
       return (
         <div>
-          <EntryHeader left={headerLeft || <em>Volunteer</em>} right={dateStr} />
+          <EntryHeader left={headerLeft || <em>{w.ph.volunteer}</em>} right={dateStr} />
           {c.location && <SubLine>{c.location}</SubLine>}
           <BulletList items={c.bullets} />
         </div>
@@ -428,7 +435,7 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
       const headerLeft = [c.position, c.organization].filter(Boolean).join(' — ');
       return (
         <div>
-          <EntryHeader left={headerLeft || <em>Leadership</em>} right={dateStr} />
+          <EntryHeader left={headerLeft || <em>{w.ph.leadership}</em>} right={dateStr} />
           {c.description && <Line>{c.description}</Line>}
         </div>
       );
@@ -438,7 +445,7 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
       const c = entry.content as PublicationContent;
       return (
         <div>
-          <EntryHeader left={c.title || <em>Publication</em>} right={c.date} />
+          <EntryHeader left={c.title || <em>{w.ph.publication}</em>} right={c.date} />
           {c.publisher && <SubLine>{c.publisher}</SubLine>}
           {c.description && <Line>{c.description}</Line>}
           {c.url && (
@@ -456,7 +463,7 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
       const contact = [c.email, c.phone].filter(Boolean).join(' | ');
       return (
         <div>
-          <div data-block="keep" style={{ fontWeight: 'bold', fontSize: '10pt' }}>{nameTitle || <em>Reference</em>}</div>
+          <div data-block="keep" style={{ fontWeight: 'bold', fontSize: '10pt' }}>{nameTitle || <em>{w.ph.reference}</em>}</div>
           {contact && <SubLine>{contact}</SubLine>}
           {c.relationship && <Line style={{ fontSize: '9pt', color: '#555' }}>{c.relationship}</Line>}
         </div>
@@ -468,7 +475,7 @@ function EntryRenderer({ entry, sectionType }: { entry: ResumeEntry; sectionType
       const headerLeft = [c.heading, c.subheading].filter(Boolean).join(' | ');
       return (
         <div>
-          <EntryHeader left={headerLeft || <em>Entry</em>} right={c.date_range} />
+          <EntryHeader left={headerLeft || <em>{w.ph.entry}</em>} right={c.date_range} />
           {c.description && <Line>{c.description}</Line>}
         </div>
       );

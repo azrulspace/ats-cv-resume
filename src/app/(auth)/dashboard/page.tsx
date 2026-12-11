@@ -5,6 +5,8 @@ import { createClient } from '@/lib/supabase/server';
 import AppNav from '@/components/layout/AppNav';
 import DashboardClient from '@/components/dashboard/DashboardClient';
 import type { Profile, Resume, PageSize, SectionType, EntryContent } from '@/types/resume';
+import { splitEmptyResumes } from '@/lib/resumes/emptyResumes';
+import { toResumeLanguage } from '@/lib/i18n/document';
 import { DEFAULT_RESUME_FONT, type ResumeFont } from '@/lib/fonts';
 
 export default function DashboardPage() {
@@ -41,16 +43,21 @@ async function DashboardContent() {
     .order('position', { referencedTable: 'resume_sections' })
     .order('position', { referencedTable: 'resume_sections.resume_entries' });
 
-  const resumes: Resume[] = (rows ?? []).map(({ resume_sections, ...r }) => ({
+  const all: Resume[] = (rows ?? []).map(({ resume_sections, ...r }) => ({
     ...r,
     page_size: r.page_size as PageSize,
     font: (r.font ?? DEFAULT_RESUME_FONT) as ResumeFont,
+    language: r.language === undefined ? undefined : toResumeLanguage(r.language),
     sections: resume_sections.map(({ resume_entries, ...s }) => ({
       ...s,
       section_type: s.section_type as SectionType,
       entries: resume_entries.map(e => ({ ...e, entry_type: e.entry_type as SectionType, content: e.content as unknown as EntryContent })),
     })),
   }));
+
+  // Blank resumes nobody typed into stay out of the list; old ones are cleaned up (as the signed-in user: RLS).
+  const { shown: resumes, stale } = splitEmptyResumes(all);
+  if (stale.length) await supabase.from('resumes').delete().in('id', stale.map(r => r.id)).eq('user_id', user.id);
 
   const firstName = profile?.full_name ? (profile.full_name as string).split(' ')[0] : null;
 

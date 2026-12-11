@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { CodeIcon, GlobeIcon, LinkIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import type { ResumeSection, PersonalInfoContent } from '@/types/resume';
+import { useFormText } from './useFormText';
 
 const EMPTY: PersonalInfoContent = {
   full_name: '', professional_title: '', email: '', phone: '',
@@ -15,6 +16,8 @@ const EMPTY: PersonalInfoContent = {
 
 export default function PersonalInfoForm({ section }: { section: ResumeSection }) {
   const { updatePersonalInfo } = useResumeStore();
+  const { f, fm } = useFormText();
+  const p = fm.personal;
   const content: PersonalInfoContent = (section.entries[0]?.content as PersonalInfoContent) ?? EMPTY;
 
   const update = (field: keyof PersonalInfoContent, value: unknown) => {
@@ -50,41 +53,41 @@ export default function PersonalInfoForm({ section }: { section: ResumeSection }
 
   return (
     <div className="space-y-8">
-      <FieldGroup title="Identity">
-        {field('full_name', 'Full Name *', 'e.g. Alex Morgan')}
-        {field('professional_title', 'Professional Title', 'e.g. Product Designer')}
+      <FieldGroup title={p.identity}>
+        {field('full_name', p.fullName, p.fullNamePh)}
+        {field('professional_title', p.title, p.titlePh)}
       </FieldGroup>
 
-      <FieldGroup title="Contact">
+      <FieldGroup title={p.contact}>
         <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
-          {field('email', 'Email *', 'e.g. alex@example.com', { type: 'email' })}
-          {field('phone', 'Phone', 'e.g. +62 812 3456 7890')}
+          {field('email', p.email, p.emailPh, { type: 'email' })}
+          {field('phone', p.phone, p.phonePh)}
         </div>
         <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
-          {field('city', 'City', 'e.g. Jakarta')}
-          {field('country', 'Country', 'e.g. Indonesia')}
+          {field('city', p.city, p.cityPh)}
+          {field('country', p.country, p.countryPh)}
         </div>
       </FieldGroup>
 
-      <FieldGroup title="Links">
-        <UrlField id="linkedin_url" label="LinkedIn URL" icon={LinkIcon} value={content.linkedin_url} placeholder="https://linkedin.com/in/your-name" onChange={v => update('linkedin_url', v)} />
-        <UrlField id="portfolio_url" label="Portfolio URL" icon={GlobeIcon} value={content.portfolio_url} placeholder="https://your-site.com" onChange={v => update('portfolio_url', v)} />
-        <UrlField id="github_url" label="GitHub URL" icon={CodeIcon} value={content.github_url} placeholder="https://github.com/your-name" onChange={v => update('github_url', v)} />
+      <FieldGroup title={p.links}>
+        <UrlField id="linkedin_url" label={p.linkedin} hint={p.urlHint} icon={LinkIcon} value={content.linkedin_url} placeholder={p.linkedinPh} onChange={v => update('linkedin_url', v)} />
+        <UrlField id="portfolio_url" label={p.portfolio} hint={p.urlHint} icon={GlobeIcon} value={content.portfolio_url} placeholder={p.portfolioPh} onChange={v => update('portfolio_url', v)} />
+        <UrlField id="github_url" label={p.github} hint={p.urlHint} icon={CodeIcon} value={content.github_url} placeholder={p.githubPh} onChange={v => update('github_url', v)} />
 
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <Label>Other Links</Label>
+            <Label>{p.otherLinks}</Label>
             {content.other_links.length > 0 && (
               <Button variant="ghost" size="xs" onClick={addOtherLink}>
-                <PlusIcon className="size-3 mr-1" /> Add Link
+                <PlusIcon className="size-3 mr-1" /> {p.addLink}
               </Button>
             )}
           </div>
           {content.other_links.length === 0 ? (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-border px-3 py-2.5">
-              <span className="text-sm text-text-tertiary">No extra links yet</span>
+              <span className="text-sm text-text-tertiary">{p.noLinks}</span>
               <Button variant="ghost" size="xs" onClick={addOtherLink}>
-                <PlusIcon className="size-3 mr-1" /> Add Link
+                <PlusIcon className="size-3 mr-1" /> {p.addLink}
               </Button>
             </div>
           ) : (
@@ -94,22 +97,22 @@ export default function PersonalInfoForm({ section }: { section: ResumeSection }
                   <Input
                     value={link.label}
                     onChange={e => updateOtherLink(idx, 'label', e.target.value)}
-                    placeholder="e.g. Behance"
-                    aria-label={`Link ${idx + 1} label`}
+                    placeholder={p.linkLabelPh}
+                    aria-label={f(p.linkLabel, { n: idx + 1 })}
                     className="w-32"
                   />
                   <Input
                     value={link.url}
                     onChange={e => updateOtherLink(idx, 'url', e.target.value)}
-                    placeholder="https://..."
-                    aria-label={`Link ${idx + 1} address`}
+                    placeholder={fm.urlPh}
+                    aria-label={f(p.linkAddress, { n: idx + 1 })}
                     className="flex-1"
                   />
                   <Button
                     variant="ghost"
                     size="icon-sm"
                     onClick={() => removeOtherLink(idx)}
-                    aria-label={`Remove link ${link.label || idx + 1}`}
+                    aria-label={f(p.removeLink, { name: link.label || idx + 1 })}
                     className="shrink-0 text-muted-foreground hover:text-destructive"
                   >
                     <Trash2Icon className="size-4" />
@@ -134,8 +137,8 @@ function FieldGroup({ title, children }: { title: string; children: React.ReactN
 }
 
 /** A link field with a leading icon and a gentle format hint (no blocking validation). */
-function UrlField({ id, label, icon: Icon, value, placeholder, onChange }: {
-  id: string; label: string; icon: typeof GlobeIcon; value: string; placeholder: string; onChange: (v: string) => void;
+function UrlField({ id, label, hint, icon: Icon, value, placeholder, onChange }: {
+  id: string; label: string; hint: string; icon: typeof GlobeIcon; value: string; placeholder: string; onChange: (v: string) => void;
 }) {
   const invalid = !!value && !/^https?:\/\/\S+\.\S+/.test(value);
   return (
@@ -154,7 +157,7 @@ function UrlField({ id, label, icon: Icon, value, placeholder, onChange }: {
           className="pl-8"
         />
       </div>
-      {invalid && <p id={`${id}-hint`} className="mt-1 text-xs text-warning">Use a full link that starts with https://</p>}
+      {invalid && <p id={`${id}-hint`} className="mt-1 text-xs text-warning">{hint}</p>}
     </div>
   );
 }

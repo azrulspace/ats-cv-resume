@@ -191,11 +191,14 @@ Even without the sweeper, each user's next import deletes their own leftover fil
 
 ### 10.3 AI reading and OCR (optional)
 
-Import works without AI (rule-based reading; scanned PDFs refused). To test AI reading and OCR:
+Import works without AI (rule-based reading; scanned PDFs refused). To test AI reading and OCR with Google Gemini:
 
-1. Create a key at console.anthropic.com → **API keys**.
-2. Local: add `ANTHROPIC_API_KEY=<key>` to `.env.local` (never commit it), restart `npm run dev`.
-3. Preview: Vercel → Settings → Environment Variables → `ANTHROPIC_API_KEY`, **Preview** only, **Sensitive** → redeploy `staging`.
+1. Create a key at aistudio.google.com → **Get API key** (free tier is fine for staging).
+2. Local: add `GEMINI_API_KEY=<key>` to `.env.local` (never commit it), restart `npm run dev`.
+3. Preview: Vercel → Settings → Environment Variables → `GEMINI_API_KEY`, **Preview** only, **Sensitive** → redeploy `staging`.
 4. Browser test with AI: `E2E_AI=1 npm run test:e2e -- --project=signed-in` (with the key in `.env.local`).
+5. Accuracy check on the synthetic corpus: `npm run eval:import` (uses the key from `.env.local`, costs a few cents at most).
 
-Before production: check Anthropic's current data-retention terms for API inputs (decision D2) and update the privacy text if needed.
+**Free tier = test mode.** Google's unpaid-tier terms say not to send personal information and allow human review of inputs. Use only the synthetic CVs in `tests/fixtures/import` while `GEMINI_PAID_TIER` is unset. Production keeps AI off until billing is enabled and `GEMINI_PAID_TIER=true` is set (owner decision).
+
+The staging database also needs migration `20261209000000_v1_3_2_ai_usage_and_import_review.sql` (SQL Editor → paste → Run). Without it import still works but skips the review step and AI quotas (AI calls are refused).

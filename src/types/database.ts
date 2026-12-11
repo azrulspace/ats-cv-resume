@@ -9,6 +9,8 @@ export interface Database {
           email: string;
           full_name: string | null;
           avatar_url: string | null;
+          /** App language preference (v1.3.3); null = not chosen (English). */
+          locale?: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -17,6 +19,7 @@ export interface Database {
           email: string;
           full_name?: string | null;
           avatar_url?: string | null;
+          locale?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -24,6 +27,7 @@ export interface Database {
           email?: string;
           full_name?: string | null;
           avatar_url?: string | null;
+          locale?: string | null;
           updated_at?: string;
         };
         Relationships: [];
@@ -36,6 +40,8 @@ export interface Database {
           template_id: string;
           page_size: string;
           font: string;
+          /** Language of the resume's headings and dates (v1.3.3): 'en' | 'id'. */
+          language?: string;
           created_at: string;
           updated_at: string;
         };
@@ -46,6 +52,7 @@ export interface Database {
           template_id?: string;
           page_size?: string;
           font?: string;
+          language?: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -54,6 +61,7 @@ export interface Database {
           template_id?: string;
           page_size?: string;
           font?: string;
+          language?: string;
           updated_at?: string;
         };
         Relationships: [];
@@ -204,6 +212,71 @@ export interface Database {
           },
         ];
       };
+      ai_usage: {
+        Row: {
+          id: string;
+          user_id: string;
+          feature: 'import' | 'analysis';
+          request_key: string;
+          status: 'reserved' | 'succeeded' | 'failed' | 'released' | 'expired';
+          model: string | null;
+          input_tokens: number | null;
+          output_tokens: number | null;
+          latency_ms: number | null;
+          cost_usd: number | null;
+          error_code: string | null;
+          created_at: string;
+          finished_at: string | null;
+        };
+        // Written only through reserve_ai_usage / finish_ai_usage.
+        Insert: { [_ in never]: never };
+        Update: { [_ in never]: never };
+        Relationships: [];
+      };
+      resume_analyses: {
+        Row: {
+          id: string;
+          user_id: string;
+          request_id: string;
+          resume_id: string | null;
+          source_type: string;
+          source_label: string;
+          language: string;
+          rubric_version: string;
+          prompt_version: string;
+          model: string;
+          overall_score: number | null;
+          coverage: number;
+          category_scores: Json;
+          report: Json;
+          created_at: string;
+          /** v1.4.1 (nullable): fingerprint of the analyzed text and the resume's last change at that time. */
+          content_hash: string | null;
+          resume_updated_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          request_id: string;
+          resume_id?: string | null;
+          source_type: string;
+          source_label?: string;
+          language: string;
+          rubric_version: string;
+          prompt_version: string;
+          model: string;
+          overall_score?: number | null;
+          coverage: number;
+          category_scores: Json;
+          report: Json;
+          created_at?: string;
+          content_hash?: string | null;
+          resume_updated_at?: string | null;
+        };
+        // Saved reports are never changed.
+        Update: { [_ in never]: never };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -212,6 +285,17 @@ export interface Database {
       create_resume_with_sections: {
         Args: { p_title: string; p_sections: Json };
         Returns: string;
+      };
+      reserve_ai_usage: {
+        Args: { p_feature: string; p_request_key: string; p_monthly_limit: number; p_daily_attempt_limit: number; p_global_daily_limit: number };
+        Returns: Json;
+      };
+      finish_ai_usage: {
+        Args: {
+          p_id: string; p_outcome: string; p_model: string | null; p_input_tokens: number; p_output_tokens: number;
+          p_latency_ms: number; p_cost_usd: number; p_error_code: string | null;
+        };
+        Returns: boolean;
       };
     };
     Enums: {
@@ -224,4 +308,4 @@ export interface Database {
 }
 
 export type ImportJobStatus =
-  | 'awaiting_upload' | 'validating' | 'extracting' | 'ocr' | 'analyzing' | 'creating' | 'completed' | 'failed';
+  | 'awaiting_upload' | 'validating' | 'extracting' | 'ocr' | 'analyzing' | 'review' | 'creating' | 'completed' | 'failed';

@@ -1,0 +1,47 @@
+{
+  "01-complete-en.txt": {
+    "name": "Jordan Avery", "email": "jordan.avery@example.com", "phone": "+1 555 010 2030",
+    "jobs": [["Senior Data Analyst", "Northwind Logistics"], ["Data Analyst", "Contoso Retail"]],
+    "schools": ["University of Texas at Austin"]
+  },
+  "02-complete-id.txt": {
+    "name": "Rina Kusumawati", "email": "rina.kusumawati@contoh.id", "phone": "0812 3456 7890",
+    "jobs": [["Desainer Produk Senior", "PT Sinar Digital Nusantara"], ["Desainer UI/UX", "PT Kreasi Belajar Indonesia"]],
+    "schools": ["Institut Teknologi Bandung"]
+  },
+  "03-missing-contact.txt": {
+    "name": "Samuel Okafor", "email": "", "phone": "",
+    "jobs": [["HVAC Design Engineer", "Brightline Engineering"]],
+    "schools": ["University of Lagos"]
+  },
+  "04-multiple-experience.txt": {
+    "name": "Mei Lin Tan", "email": "meilin.tan@example.com", "phone": "+65 9123 4567",
+    "jobs": [["Staff Software Engineer", "Fabrikam Payments"], ["Senior Software Engineer", "Fabrikam Payments"], ["Software Engineer", "Tailspin Travel"], ["Software Engineering Intern", "Tailspin Travel"]],
+    "schools": ["National University of Singapore"]
+  },
+  "05-multiple-education.txt": {
+    "name": "Aisha Rahman", "email": "aisha.rahman@example.org", "phone": "",
+    "jobs": [["Research Assistant", "Institute of Health Equity"]],
+    "schools": ["University College London", "University of Manchester", "Westfield Sixth Form College"]
+  },
+  "06-two-column.txt": {
+    "name": "Daniel Ferreira", "email": "daniel.ferreira@example.com", "phone": "+351 912 345 678",
+    "jobs": [["Marketing Manager", "Adatum Cloud"], ["Marketing Specialist", "Litware Software"]],
+    "schools": ["Universidade do Porto"]
+  },
+  "07-inconsistent-dates.txt": {
+    "name": "Priya Nair", "email": "priya.nair@example.com", "phone": "+91 98765 43210",
+    "jobs": [["Operations Lead", "Woodgrove Health"], ["Operations Analyst", "Woodgrove Health"], ["Customer Support Associate", "Proseware Telecom"]],
+    "schools": ["Christ University"]
+  },
+  "09-grammar-issues.txt": {
+    "name": "kevin march", "email": "kevin.march@example.com", "phone": "",
+    "jobs": [["Sales Executive", "Blue Yonder Media"]],
+    "schools": []
+  },
+  "10-minimal.txt": {
+    "name": "Lucas Moreau", "email": "lucas.moreau@example.com", "phone": "",
+    "jobs": [["Cashier", "Fourth Coffee"]],
+    "schools": []
+  }
+}
